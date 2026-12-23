@@ -57,4 +57,4 @@ schreibmaschine-rs/
 
 - Sauberer Code: Keine riesigen Monolith-Dateien. Halte Rust-Module und JS-Dateien klein, lesbar und gut gekapselt.
 
-- Aktive Spezifikation: Siehe `docs/specs/001_mvp.md`.
+- Aktive Spezifikation: Siehe `docs/specs/002_plugins_themes.md` (abgeschlossen: `docs/specs/001_mvp.md`).

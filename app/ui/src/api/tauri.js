@@ -17,8 +17,40 @@ export async function openProjectFolder(path) {
   return invoke("open_project", { path });
 }
 
+export async function readProjectChapters(path) {
+  return invoke("read_project_chapters", { path });
+}
+
 export async function listPresets() {
   return invoke("list_presets");
+}
+
+export async function listThemes() {
+  return invoke("list_themes");
+}
+
+export async function loadThemeCss(id, persist = true) {
+  return invoke("load_theme_css", { id, persist });
+}
+
+export async function listPlugins() {
+  return invoke("list_plugins");
+}
+
+export async function setPluginEnabled(id, enabled) {
+  return invoke("set_plugin_enabled", { id, enabled });
+}
+
+export async function readPluginConfig(id) {
+  return invoke("read_plugin_config", { id });
+}
+
+export async function writePluginConfig(id, config) {
+  return invoke("write_plugin_config", { id, config });
+}
+
+export async function getDataDirInfo() {
+  return invoke("get_data_dir_info");
 }
 
 export async function exportPdf(request) {

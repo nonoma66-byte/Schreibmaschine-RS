@@ -2,6 +2,10 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 
+import {
+  createBlockWidgetsExtension,
+  refreshBlockWidgetsEffect,
+} from "./blockWidgets.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
@@ -11,7 +15,6 @@ function toggleInlineWrap(view, marker) {
     const selected = state.sliceDoc(range.from, range.to);
     const len = marker.length;
 
-    // Auswahl ist bereits umschlossen -> Marker entfernen
     if (
       selected.length >= len * 2 &&
       selected.startsWith(marker) &&
@@ -24,7 +27,6 @@ function toggleInlineWrap(view, marker) {
       };
     }
 
-    // Marker liegen direkt außerhalb der Auswahl -> entfernen
     const before = state.sliceDoc(Math.max(0, range.from - len), range.from);
     const after = state.sliceDoc(range.to, Math.min(state.doc.length, range.to + len));
     if (before === marker && after === marker) {
@@ -37,7 +39,6 @@ function toggleInlineWrap(view, marker) {
       };
     }
 
-    // Neu umschließen
     const wrapped = `${marker}${selected}${marker}`;
     if (range.empty) {
       return {
@@ -58,7 +59,15 @@ function toggleInlineWrap(view, marker) {
 /**
  * Erstellt die CodeMirror-6-Instanz für ablenkungsfreies Prosa-Typst.
  */
-export function createProsaEditor({ parent, initialContent = "", onChange, onSave, onOpen }) {
+export function createProsaEditor({
+  parent,
+  initialContent = "",
+  blockWidgetRegistry = null,
+  onChange,
+  onSave,
+  onOpen,
+  onOpenPalette,
+}) {
   const customKeys = keymap.of([
     {
       key: "Mod-s",
@@ -73,6 +82,14 @@ export function createProsaEditor({ parent, initialContent = "", onChange, onSav
       preventDefault: true,
       run: () => {
         if (onOpen) onOpen();
+        return true;
+      },
+    },
+    {
+      key: "Mod-p",
+      preventDefault: true,
+      run: () => {
+        if (onOpenPalette) onOpenPalette();
         return true;
       },
     },
@@ -102,17 +119,23 @@ export function createProsaEditor({ parent, initialContent = "", onChange, onSav
     }
   });
 
+  const extensions = [
+    history(),
+    customKeys,
+    keymap.of([...defaultKeymap, ...historyKeymap]),
+    EditorView.lineWrapping,
+    livePreviewPlugin,
+    createWhitelistPasteExtension(),
+    updateListener,
+  ];
+
+  if (blockWidgetRegistry) {
+    extensions.push(createBlockWidgetsExtension(blockWidgetRegistry));
+  }
+
   const state = EditorState.create({
     doc: initialContent,
-    extensions: [
-      history(),
-      customKeys,
-      keymap.of([...defaultKeymap, ...historyKeymap]),
-      EditorView.lineWrapping,
-      livePreviewPlugin,
-      createWhitelistPasteExtension(),
-      updateListener,
-    ],
+    extensions,
   });
 
   return new EditorView({ state, parent });
@@ -127,4 +150,54 @@ export function replaceEditorContent(view, content) {
     },
     selection: { anchor: 0 },
   });
+}
+
+export function refreshEditorBlockWidgets(view) {
+  if (!view) return;
+  view.dispatch({
+    effects: refreshBlockWidgetsEffect.of(null),
+  });
+}
+
+/**
+ * Stabile Editor-Fassade für Plugins (API v3.0) — ohne direkten Zugriff auf interne CM6-Knoten.
+ */
+export function createEditorFacade(view, blockWidgetRegistry, trackCleanup) {
+  return {
+    getText() {
+      return view.state.doc.toString();
+    },
+    setText(text) {
+      const next = String(text ?? "");
+      const prevSel = view.state.selection.main;
+      const anchor = Math.min(prevSel.anchor, next.length);
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: next },
+        selection: { anchor },
+      });
+    },
+    getSelection() {
+      const main = view.state.selection.main;
+      return view.state.sliceDoc(main.from, main.to);
+    },
+    insert(text) {
+      const main = view.state.selection.main;
+      const content = String(text ?? "");
+      view.dispatch({
+        changes: { from: main.from, to: main.to, insert: content },
+        selection: { anchor: main.from + content.length },
+      });
+      view.focus();
+    },
+    replaceSelection(text) {
+      const content = String(text ?? "");
+      view.dispatch(view.state.replaceSelection(content));
+      view.focus();
+    },
+    registerBlockWidget(spec) {
+      const dispose = blockWidgetRegistry.register(spec);
+      if (trackCleanup) trackCleanup(dispose);
+      return dispose;
+    },
+  };
 }

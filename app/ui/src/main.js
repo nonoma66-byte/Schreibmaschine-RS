@@ -1,19 +1,33 @@
 import {
   exportPdf,
+  getDataDirInfo,
   isTauriRuntime,
+  listPlugins,
   listPresets,
+  listThemes,
+  loadThemeCss,
   openManuscriptFile,
   openProjectFolder,
   pickOpenFile,
   pickProjectDir,
   pickSaveFile,
   pickSavePdf,
+  readPluginConfig,
+  readProjectChapters,
   saveManuscriptFile,
+  setPluginEnabled,
+  writePluginConfig,
 } from "./api/tauri.js";
-import { createProsaEditor, replaceEditorContent } from "./editor/editor.js";
+import { createBlockWidgetRegistry } from "./editor/blockWidgets.js";
+import {
+  createEditorFacade,
+  createProsaEditor,
+  refreshEditorBlockWidgets,
+  replaceEditorContent,
+} from "./editor/editor.js";
+import { createPluginHost } from "./plugin-api.js";
+import { setupCommandPalette } from "./ui/commandPalette.js";
 import { setupDrawers } from "./ui/drawers.js";
-
-const THEME_KEY = "sm-rs-theme";
 
 const WELCOME_TEXT = `= Willkommen in Schreibmaschine RS
 
@@ -21,10 +35,16 @@ Hier steht nichts zwischen dir und deinem Text: ein ruhiges Blatt Papier, gedäm
 
 == So startest du
 
+- Drücke _Strg+P_ für die Befehlspalette (Kern- und Plugin-Befehle).
 - Fahre an den *linken Rand* (Reiter _Projekt_), um eine Datei oder ein Projekt zu öffnen.
-- Fahre an den *rechten Rand* (Reiter _Export_), um ein Layout-Preset zu wählen und als PDF zu setzen.
-- Füge Texte aus Word oder dem Browser einfach per _Strg+V_ ein – überflüssiger Formatierungsmüll wird automatisch entfernt.
-- Mit _Strg+S_ speicherst du, mit _Strg+B_ und _Strg+I_ zeichnest du *fett* und _kursiv_ aus.
+- Fahre an den *rechten Rand* (Reiter _Export_ oder _Plugins_), um Themes, Presets und Erweiterungen zu steuern.
+- Mit _Strg+Umschalt+M_ prüft das *Mikrotypografie*-Plugin z. B. Abkürzungen und Einheiten wie 120 mm ...
+
+\`\`\`mermaid
+flowchart LR
+    A[Idee] --> B[Entwurf]
+    B --> C[PDF-Satz]
+\`\`\`
 `;
 
 const state = {
@@ -34,10 +54,17 @@ const state = {
   project: null,
   presets: [],
   selectedPresetId: null,
+  themes: [],
+  activeThemeId: "papier-hell",
 };
 
 let toastTimer = null;
+let docChangedTimer = null;
 let editorView = null;
+let blockWidgetRegistry = null;
+let drawers = null;
+let pluginHost = null;
+let palette = null;
 
 function showToast(message, isError = false) {
   const el = document.getElementById("toast");
@@ -45,9 +72,12 @@ function showToast(message, isError = false) {
   el.classList.toggle("is-error", isError);
   el.hidden = false;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-  }, isError ? 6000 : 3500);
+  toastTimer = setTimeout(
+    () => {
+      el.hidden = true;
+    },
+    isError ? 6000 : 3500,
+  );
 }
 
 function updateDocIndicator() {
@@ -55,17 +85,59 @@ function updateDocIndicator() {
   document.getElementById("doc-dirty").hidden = !state.dirty;
 }
 
-function applyTheme(theme) {
-  const normalized = theme === "nacht" ? "nacht" : "papier-hell";
-  document.documentElement.setAttribute("data-theme", normalized);
-  try {
-    localStorage.setItem(THEME_KEY, normalized);
-  } catch {
-    // localStorage optional
+function renderThemeSelect() {
+  const select = document.getElementById("theme-select");
+  const desc = document.getElementById("theme-description");
+  select.innerHTML = "";
+
+  for (const theme of state.themes) {
+    const opt = document.createElement("option");
+    opt.value = theme.id;
+    opt.textContent = theme.source === "user" ? `${theme.name} (Benutzer)` : theme.name;
+    select.appendChild(opt);
   }
-  document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.getAttribute("data-theme-choice") === normalized);
-  });
+
+  select.value = state.activeThemeId;
+  const active = state.themes.find((t) => t.id === state.activeThemeId);
+  desc.textContent = active?.description || "";
+}
+
+async function applyThemeById(themeId, persist = true) {
+  if (!isTauriRuntime()) {
+    state.activeThemeId = themeId;
+    renderThemeSelect();
+    return;
+  }
+
+  try {
+    const css = await loadThemeCss(themeId, persist);
+    document.getElementById("sm-active-theme").textContent = css;
+    state.activeThemeId = themeId;
+    renderThemeSelect();
+  } catch (err) {
+    showToast(`Theme '${themeId}' konnte nicht geladen werden: ${err}`, true);
+  }
+}
+
+async function loadInitialThemes() {
+  if (!isTauriRuntime()) {
+    state.themes = [
+      { id: "papier-hell", name: "Papier Hell", description: "Standard-Fallback im Browser." },
+    ];
+    state.activeThemeId = "papier-hell";
+    renderThemeSelect();
+    return;
+  }
+
+  try {
+    const data = await listThemes();
+    state.themes = data.themes || [];
+    state.activeThemeId = data.active_theme || "papier-hell";
+    renderThemeSelect();
+    await applyThemeById(state.activeThemeId, false);
+  } catch (err) {
+    showToast(`Themes konnten nicht geladen werden: ${err}`, true);
+  }
 }
 
 function renderChapterList() {
@@ -99,7 +171,7 @@ function renderChapterList() {
       btn.append(main, sub);
       btn.addEventListener("click", () => handleOpenSpecificFile(ch.path));
       li.append(btn);
-      listEl.append(li);
+      listEl.appendChild(li);
     }
   } else {
     metaBox.hidden = true;
@@ -116,7 +188,96 @@ function renderChapterList() {
     sub.textContent = state.filePath || "Noch nicht gespeichert";
     btn.append(main, sub);
     li.append(btn);
-    listEl.append(li);
+    listEl.appendChild(li);
+  }
+}
+
+function renderPluginList() {
+  const listEl = document.getElementById("plugin-list");
+  listEl.innerHTML = "";
+  const plugins = pluginHost.getPluginStates();
+
+  if (plugins.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "field-hint";
+    empty.textContent = "Keine Plugins gefunden.";
+    listEl.appendChild(empty);
+    return;
+  }
+
+  for (const p of plugins) {
+    const li = document.createElement("li");
+    li.className = "plugin-card";
+
+    const head = document.createElement("div");
+    head.className = "plugin-card-head";
+
+    const title = document.createElement("span");
+    title.className = "plugin-card-title";
+    title.textContent = p.name;
+
+    const toggleLabel = document.createElement("label");
+    toggleLabel.className = "plugin-toggle";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = Boolean(p.enabled);
+    checkbox.addEventListener("change", async () => {
+      try {
+        await setPluginEnabled(p.id, checkbox.checked);
+        await reloadPlugins();
+        showToast(`${p.name} ${checkbox.checked ? "aktiviert" : "deaktiviert"}.`);
+      } catch (err) {
+        checkbox.checked = !checkbox.checked;
+        showToast(`Plugin-Status konnte nicht gespeichert werden: ${err}`, true);
+      }
+    });
+    const toggleTxt = document.createElement("span");
+    toggleTxt.textContent = p.enabled ? "Aktiv" : "Aus";
+    toggleLabel.append(checkbox, toggleTxt);
+    head.append(title, toggleLabel);
+
+    const badges = document.createElement("div");
+    badges.className = "plugin-card-badges";
+    badges.textContent = `v${p.version} · ${p.source === "user" ? "Benutzer" : "Built-in"}`;
+
+    li.append(head, badges);
+
+    if (p.description) {
+      const desc = document.createElement("p");
+      desc.className = "plugin-card-desc";
+      desc.textContent = p.description;
+      li.appendChild(desc);
+    }
+
+    if (p.error) {
+      const errEl = document.createElement("div");
+      errEl.className = "plugin-card-error";
+      errEl.textContent = `Ladefehler: ${p.error}`;
+      li.appendChild(errEl);
+    }
+
+    listEl.appendChild(li);
+  }
+}
+
+async function reloadPlugins() {
+  await pluginHost.reloadAll();
+  renderPluginList();
+  refreshEditorBlockWidgets(editorView);
+}
+
+async function loadDataDirInfo() {
+  const el = document.getElementById("data-dir-info");
+  if (!isTauriRuntime()) {
+    el.textContent = "Browser-Vorschau (ohne Tauri-Backend)";
+    return;
+  }
+  try {
+    const info = await getDataDirInfo();
+    const mode = info.portable ? "Portable" : "AppData";
+    el.textContent = `Datenordner (${mode}): ${info.path}`;
+  } catch {
+    el.textContent = "";
   }
 }
 
@@ -172,6 +333,7 @@ function handleNewFile() {
   updateDocIndicator();
   renderChapterList();
   editorView.focus();
+  pluginHost.emit("document:opened", { path: null, name: state.fileName, content: "" });
   showToast("Neues Dokument angelegt.");
 }
 
@@ -189,6 +351,11 @@ async function handleOpenSpecificFile(path) {
     updateDocIndicator();
     renderChapterList();
     editorView.focus();
+    pluginHost.emit("document:opened", {
+      path: opened.path,
+      name: opened.name,
+      content: opened.content,
+    });
     showToast(`Geöffnet: ${opened.name}`);
   } catch (err) {
     showToast(`Fehler beim Öffnen: ${err}`, true);
@@ -249,6 +416,11 @@ async function handleSaveFile() {
     state.dirty = false;
     updateDocIndicator();
     renderChapterList();
+    pluginHost.emit("document:saved", {
+      path: targetPath,
+      name: state.fileName,
+      content,
+    });
     showToast(`Gespeichert: ${state.fileName}`);
   } catch (err) {
     showToast(`Fehler beim Speichern: ${err}`, true);
@@ -267,9 +439,7 @@ async function handleExportPdf() {
     return;
   }
 
-  const scope = state.project
-    ? document.getElementById("export-scope").value
-    : "current";
+  const scope = state.project ? document.getElementById("export-scope").value : "current";
   const baseName =
     scope === "project" && state.project?.meta.title
       ? state.project.meta.title.replace(/[^\p{L}\p{N}_-]+/gu, "_")
@@ -277,34 +447,64 @@ async function handleExportPdf() {
   const outputPdf = await pickSavePdf(`${baseName}_${preset.id}.pdf`);
   if (!outputPdf) return;
 
-  const fontSizeVal = parseFloat(document.getElementById("opt-font-size").value);
-  const overrides = {
-    font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
-    chapter_start: document.getElementById("opt-chapter-start").value,
-    header_mode: document.getElementById("opt-header-mode").value,
-    justify: document.getElementById("opt-justify").checked,
-    two_sided: document.getElementById("opt-two-sided").checked,
-    title:
-      scope === "project"
-        ? state.project?.meta.title
-        : state.fileName.replace(/\.typ$/i, ""),
-  };
-
-  const request = {
-    preset_id: preset.id,
-    output_pdf: outputPdf,
-    scope,
-    project_path: scope === "project" ? state.project?.manifest_path : null,
-    file_path: scope === "current" ? state.filePath : null,
-    content: scope === "current" ? editorView.state.doc.toString() : null,
-    overrides,
-  };
-
   const btn = document.getElementById("btn-export-pdf");
   btn.disabled = true;
   btn.textContent = "Exportiere…";
 
   try {
+    const fontSizeVal = parseFloat(document.getElementById("opt-font-size").value);
+    const overrides = {
+      font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
+      chapter_start: document.getElementById("opt-chapter-start").value,
+      header_mode: document.getElementById("opt-header-mode").value,
+      justify: document.getElementById("opt-justify").checked,
+      two_sided: document.getElementById("opt-two-sided").checked,
+      title:
+        scope === "project" ? state.project?.meta.title : state.fileName.replace(/\.typ$/i, ""),
+    };
+
+    // Alle Kapitel für Plugin-`beforeCompile`-Hooks sammeln (Originaldateien bleiben unberührt)
+    let jobChapters = [];
+    if (scope === "project" && state.project?.manifest_path) {
+      const loadedChapters = await readProjectChapters(state.project.manifest_path);
+      jobChapters = loadedChapters.map((ch) => ({
+        title: ch.title,
+        file: ch.file,
+        content: ch.content,
+      }));
+    } else {
+      jobChapters = [
+        {
+          title: state.fileName.replace(/\.typ$/i, ""),
+          file: "manuscript.typ",
+          content: editorView.state.doc.toString(),
+        },
+      ];
+    }
+
+    const job = await pluginHost.runBeforeCompile({
+      scope,
+      presetId: preset.id,
+      chapters: jobChapters,
+      assets: {},
+      overrides,
+    });
+
+    const hasAssets = job.assets && Object.keys(job.assets).length > 0;
+    const request = {
+      preset_id: preset.id,
+      output_pdf: outputPdf,
+      scope,
+      project_path: scope === "project" ? state.project?.manifest_path : null,
+      file_path: scope === "current" ? state.filePath : null,
+      content: scope === "current" ? job.chapters[0]?.content ?? "" : null,
+      staged_chapters: hasAssets
+        ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
+        : null,
+      generated_assets: hasAssets ? job.assets : null,
+      overrides: job.overrides || overrides,
+    };
+
     const res = await exportPdf(request);
     const outName = res.output_pdf.split(/[\\/]/).pop() || res.output_pdf;
     if (res.warnings && res.warnings.length > 0) {
@@ -354,30 +554,116 @@ async function loadInitialPresets() {
   }
 }
 
-function init() {
-  let savedTheme = "papier-hell";
-  try {
-    savedTheme = localStorage.getItem(THEME_KEY) || "papier-hell";
-  } catch {
-    // localStorage optional
+function registerCoreCommands() {
+  pluginHost.registerCoreCommand({
+    id: "core.newFile",
+    title: "Neues Dokument",
+    run: handleNewFile,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.openFile",
+    title: "Datei öffnen…",
+    shortcut: "Mod-O",
+    run: handleOpenFile,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.openProject",
+    title: "Projekt öffnen…",
+    run: handleOpenProject,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.saveFile",
+    title: "Speichern",
+    shortcut: "Mod-S",
+    run: handleSaveFile,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.exportPdf",
+    title: "Als PDF exportieren…",
+    run: handleExportPdf,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.openPlugins",
+    title: "Plugins verwalten",
+    run: () => drawers.open("plugins"),
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.reloadPlugins",
+    title: "Plugins neu laden",
+    run: async () => {
+      await reloadPlugins();
+      showToast("Plugins neu geladen.");
+    },
+  });
+}
+
+function registerThemeCommands() {
+  for (const theme of state.themes) {
+    pluginHost.registerCoreCommand({
+      id: `theme.${theme.id}`,
+      title: `Theme: ${theme.name}`,
+      source: "Theme",
+      run: () => applyThemeById(theme.id, true),
+    });
   }
-  applyTheme(savedTheme);
+}
+
+async function init() {
+  blockWidgetRegistry = createBlockWidgetRegistry(() => {
+    refreshEditorBlockWidgets(editorView);
+  });
 
   editorView = createProsaEditor({
     parent: document.getElementById("editor-host"),
     initialContent: WELCOME_TEXT,
-    onChange: () => {
+    blockWidgetRegistry,
+    onChange: (text) => {
       if (!state.dirty) {
         state.dirty = true;
         updateDocIndicator();
       }
+      if (docChangedTimer) clearTimeout(docChangedTimer);
+      docChangedTimer = setTimeout(() => {
+        pluginHost?.emit("document:changed", {
+          path: state.filePath,
+          name: state.fileName,
+          content: text,
+        });
+      }, 250);
     },
     onSave: handleSaveFile,
     onOpen: handleOpenFile,
+    onOpenPalette: () => palette?.toggle(),
   });
 
-  setupDrawers({
+  drawers = setupDrawers({
     onCloseFocus: () => editorView.focus(),
+  });
+
+  pluginHost = createPluginHost({
+    createEditorFacade: (track) => createEditorFacade(editorView, blockWidgetRegistry, track),
+    drawers,
+    notify: showToast,
+    configStore: {
+      read: (id) => (isTauriRuntime() ? readPluginConfig(id) : Promise.resolve({})),
+      write: (id, cfg) => (isTauriRuntime() ? writePluginConfig(id, cfg) : Promise.resolve()),
+    },
+    listPluginsFn: () => (isTauriRuntime() ? listPlugins() : Promise.resolve([])),
+  });
+
+  palette = setupCommandPalette({
+    getCommands: () => pluginHost.listAllCommands(),
+    onCloseFocus: () => editorView.focus(),
+  });
+
+  pluginHost.attachShortcutListener();
+  registerCoreCommands();
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      palette.toggle();
+    }
   });
 
   document.getElementById("btn-new-file").addEventListener("click", handleNewFile);
@@ -385,21 +671,27 @@ function init() {
   document.getElementById("btn-open-file").addEventListener("click", handleOpenFile);
   document.getElementById("btn-open-project").addEventListener("click", handleOpenProject);
   document.getElementById("btn-export-pdf").addEventListener("click", handleExportPdf);
+  document.getElementById("btn-open-palette").addEventListener("click", () => palette.open());
+  document.getElementById("btn-reload-plugins").addEventListener("click", async () => {
+    await reloadPlugins();
+    showToast("Plugins neu geladen.");
+  });
 
   document.getElementById("preset-select").addEventListener("change", (event) => {
     state.selectedPresetId = event.target.value;
     applyPresetDefaultsToForm(getSelectedPreset());
   });
 
-  document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyTheme(btn.getAttribute("data-theme-choice"));
-    });
+  document.getElementById("theme-select").addEventListener("change", (event) => {
+    applyThemeById(event.target.value, true);
   });
 
   updateDocIndicator();
   renderChapterList();
-  loadInitialPresets();
+
+  await Promise.all([loadInitialPresets(), loadInitialThemes(), loadDataDirInfo()]);
+  registerThemeCommands();
+  await reloadPlugins();
 }
 
 init();

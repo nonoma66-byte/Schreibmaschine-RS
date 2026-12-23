@@ -1,0 +1,7 @@
+id = "mermaid"
+name = "Mermaid-Diagramme"
+version = "1.0.0"
+description = "Rendert ```mermaid-Blöcke offline als Live-SVG im Editor und als Vektorgrafik im Typst-PDF."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

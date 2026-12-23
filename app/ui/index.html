@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="de" data-theme="papier-hell">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Schreibmaschine RS</title>
     <link rel="stylesheet" href="/src/styles/themes.css" />
+    <style id="sm-active-theme"></style>
     <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
   <body>
@@ -19,18 +20,44 @@
       </main>
     </div>
 
-    <!-- Linker Rand-Reiter & Overlay-Drawer: Projekt -->
-    <button
-      id="tab-left"
-      class="edge-tab edge-tab-left"
-      type="button"
-      aria-controls="drawer-left"
-      aria-expanded="false"
-      title="Projekt öffnen (Links)"
-    >
-      Projekt
-    </button>
+    <!-- Vertikale Rand-Reiter-Gruppen (für eingebaute und Plugin-Drawer) -->
+    <div id="tabs-left" class="edge-tab-stack edge-tab-stack-left">
+      <button
+        id="tab-left"
+        class="edge-tab edge-tab-left"
+        type="button"
+        aria-controls="drawer-left"
+        aria-expanded="false"
+        title="Projekt öffnen (Links)"
+      >
+        Projekt
+      </button>
+    </div>
 
+    <div id="tabs-right" class="edge-tab-stack edge-tab-stack-right">
+      <button
+        id="tab-right"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-right"
+        aria-expanded="false"
+        title="Export öffnen (Rechts)"
+      >
+        Export
+      </button>
+      <button
+        id="tab-plugins"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-plugins"
+        aria-expanded="false"
+        title="Plugins verwalten (Rechts)"
+      >
+        Plugins
+      </button>
+    </div>
+
+    <!-- Linker Overlay-Drawer: Projekt -->
     <aside
       id="drawer-left"
       class="drawer drawer-left"
@@ -69,34 +96,17 @@
       </section>
 
       <section class="drawer-section">
-        <div class="section-label">Erscheinungsbild</div>
-        <div class="theme-switch" role="group" aria-label="Theme wählen">
-          <button class="theme-btn" type="button" data-theme-choice="papier-hell">
-            Papier Hell
-          </button>
-          <button class="theme-btn" type="button" data-theme-choice="nacht">
-            Nacht
-          </button>
-        </div>
+        <button id="btn-open-palette" class="btn btn-full" type="button">
+          Befehlspalette (Strg+P)
+        </button>
       </section>
     </aside>
 
-    <!-- Rechter Rand-Reiter & Overlay-Drawer: Export -->
-    <button
-      id="tab-right"
-      class="edge-tab edge-tab-right"
-      type="button"
-      aria-controls="drawer-right"
-      aria-expanded="false"
-      title="Export öffnen (Rechts)"
-    >
-      Export
-    </button>
-
+    <!-- Rechter Overlay-Drawer: Export & Theme -->
     <aside
       id="drawer-right"
       class="drawer drawer-right"
-      aria-label="Typst-Export und Presets"
+      aria-label="Typst-Export, Presets und Themes"
       aria-hidden="true"
     >
       <div class="drawer-header">
@@ -111,6 +121,12 @@
           Pin
         </button>
       </div>
+
+      <section class="drawer-section">
+        <label class="field-label" for="theme-select">Theme</label>
+        <select id="theme-select" class="field-control"></select>
+        <p id="theme-description" class="field-hint"></p>
+      </section>
 
       <section id="export-scope-section" class="drawer-section" hidden>
         <label class="field-label" for="export-scope">Umfang</label>
@@ -172,6 +188,57 @@
         </button>
       </section>
     </aside>
+
+    <!-- Rechter Overlay-Drawer: Plugin-Manager -->
+    <aside
+      id="drawer-plugins"
+      class="drawer drawer-right"
+      aria-label="Plugins verwalten"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Plugins</h2>
+        <button
+          id="pin-plugins"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section class="drawer-section drawer-grow">
+        <ul id="plugin-list" class="plugin-list"></ul>
+      </section>
+
+      <section class="drawer-section drawer-footer">
+        <div id="data-dir-info" class="data-dir-info"></div>
+        <button id="btn-reload-plugins" class="btn btn-full" type="button">
+          Plugins neu laden
+        </button>
+      </section>
+    </aside>
+
+    <!-- Befehlspalette (Strg+P) -->
+    <div id="cmd-palette-backdrop" class="cmd-palette-backdrop" hidden>
+      <div
+        class="cmd-palette"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Befehlspalette"
+      >
+        <input
+          id="cmd-palette-input"
+          class="cmd-palette-input"
+          type="text"
+          placeholder="Befehl suchen… (Esc zum Schließen)"
+          autocomplete="off"
+        />
+        <ul id="cmd-palette-list" class="cmd-palette-list"></ul>
+      </div>
+    </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

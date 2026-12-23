@@ -1,15 +1,27 @@
 mod commands;
 mod paths;
+mod protocol;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("sm-plugin", |ctx, request| {
+            protocol::handle_plugin_protocol(ctx.app_handle(), request)
+        })
         .invoke_handler(tauri::generate_handler![
             commands::open_file,
             commands::save_file,
             commands::open_project,
+            commands::read_project_chapters,
             commands::list_presets,
+            commands::list_themes,
+            commands::load_theme_css,
+            commands::list_plugins,
+            commands::set_plugin_enabled,
+            commands::read_plugin_config,
+            commands::write_plugin_config,
+            commands::get_data_dir_info,
             commands::export_pdf,
         ])
         .run(tauri::generate_context!())

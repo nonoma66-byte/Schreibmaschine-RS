@@ -1,72 +1,75 @@
 const PIN_STORAGE_PREFIX = "sm-rs-pin-";
 
-function readPinned(side) {
+function readPinned(id) {
   try {
-    return localStorage.getItem(PIN_STORAGE_PREFIX + side) === "1";
+    return localStorage.getItem(PIN_STORAGE_PREFIX + id) === "1";
   } catch {
     return false;
   }
 }
 
-function savePinned(side, pinned) {
+function savePinned(id, pinned) {
   try {
-    localStorage.setItem(PIN_STORAGE_PREFIX + side, pinned ? "1" : "0");
+    localStorage.setItem(PIN_STORAGE_PREFIX + id, pinned ? "1" : "0");
   } catch {
     // localStorage optional
   }
 }
 
 /**
- * Steuert den linken und rechten Overlay-Drawer (ohne das Papierblatt zu verschieben).
+ * Steuert statische und dynamische (Plugin-)Overlay-Drawer mit vertikalen Rand-Reiter-Gruppen.
+ * Öffnen verschiebt niemals das zentrierte Papierblatt.
  */
 export function setupDrawers({ onCloseFocus } = {}) {
-  const panels = {
-    left: {
-      tab: document.getElementById("tab-left"),
-      drawer: document.getElementById("drawer-left"),
-      pin: document.getElementById("pin-left"),
-      open: false,
-      pinned: readPinned("left"),
-    },
-    right: {
-      tab: document.getElementById("tab-right"),
-      drawer: document.getElementById("drawer-right"),
-      pin: document.getElementById("pin-right"),
-      open: false,
-      pinned: readPinned("right"),
-    },
+  const stacks = {
+    left: document.getElementById("tabs-left"),
+    right: document.getElementById("tabs-right"),
   };
 
-  function render(side) {
-    const p = panels[side];
-    p.drawer.classList.toggle("is-open", p.open);
-    p.drawer.setAttribute("aria-hidden", String(!p.open));
-    p.tab.setAttribute("aria-expanded", String(p.open));
-    p.tab.classList.toggle("is-hidden", p.open);
-    p.pin.classList.toggle("is-pinned", p.pinned);
-    p.pin.setAttribute("aria-pressed", String(p.pinned));
-    p.pin.textContent = p.pinned ? "Angepinnt" : "Pin";
+  const registry = new Map();
+
+  function renderPanel(panel) {
+    panel.drawer.classList.toggle("is-open", panel.open);
+    panel.drawer.setAttribute("aria-hidden", String(!panel.open));
+    panel.tab.setAttribute("aria-expanded", String(panel.open));
+    panel.tab.classList.toggle("is-active", panel.open);
+    panel.pin.classList.toggle("is-pinned", panel.pinned);
+    panel.pin.setAttribute("aria-pressed", String(panel.pinned));
+    panel.pin.textContent = panel.pinned ? "Angepinnt" : "Pin";
   }
 
-  function setOpen(side, open) {
-    panels[side].open = open;
-    render(side);
+  function setOpen(id, open) {
+    const panel = registry.get(id);
+    if (!panel) return;
+
+    if (open) {
+      // Auf derselben Seite jeweils nur einen un-angepinnten (oder offenen) Drawer anzeigen
+      for (const other of registry.values()) {
+        if (other.id !== id && other.side === panel.side && other.open) {
+          other.open = false;
+          renderPanel(other);
+        }
+      }
+    }
+
+    panel.open = open;
+    renderPanel(panel);
   }
 
-  function togglePin(side) {
-    const p = panels[side];
-    p.pinned = !p.pinned;
-    savePinned(side, p.pinned);
-    render(side);
+  function togglePin(id) {
+    const panel = registry.get(id);
+    if (!panel) return;
+    panel.pinned = !panel.pinned;
+    savePinned(id, panel.pinned);
+    renderPanel(panel);
   }
 
   function closeUnpinned() {
     let closedAny = false;
-    for (const side of ["left", "right"]) {
-      const p = panels[side];
-      if (p.open && !p.pinned) {
-        p.open = false;
-        render(side);
+    for (const panel of registry.values()) {
+      if (panel.open && !panel.pinned) {
+        panel.open = false;
+        renderPanel(panel);
         closedAny = true;
       }
     }
@@ -75,21 +78,119 @@ export function setupDrawers({ onCloseFocus } = {}) {
     }
   }
 
-  for (const side of ["left", "right"]) {
-    const p = panels[side];
-    if (p.pinned) p.open = true;
-    render(side);
+  function bindPanel({ id, side, tab, drawer, pin, dynamic = false }) {
+    const panel = {
+      id,
+      side,
+      tab,
+      drawer,
+      pin,
+      open: false,
+      pinned: readPinned(id),
+      dynamic,
+    };
+    registry.set(id, panel);
 
-    p.tab.addEventListener("click", (event) => {
+    if (panel.pinned) {
+      setOpen(id, true);
+    } else {
+      renderPanel(panel);
+    }
+
+    tab.addEventListener("click", (event) => {
       event.stopPropagation();
-      setOpen(side, !p.open);
+      setOpen(id, !panel.open);
     });
 
-    p.pin.addEventListener("click", (event) => {
+    pin.addEventListener("click", (event) => {
       event.stopPropagation();
-      togglePin(side);
+      togglePin(id);
     });
+
+    return panel;
   }
+
+  function registerDrawer({ id, side = "right", label, title, mount }) {
+    const safeSide = side === "left" ? "left" : "right";
+    const key = `plugin-${id}`;
+    if (registry.has(key)) {
+      removeDrawer(key);
+    }
+
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = `edge-tab edge-tab-${safeSide}`;
+    tab.textContent = label || title || id;
+    tab.setAttribute("aria-controls", `drawer-${key}`);
+    tab.setAttribute("aria-expanded", "false");
+    stacks[safeSide].appendChild(tab);
+
+    const drawer = document.createElement("aside");
+    drawer.id = `drawer-${key}`;
+    drawer.className = `drawer drawer-${safeSide}`;
+    drawer.setAttribute("aria-label", title || label || id);
+    drawer.setAttribute("aria-hidden", "true");
+
+    const header = document.createElement("div");
+    header.className = "drawer-header";
+
+    const heading = document.createElement("h2");
+    heading.className = "drawer-title";
+    heading.textContent = title || label || id;
+
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = "pin-btn";
+    pin.setAttribute("aria-pressed", "false");
+    pin.title = "Panel anpinnen";
+    pin.textContent = "Pin";
+
+    header.append(heading, pin);
+
+    const body = document.createElement("div");
+    body.className = "drawer-section drawer-grow";
+    drawer.append(header, body);
+    document.body.appendChild(drawer);
+
+    bindPanel({ id: key, side: safeSide, tab, drawer, pin, dynamic: true });
+
+    if (typeof mount === "function") {
+      mount(body);
+    }
+
+    return () => removeDrawer(key);
+  }
+
+  function removeDrawer(id) {
+    const panel = registry.get(id);
+    if (!panel || !panel.dynamic) return;
+    panel.tab.remove();
+    panel.drawer.remove();
+    registry.delete(id);
+  }
+
+  // Eingebaute Drawer registrieren
+  bindPanel({
+    id: "left",
+    side: "left",
+    tab: document.getElementById("tab-left"),
+    drawer: document.getElementById("drawer-left"),
+    pin: document.getElementById("pin-left"),
+  });
+  bindPanel({
+    id: "right",
+    side: "right",
+    tab: document.getElementById("tab-right"),
+    drawer: document.getElementById("drawer-right"),
+    pin: document.getElementById("pin-right"),
+  });
+  bindPanel({
+    id: "plugins",
+    side: "right",
+    tab: document.getElementById("tab-plugins"),
+    drawer: document.getElementById("drawer-plugins"),
+    pin: document.getElementById("pin-plugins"),
+  });
 
   const desk = document.getElementById("desk");
   desk.addEventListener("mousedown", (event) => {
@@ -106,8 +207,13 @@ export function setupDrawers({ onCloseFocus } = {}) {
   });
 
   return {
-    open: (side) => setOpen(side, true),
-    close: (side) => setOpen(side, false),
+    open: (id) => setOpen(id, true),
+    close: (id) => setOpen(id, false),
+    toggle: (id) => {
+      const p = registry.get(id);
+      if (p) setOpen(id, !p.open);
+    },
+    registerDrawer,
     closeUnpinned,
   };
 }

@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -136,6 +137,117 @@ impl Drop for TempDirGuard {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct StagedCompileRequest {
+    pub template_path: PathBuf,
+    pub chapters: Vec<(String, String)>,
+    pub generated_assets: HashMap<String, Vec<u8>>,
+    pub config_json: String,
+    pub output_pdf: PathBuf,
+}
+
+fn validate_staged_rel_path(rel: &str) -> Result<PathBuf, CoreError> {
+    let trimmed = rel.trim_start_matches('/');
+    if trimmed.is_empty() {
+        return Err(CoreError::InvalidPath("Leerer Staging-Pfad.".to_string()));
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return Err(CoreError::InvalidPath(format!(
+            "Absoluter Staging-Pfad nicht erlaubt: '{rel}'"
+        )));
+    }
+    for component in path.components() {
+        match component {
+            Component::CurDir | Component::Normal(_) => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(CoreError::InvalidPath(format!(
+                    "Unsicherer Staging-Pfad nicht erlaubt: '{rel}'"
+                )));
+            }
+        }
+    }
+    Ok(path.to_path_buf())
+}
+
+fn make_temp_dir(prefix: &str) -> Result<PathBuf, CoreError> {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let temp_dir = std::env::temp_dir().join(format!("{prefix}_{pid}_{stamp}_{seq}"));
+    fs::create_dir_all(&temp_dir).map_err(|source| CoreError::Io {
+        path: temp_dir.clone(),
+        source,
+    })?;
+    Ok(temp_dir)
+}
+
+/// Kompiliert vorverarbeitete Kapitel und generierte Plugin-Assets in einem temporären Staging-Ordner,
+/// ohne Original-Manuskripte oder Projektverzeichnisse zu verändern.
+pub fn compile_staged(
+    compiler: &dyn TypstCompiler,
+    req: &StagedCompileRequest,
+) -> Result<CompileResult, CoreError> {
+    if req.chapters.is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Mindestens ein Kapitel ist für den Staging-Export erforderlich.".to_string(),
+        ));
+    }
+
+    let temp_dir = make_temp_dir("schreibmaschine_rs_staged")?;
+    let _guard = TempDirGuard(temp_dir.clone());
+
+    let mut typst_chapters = Vec::with_capacity(req.chapters.len());
+    for (rel, content) in &req.chapters {
+        let rel_path = validate_staged_rel_path(rel)?;
+        let target = temp_dir.join(&rel_path);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        fs::write(&target, content.as_bytes()).map_err(|source| CoreError::Io {
+            path: target,
+            source,
+        })?;
+        let parts: Vec<String> = rel_path
+            .components()
+            .filter_map(|c| match c {
+                Component::Normal(os) => Some(os.to_string_lossy().into_owned()),
+                _ => None,
+            })
+            .collect();
+        typst_chapters.push(format!("/{}", parts.join("/")));
+    }
+
+    for (rel, bytes) in &req.generated_assets {
+        let rel_path = validate_staged_rel_path(rel)?;
+        let target = temp_dir.join(&rel_path);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        fs::write(&target, bytes).map_err(|source| CoreError::Io {
+            path: target,
+            source,
+        })?;
+    }
+
+    compiler.compile(&CompileRequest {
+        template_path: req.template_path.clone(),
+        root_dir: temp_dir,
+        chapters: typst_chapters,
+        config_json: req.config_json.clone(),
+        output_pdf: req.output_pdf.clone(),
+    })
+}
+
 /// Kompiliert ungespeicherten oder direkten Prosa-Typst-Text über ein temporäres Arbeitsverzeichnis.
 pub fn compile_inline(
     compiler: &dyn TypstCompiler,
@@ -144,18 +256,7 @@ pub fn compile_inline(
     config_json: String,
     output_pdf: PathBuf,
 ) -> Result<CompileResult, CoreError> {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-    let temp_dir = std::env::temp_dir().join(format!("schreibmaschine_rs_{pid}_{stamp}_{seq}"));
-
-    fs::create_dir_all(&temp_dir).map_err(|source| CoreError::Io {
-        path: temp_dir.clone(),
-        source,
-    })?;
+    let temp_dir = make_temp_dir("schreibmaschine_rs")?;
     let _guard = TempDirGuard(temp_dir.clone());
 
     let manuscript_path = temp_dir.join("manuscript.typ");

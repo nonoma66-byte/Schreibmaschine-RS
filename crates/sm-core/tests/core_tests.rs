@@ -1,10 +1,14 @@
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde_json::json;
 use sm_core::{
-    compile_inline, load_presets_from_dir, load_project, read_manuscript, to_typst_root_relative,
-    write_manuscript, ChapterEntry, CliTypstCompiler, CompileRequest, ExportOverrides,
-    TypstCompiler,
+    compile_inline, compile_staged, load_presets_from_dir, load_project, load_settings,
+    load_theme_css, read_manuscript, read_plugin_config, resolve_plugin_asset, save_settings,
+    scan_plugins, scan_themes, to_typst_root_relative, write_manuscript, write_plugin_config,
+    AppSettings, ChapterEntry, CliTypstCompiler, CompileRequest, ExportOverrides,
+    StagedCompileRequest, TypstCompiler,
 };
 
 fn workspace_root() -> PathBuf {
@@ -175,6 +179,155 @@ fn compiles_inline_buffer() {
         out_pdf.clone(),
     )
     .expect("Inline-PDF kompilieren");
+
+    let bytes = fs::read(&res.output_pdf).expect("PDF lesen");
+    assert!(bytes.starts_with(b"%PDF-"), "Kein gültiger PDF-Header");
+    assert!(bytes.len() > 1000, "PDF unerwartet klein: {}", bytes.len());
+    let _ = fs::remove_file(out_pdf);
+}
+
+#[test]
+fn settings_and_plugin_config_roundtrip_and_id_guard() {
+    let dir = temp_path("settings_dir");
+    let _ = fs::remove_dir_all(&dir);
+
+    let defaults = load_settings(&dir).expect("Default-Settings");
+    assert_eq!(defaults.active_theme, "papier-hell");
+
+    let mut states = BTreeMap::new();
+    states.insert("mermaid".to_string(), false);
+    let updated = AppSettings {
+        active_theme: "nacht".to_string(),
+        plugin_states: states,
+    };
+    save_settings(&dir, &updated).expect("Settings speichern");
+    let loaded = load_settings(&dir).expect("Settings laden");
+    assert_eq!(loaded.active_theme, "nacht");
+    assert_eq!(loaded.plugin_states.get("mermaid"), Some(&false));
+
+    let cfg = json!({
+        "ellipsis": true,
+        "ignored_null": null,
+        "note": "Hallo",
+        "nested": { "flag": false, "empty": null }
+    });
+    write_plugin_config(&dir, "mikrotypografie", &cfg).expect("Plugin-Config schreiben");
+    let read_back = read_plugin_config(&dir, "mikrotypografie").expect("Plugin-Config lesen");
+    assert_eq!(read_back["ellipsis"], json!(true));
+    assert_eq!(read_back["note"], json!("Hallo"));
+    assert!(read_back.get("ignored_null").is_none());
+    assert!(read_back["nested"].get("empty").is_none());
+
+    assert!(read_plugin_config(&dir, "../evil").is_err());
+    assert!(write_plugin_config(&dir, "bad/id", &json!({})).is_err());
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn scans_builtin_and_user_themes_with_override() {
+    let root = workspace_root();
+    let user_dir = temp_path("user_themes");
+    let _ = fs::remove_dir_all(&user_dir);
+
+    let custom_dir = user_dir.join("sepia");
+    fs::create_dir_all(&custom_dir).unwrap();
+    fs::write(
+        custom_dir.join("theme.toml"),
+        "id = \"sepia\"\nname = \"Sepia\"\nmode = \"light\"\n",
+    )
+    .unwrap();
+    fs::write(custom_dir.join("style.css"), ":root { --paper-bg: #f4ecd8; }\n").unwrap();
+
+    // User-Theme mit gleicher ID überschreibt Built-in
+    let override_dir = user_dir.join("nacht");
+    fs::create_dir_all(&override_dir).unwrap();
+    fs::write(
+        override_dir.join("theme.toml"),
+        "id = \"nacht\"\nname = \"Nacht Custom\"\nmode = \"dark\"\n",
+    )
+    .unwrap();
+    fs::write(override_dir.join("style.css"), ":root { --paper-bg: #101010; }\n").unwrap();
+
+    let themes = scan_themes(&root.join("assets/themes"), &user_dir).expect("Themes scannen");
+    let ids: Vec<&str> = themes.iter().map(|t| t.id.as_str()).collect();
+    assert!(ids.contains(&"papier-hell"));
+    assert!(ids.contains(&"nacht"));
+    assert!(ids.contains(&"sepia"));
+
+    let nacht = themes.iter().find(|t| t.id == "nacht").unwrap();
+    assert_eq!(nacht.source, "user");
+    assert_eq!(nacht.name, "Nacht Custom");
+    let css = load_theme_css(&themes, "nacht").expect("CSS laden");
+    assert!(css.contains("#101010"));
+
+    let _ = fs::remove_dir_all(user_dir);
+}
+
+#[test]
+fn scans_plugins_tolerates_broken_manifest_and_blocks_traversal() {
+    let root = workspace_root();
+    let user_dir = temp_path("user_plugins");
+    let _ = fs::remove_dir_all(&user_dir);
+
+    let broken = user_dir.join("kaputt");
+    fs::create_dir_all(&broken).unwrap();
+    fs::write(broken.join("plugin.toml"), "das ist = [kein gültiges toml").unwrap();
+
+    let mut states = BTreeMap::new();
+    states.insert("mermaid".to_string(), false);
+
+    let plugins = scan_plugins(&root.join("assets/plugins"), &user_dir, &states)
+        .expect("Plugins scannen");
+    let mikro = plugins.iter().find(|p| p.id == "mikrotypografie").expect("Mikrotypografie");
+    assert!(mikro.enabled);
+    let mermaid = plugins.iter().find(|p| p.id == "mermaid").expect("Mermaid");
+    assert!(!mermaid.enabled);
+
+    let asset = resolve_plugin_asset(&plugins, "mermaid", "mermaid.min.js").expect("Mermaid-JS");
+    assert!(asset.is_file());
+    assert!(resolve_plugin_asset(&plugins, "mermaid", "../../GEMINI.md").is_err());
+
+    let _ = fs::remove_dir_all(user_dir);
+}
+
+#[test]
+fn compiles_staged_document_with_svg_asset() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a4 = presets.iter().find(|p| p.id == "artikel_a4").unwrap();
+    let cfg = a4.to_effective_config(&ExportOverrides::default());
+    let config_json = serde_json::to_string(&cfg).unwrap();
+
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
+  <rect x="4" y="10" width="80" height="60" rx="6" fill="#f0ece3" stroke="#555" />
+  <text x="44" y="45" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#222">Idee</text>
+  <line x1="84" y1="40" x2="152" y2="40" stroke="#555" stroke-width="2" />
+  <rect x="156" y="10" width="80" height="60" rx="6" fill="#f0ece3" stroke="#555" />
+  <text x="196" y="45" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#222">PDF</text>
+</svg>"##;
+
+    let mut assets = HashMap::new();
+    assets.insert("_sm_gen/mermaid_1.svg".to_string(), svg.as_bytes().to_vec());
+
+    let out_pdf = temp_path("staged_svg.tmp.pdf");
+    let _ = fs::remove_file(&out_pdf);
+
+    let compiler = CliTypstCompiler::default();
+    let res = compile_staged(
+        &compiler,
+        &StagedCompileRequest {
+            template_path: root.join("assets/templates/universal.typ"),
+            chapters: vec![(
+                "manuscript.typ".to_string(),
+                "= Diagramm-Test\n\nEin kurzes Vektorbild:\n\n#figure(image(\"/_sm_gen/mermaid_1.svg\", width: 80%))\n".to_string(),
+            )],
+            generated_assets: assets,
+            config_json,
+            output_pdf: out_pdf.clone(),
+        },
+    )
+    .expect("Staging-PDF mit SVG kompilieren");
 
     let bytes = fs::read(&res.output_pdf).expect("PDF lesen");
     assert!(bytes.starts_with(b"%PDF-"), "Kein gültiger PDF-Header");

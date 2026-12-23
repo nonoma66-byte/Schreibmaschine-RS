@@ -1,0 +1,6 @@
+id = "nacht"
+name = "Nacht"
+description = "Ruhiges Schiefergrau mit warmen Sandtönen für spätes Arbeiten."
+mode = "dark"
+author = "Schreibmaschine RS"
+version = "1.0.0"

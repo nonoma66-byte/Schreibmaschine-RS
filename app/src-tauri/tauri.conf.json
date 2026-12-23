@@ -35,8 +35,10 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../../assets/templates/*": "assets/templates/",
-      "../../assets/presets/*": "assets/presets/"
+      "../../assets/templates": "assets/templates",
+      "../../assets/presets": "assets/presets",
+      "../../assets/themes": "assets/themes",
+      "../../assets/plugins": "assets/plugins"
     }
   }
 }

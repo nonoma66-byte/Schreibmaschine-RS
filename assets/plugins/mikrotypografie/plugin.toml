@@ -1,0 +1,7 @@
+id = "mikrotypografie"
+name = "Mikrotypografie"
+version = "1.0.0"
+description = "Korrigiert deutsche typografische Feinheiten (schmale Leerzeichen, Einheiten, Auslassungspunkte)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

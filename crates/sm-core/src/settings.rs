@@ -1,0 +1,134 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value as JsonValue;
+use toml::Value as TomlValue;
+
+use crate::error::CoreError;
+
+pub const SETTINGS_FILE_NAME: &str = "settings.toml";
+pub const PLUGIN_CONFIGS_DIR_NAME: &str = "plugin_configs";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppSettings {
+    pub active_theme: String,
+    pub plugin_states: BTreeMap<String, bool>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            active_theme: "papier-hell".to_string(),
+            plugin_states: BTreeMap::new(),
+        }
+    }
+}
+
+/// Prüft, ob eine Theme- oder Plugin-ID ausschließlich sichere ASCII-Zeichen enthält.
+pub fn validate_id(id: &str) -> Result<(), CoreError> {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültige ID '{id}': erlaubt sind nur ASCII-Buchstaben, Ziffern, '-' und '_'."
+        )));
+    }
+    Ok(())
+}
+
+/// Lädt `<data_dir>/settings.toml` (oder liefert Standardwerte, falls noch nicht vorhanden).
+pub fn load_settings(data_dir: &Path) -> Result<AppSettings, CoreError> {
+    let path = data_dir.join(SETTINGS_FILE_NAME);
+    if !path.exists() {
+        return Ok(AppSettings::default());
+    }
+    let raw = fs::read_to_string(&path).map_err(|source| CoreError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    toml::from_str(clean).map_err(|source| CoreError::TomlParse { path, source })
+}
+
+/// Speichert `<data_dir>/settings.toml` im menschenlesbaren TOML-Format.
+pub fn save_settings(data_dir: &Path, settings: &AppSettings) -> Result<(), CoreError> {
+    if !data_dir.exists() {
+        fs::create_dir_all(data_dir).map_err(|source| CoreError::Io {
+            path: data_dir.to_path_buf(),
+            source,
+        })?;
+    }
+    let path = data_dir.join(SETTINGS_FILE_NAME);
+    let content = toml::to_string_pretty(settings)?;
+    fs::write(&path, content.as_bytes()).map_err(|source| CoreError::Io { path, source })
+}
+
+/// Liest die Plugin-Konfiguration `<data_dir>/plugin_configs/<plugin_id>.toml` als JSON-Objekt.
+pub fn read_plugin_config(data_dir: &Path, plugin_id: &str) -> Result<JsonValue, CoreError> {
+    validate_id(plugin_id)?;
+    let path = data_dir
+        .join(PLUGIN_CONFIGS_DIR_NAME)
+        .join(format!("{plugin_id}.toml"));
+    if !path.exists() {
+        return Ok(JsonValue::Object(serde_json::Map::new()));
+    }
+    let raw = fs::read_to_string(&path).map_err(|source| CoreError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let parsed: TomlValue = toml::from_str(clean).map_err(|source| CoreError::TomlParse {
+        path,
+        source,
+    })?;
+    Ok(serde_json::to_value(parsed)?)
+}
+
+fn strip_json_nulls(value: &JsonValue) -> Option<JsonValue> {
+    match value {
+        JsonValue::Null => None,
+        JsonValue::Object(map) => {
+            let mut clean = serde_json::Map::new();
+            for (k, v) in map {
+                if let Some(cv) = strip_json_nulls(v) {
+                    clean.insert(k.clone(), cv);
+                }
+            }
+            Some(JsonValue::Object(clean))
+        }
+        JsonValue::Array(items) => Some(JsonValue::Array(
+            items.iter().filter_map(strip_json_nulls).collect(),
+        )),
+        other => Some(other.clone()),
+    }
+}
+
+/// Speichert eine Plugin-Konfiguration lesbar als `<data_dir>/plugin_configs/<plugin_id>.toml`.
+/// JSON-`null`-Werte werden entfernt, da TOML kein `null` kennt.
+pub fn write_plugin_config(
+    data_dir: &Path,
+    plugin_id: &str,
+    value: &JsonValue,
+) -> Result<(), CoreError> {
+    validate_id(plugin_id)?;
+    let cfg_dir = data_dir.join(PLUGIN_CONFIGS_DIR_NAME);
+    if !cfg_dir.exists() {
+        fs::create_dir_all(&cfg_dir).map_err(|source| CoreError::Io {
+            path: cfg_dir.clone(),
+            source,
+        })?;
+    }
+
+    let sanitized = strip_json_nulls(value).unwrap_or_else(|| JsonValue::Object(Default::default()));
+    let toml_val = TomlValue::try_from(sanitized)
+        .map_err(|err| CoreError::InvalidPath(format!("Konfiguration nicht nach TOML konvertierbar: {err}")))?;
+    let content = toml::to_string_pretty(&toml_val)?;
+
+    let path = cfg_dir.join(format!("{plugin_id}.toml"));
+    fs::write(&path, content.as_bytes()).map_err(|source| CoreError::Io { path, source })
+}

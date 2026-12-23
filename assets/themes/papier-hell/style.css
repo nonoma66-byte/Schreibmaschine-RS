@@ -1,0 +1,41 @@
+:root {
+  --desk-bg: #2f2b27;
+  --desk-bg-vignette: radial-gradient(circle at 50% 35%, #3d3731 0%, #24201c 100%);
+
+  --paper-bg: #fbf8f1;
+  --paper-text: #23201c;
+  --paper-muted: #766e64;
+  --paper-border: rgba(35, 32, 28, 0.08);
+  --paper-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.36),
+    0 4px 14px rgba(0, 0, 0, 0.18);
+  --paper-selection: rgba(168, 121, 61, 0.22);
+  --paper-cursor: #3b3026;
+  --paper-accent: #8a5a2b;
+  --paper-accent-hover: #704720;
+  --paper-syntax: #9f968a;
+
+  --drawer-bg: rgba(246, 241, 232, 0.84);
+  --drawer-border: rgba(35, 32, 28, 0.14);
+  --drawer-text: #24201c;
+  --drawer-muted: #6c645a;
+  --drawer-hover: rgba(35, 32, 28, 0.07);
+  --drawer-active: rgba(138, 90, 43, 0.14);
+  --drawer-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+
+  --tab-bg: rgba(246, 241, 232, 0.82);
+  --tab-text: #24201c;
+  --tab-border: rgba(35, 32, 28, 0.18);
+
+  --control-bg: rgba(255, 255, 255, 0.72);
+  --control-border: rgba(35, 32, 28, 0.18);
+  --control-text: #24201c;
+
+  --indicator-text: rgba(246, 241, 232, 0.72);
+  --toast-bg: rgba(36, 32, 28, 0.92);
+  --toast-text: #f7f3eb;
+  --toast-error-bg: rgba(140, 38, 30, 0.94);
+
+  --font-prose: "Georgia", "Libertinus Serif", "Palatino Linotype", "Times New Roman", serif;
+  --font-ui: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+}

@@ -17,6 +17,9 @@ pub enum CoreError {
         source: toml::de::Error,
     },
 
+    #[error("TOML-Serialisierungsfehler: {0}")]
+    TomlSerialize(#[from] toml::ser::Error),
+
     #[error("JSON-Fehler: {0}")]
     Json(#[from] serde_json::Error),
 
@@ -25,6 +28,12 @@ pub enum CoreError {
 
     #[error("Preset nicht gefunden: {0}")]
     PresetNotFound(String),
+
+    #[error("Theme nicht gefunden: {0}")]
+    ThemeNotFound(String),
+
+    #[error("Plugin nicht gefunden: {0}")]
+    PluginNotFound(String),
 
     #[error("Typst-CLI wurde nicht gefunden. Bitte installiere Typst und stelle sicher, dass 'typst' im PATH liegt.")]
     TypstNotFound,

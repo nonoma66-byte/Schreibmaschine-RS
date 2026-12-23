@@ -1,0 +1,62 @@
+THIRD-PARTY LICENSES — Schreibmaschine RS
+==========================================
+
+Eigener Code von Schreibmaschine RS steht unter der MIT-Lizenz (siehe LICENSE).
+Diese Datei dokumentiert die wesentlichen Drittanbieter-Bibliotheken und
+offline gebündelten Komponenten.
+
+------------------------------------------------------------------------
+## Offline gebündelte Laufzeit-Komponente
+------------------------------------------------------------------------
+
+mermaid v11.17.2 — MIT License
+Ablage:  assets/plugins/mermaid/mermaid.min.js
+Zweck:   Offline-Rendering von Mermaid-Diagrammen als SVG (Editor & Typst-Export)
+Quelle:  https://github.com/mermaid-js/mermaid
+
+------------------------------------------------------------------------
+## Frontend-Abhängigkeiten (app/ui/package.json)
+------------------------------------------------------------------------
+
+@codemirror/view, @codemirror/state, @codemirror/commands — MIT License
+Zweck:   Editor-Kern (CodeMirror 6), Live-Preview und Block-Widgets
+Quelle:  https://github.com/codemirror/dev
+
+@tauri-apps/api, @tauri-apps/plugin-dialog, @tauri-apps/cli — MIT OR Apache-2.0
+Zweck:   Tauri-v2-Frontend-Bridge, native Dateidialoge und CLI
+Quelle:  https://github.com/tauri-apps/tauri
+
+vite — MIT License
+Zweck:   Schlanker Entwicklungsserver und ES-Modul-Bundler (Build-Zeit)
+Quelle:  https://github.com/vitejs/vite
+
+------------------------------------------------------------------------
+## Rust- & Tauri-Abhängigkeiten (Cargo.toml / Cargo.lock)
+------------------------------------------------------------------------
+
+tauri, tauri-build, tauri-plugin-dialog — MIT OR Apache-2.0
+Zweck:   Desktop-Framework (System-WebView2 / Wry / Tao)
+Quelle:  https://github.com/tauri-apps/tauri
+
+serde, serde_json — MIT OR Apache-2.0
+Zweck:   Serialisierung / Deserialisierung (JSON & Konfigurationen)
+Quelle:  https://github.com/serde-rs/serde
+
+toml — MIT OR Apache-2.0
+Zweck:   TOML-Parsing und -Ausgabe für Projekte, Presets, Themes und Settings
+Quelle:  https://github.com/toml-rs/toml
+
+thiserror — MIT OR Apache-2.0
+Zweck:   Typisierte Fehlerdefinitionen in crates/sm-core
+Quelle:  https://github.com/dtolnay/thiserror
+
+------------------------------------------------------------------------
+## Externe Satz-Engine (separat installiert)
+------------------------------------------------------------------------
+
+Typst CLI — Apache-2.0 License
+Zweck:   Professioneller PDF-Satz auf Basis von assets/templates/universal.typ
+Quelle:  https://github.com/typst/typst
+
+Eine vollständige Liste aller transitiven Rust- und npm-Abhängigkeiten ist
+jederzeit reproduzierbar in Cargo.lock sowie app/ui/package-lock.json einsehbar.
