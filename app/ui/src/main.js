@@ -1,6 +1,11 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+
 import {
   exportPdf,
+  getAssetBaseUrl,
   getDataDirInfo,
+  importCsv,
+  importImage,
   isTauriRuntime,
   listPlugins,
   listPresets,
@@ -8,26 +13,44 @@ import {
   loadThemeCss,
   openManuscriptFile,
   openProjectFolder,
+  pickCsvFile,
+  pickImageFiles,
   pickOpenFile,
   pickProjectDir,
   pickSaveFile,
   pickSavePdf,
+  readCsvFull,
+  readCsvPreview,
   readPluginConfig,
   readProjectChapters,
   saveManuscriptFile,
   setPluginEnabled,
+  writeCsvFull,
   writePluginConfig,
 } from "./api/tauri.js";
 import { createBlockWidgetRegistry } from "./editor/blockWidgets.js";
 import {
   createEditorFacade,
   createProsaEditor,
+  insertAtCursor,
   refreshEditorBlockWidgets,
+  refreshInteractiveCards,
   replaceEditorContent,
 } from "./editor/editor.js";
+import {
+  serializeBild,
+  serializeBildreihe,
+  serializeCsvTabelle,
+  serializeTable,
+} from "./editor/prosaBlocks.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
+import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDrawers } from "./ui/drawers.js";
+import { setupPageGuides } from "./ui/pageGuides.js";
+
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
+const CSV_EXTS = new Set(["csv", "tsv"]);
 
 const WELCOME_TEXT = `= Willkommen in Schreibmaschine RS
 
@@ -36,19 +59,22 @@ Hier steht nichts zwischen dir und deinem Text: ein ruhiges Blatt Papier, gedäm
 == So startest du
 
 - Drücke _Strg+P_ für die Befehlspalette (Kern- und Plugin-Befehle).
+- Ziehe ein Bild oder eine CSV-Datei direkt aufs Papier (oder nutze _Strg+Alt+B_).
 - Fahre an den *linken Rand* (Reiter _Projekt_), um eine Datei oder ein Projekt zu öffnen.
 - Fahre an den *rechten Rand* (Reiter _Export_ oder _Plugins_), um Themes, Presets und Erweiterungen zu steuern.
 - Mit _Strg+Umschalt+M_ prüft das *Mikrotypografie*-Plugin z. B. Abkürzungen und Einheiten wie 120 mm ...
 
-\`\`\`mermaid
-flowchart LR
-    A[Idee] --> B[Entwurf]
-    B --> C[PDF-Satz]
-\`\`\`
+#table(
+  columns: 2,
+  [*Baustein*], [*Zweck*],
+  [Bild / Reihe / Umfluss], [Interaktive Karten ohne Layout-Code],
+  [CSV-Tabelle], [Externe Daten sauber verknüpfen],
+)
 `;
 
 const state = {
   filePath: null,
+  fileDir: null,
   fileName: "Unbenannt.typ",
   dirty: false,
   project: null,
@@ -56,6 +82,7 @@ const state = {
   selectedPresetId: null,
   themes: [],
   activeThemeId: "papier-hell",
+  assetBaseUrl: "",
 };
 
 let toastTimer = null;
@@ -65,6 +92,18 @@ let blockWidgetRegistry = null;
 let drawers = null;
 let pluginHost = null;
 let palette = null;
+let csvModal = null;
+let pendingPasteTable = null;
+
+function getActiveProjectDir() {
+  if (state.project?.root_dir) return state.project.root_dir;
+  if (state.fileDir) return state.fileDir;
+  if (state.filePath) {
+    const idx = Math.max(state.filePath.lastIndexOf("\\"), state.filePath.lastIndexOf("/"));
+    if (idx > 0) return state.filePath.slice(0, idx);
+  }
+  return null;
+}
 
 function showToast(message, isError = false) {
   const el = document.getElementById("toast");
@@ -111,7 +150,15 @@ async function applyThemeById(themeId, persist = true) {
 
   try {
     const css = await loadThemeCss(themeId, persist);
-    document.getElementById("sm-active-theme").textContent = css;
+    let styleEl = document.getElementById("sm-active-theme");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "sm-active-theme";
+    }
+    styleEl.textContent = css;
+    // Sicherstellen, dass das aktive Theme immer NACH dem gebündelten Fallback-CSS steht
+    document.head.appendChild(styleEl);
+    document.documentElement.setAttribute("data-theme", themeId);
     state.activeThemeId = themeId;
     renderThemeSelect();
   } catch (err) {
@@ -325,11 +372,163 @@ function applyPresetDefaultsToForm(preset) {
   document.getElementById("opt-two-sided").checked = Boolean(preset.page.two_sided);
 }
 
+async function ensureActiveProjectDir() {
+  const existing = getActiveProjectDir();
+  if (existing) return existing;
+  showToast("Bitte speichere das Dokument zuerst, damit bilder/ bzw. daten/ angelegt werden können.", true);
+  return null;
+}
+
+async function pickAndImportImages(multiple = false) {
+  if (!isTauriRuntime()) {
+    showToast("Bildimport ist nur in der Desktop-App verfügbar.", true);
+    return [];
+  }
+  const projectDir = await ensureActiveProjectDir();
+  if (!projectDir) return [];
+  const files = await pickImageFiles({ multiple });
+  if (!files || files.length === 0) return [];
+
+  const relPaths = [];
+  for (const src of files) {
+    try {
+      const rel = await importImage(src, projectDir);
+      relPaths.push(rel);
+    } catch (err) {
+      showToast(`Bildimport fehlgeschlagen: ${err}`, true);
+    }
+  }
+  return relPaths;
+}
+
+async function handleInsertImage() {
+  const rels = await pickAndImportImages(false);
+  if (rels.length === 0) return;
+  insertBlockSnippet(serializeBild({ path: rels[0] }));
+  showToast(`Bild eingefügt: ${rels[0]}`);
+}
+
+async function handleInsertImageRow() {
+  const rels = await pickAndImportImages(true);
+  if (rels.length === 0) return;
+  const snippet =
+    rels.length === 1
+      ? serializeBild({ path: rels[0] })
+      : serializeBildreihe(rels.map((p) => ({ path: p, caption: "" })));
+  insertBlockSnippet(snippet);
+  showToast(`${rels.length} Bild(er) eingefügt.`);
+}
+
+function insertBlockSnippet(snippet) {
+  const main = editorView.state.selection.main;
+  const atEnd = main.to >= editorView.state.doc.length;
+  const trailing = atEnd ? "\n\n" : "\n";
+  insertAtCursor(editorView, `\n${snippet}${trailing}`);
+}
+
+function handleInsertTable() {
+  const snippet = serializeTable({
+    columns: 2,
+    rows: [
+      ["*Spalte 1*", "*Spalte 2*"],
+      ["Wert A", "Wert B"],
+    ],
+  });
+  insertBlockSnippet(snippet);
+}
+
+async function handleLinkCsv() {
+  if (!isTauriRuntime()) {
+    showToast("CSV-Import ist nur in der Desktop-App verfügbar.", true);
+    return;
+  }
+  const projectDir = await ensureActiveProjectDir();
+  if (!projectDir) return;
+  const file = await pickCsvFile();
+  if (!file) return;
+
+  try {
+    const preview = await importCsv(file, projectDir);
+    const snippet = serializeCsvTabelle({
+      path: preview.rel_path,
+      title: "",
+      delimiter: preview.delimiter,
+    });
+    insertBlockSnippet(snippet);
+    showToast(`CSV verknüpft: ${preview.rel_path}`);
+  } catch (err) {
+    showToast(`CSV-Import fehlgeschlagen: ${err}`, true);
+  }
+}
+
+async function handleDroppedPaths(paths) {
+  if (!paths || paths.length === 0) return;
+  const projectDir = await ensureActiveProjectDir();
+  if (!projectDir) return;
+
+  const images = [];
+  const csvs = [];
+  for (const p of paths) {
+    const ext = p.split(".").pop()?.toLowerCase() || "";
+    if (IMAGE_EXTS.has(ext)) images.push(p);
+    else if (CSV_EXTS.has(ext)) csvs.push(p);
+  }
+
+  if (images.length > 0) {
+    const rels = [];
+    for (const src of images) {
+      try {
+        rels.push(await importImage(src, projectDir));
+      } catch (err) {
+        showToast(`Bildimport fehlgeschlagen: ${err}`, true);
+      }
+    }
+    if (rels.length === 1) {
+      insertBlockSnippet(serializeBild({ path: rels[0] }));
+      showToast(`Bild abgelegt: ${rels[0]}`);
+    } else if (rels.length > 1) {
+      insertBlockSnippet(serializeBildreihe(rels.map((p) => ({ path: p, caption: "" }))));
+      showToast(`Bild-Reihe eingefügt (${rels.length} Bilder).`);
+    }
+  }
+
+  for (const csvPath of csvs) {
+    try {
+      const preview = await importCsv(csvPath, projectDir);
+      insertBlockSnippet(
+        serializeCsvTabelle({ path: preview.rel_path, delimiter: preview.delimiter }),
+      );
+      showToast(`CSV verknüpft: ${preview.rel_path}`);
+    } catch (err) {
+      showToast(`CSV-Import fehlgeschlagen: ${err}`, true);
+    }
+  }
+
+  if (images.length === 0 && csvs.length === 0) {
+    showToast("Unterstützt werden Bilder (.png, .jpg, .webp, .svg) sowie .csv / .tsv.", true);
+  }
+}
+
+function showLargeTablePrompt(payload) {
+  pendingPasteTable = payload;
+  const banner = document.getElementById("paste-prompt");
+  document.getElementById("paste-prompt-text").textContent =
+    `Große Tabelle erkannt (${payload.rows.length} Zeilen). Wie einfügen?`;
+  banner.hidden = false;
+}
+
+function hideLargeTablePrompt() {
+  pendingPasteTable = null;
+  document.getElementById("paste-prompt").hidden = true;
+}
+
 function handleNewFile() {
   state.filePath = null;
+  state.fileDir = null;
   state.fileName = "Unbenannt.typ";
   state.dirty = false;
   replaceEditorContent(editorView, "");
+  refreshInteractiveCards(editorView);
   updateDocIndicator();
   renderChapterList();
   editorView.focus();
@@ -345,9 +544,11 @@ async function handleOpenSpecificFile(path) {
   try {
     const opened = await openManuscriptFile(path);
     state.filePath = opened.path;
+    state.fileDir = opened.dir || state.fileDir;
     state.fileName = opened.name;
     state.dirty = false;
     replaceEditorContent(editorView, opened.content);
+    refreshInteractiveCards(editorView);
     updateDocIndicator();
     renderChapterList();
     editorView.focus();
@@ -389,6 +590,7 @@ async function handleOpenProject() {
       await handleOpenSpecificFile(project.chapters[0].path);
     } else {
       renderChapterList();
+      refreshInteractiveCards(editorView);
     }
     showToast(`Projekt geöffnet: ${project.meta.title}`);
   } catch (err) {
@@ -412,10 +614,13 @@ async function handleSaveFile() {
     const content = editorView.state.doc.toString();
     await saveManuscriptFile(targetPath, content);
     state.filePath = targetPath;
+    const idx = Math.max(targetPath.lastIndexOf("\\"), targetPath.lastIndexOf("/"));
+    state.fileDir = idx > 0 ? targetPath.slice(0, idx) : null;
     state.fileName = targetPath.split(/[\\/]/).pop() || targetPath;
     state.dirty = false;
     updateDocIndicator();
     renderChapterList();
+    refreshInteractiveCards(editorView);
     pluginHost.emit("document:saved", {
       path: targetPath,
       name: state.fileName,
@@ -463,7 +668,6 @@ async function handleExportPdf() {
         scope === "project" ? state.project?.meta.title : state.fileName.replace(/\.typ$/i, ""),
     };
 
-    // Alle Kapitel für Plugin-`beforeCompile`-Hooks sammeln (Originaldateien bleiben unberührt)
     let jobChapters = [];
     if (scope === "project" && state.project?.manifest_path) {
       const loadedChapters = await readProjectChapters(state.project.manifest_path);
@@ -578,6 +782,27 @@ function registerCoreCommands() {
     run: handleSaveFile,
   });
   pluginHost.registerCoreCommand({
+    id: "core.insertImage",
+    title: "Bild einfügen…",
+    shortcut: "Mod-Alt-B",
+    run: handleInsertImage,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.insertImageRow",
+    title: "Bild-Reihe einfügen…",
+    run: handleInsertImageRow,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.insertTable",
+    title: "Tabelle einfügen…",
+    run: handleInsertTable,
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.linkCsv",
+    title: "CSV/TSV-Tabelle verknüpfen…",
+    run: handleLinkCsv,
+  });
+  pluginHost.registerCoreCommand({
     id: "core.exportPdf",
     title: "Als PDF exportieren…",
     run: handleExportPdf,
@@ -608,15 +833,59 @@ function registerThemeCommands() {
   }
 }
 
+async function setupNativeDragDrop() {
+  if (!isTauriRuntime()) return;
+  const overlay = document.getElementById("drop-overlay");
+  try {
+    await getCurrentWebview().onDragDropEvent((event) => {
+      const { type, paths } = event.payload;
+      if (type === "enter" || type === "over") {
+        overlay.hidden = false;
+      } else if (type === "leave") {
+        overlay.hidden = true;
+      } else if (type === "drop") {
+        overlay.hidden = true;
+        handleDroppedPaths(paths);
+      }
+    });
+  } catch (err) {
+    showToast(`Drag-&-Drop konnte nicht initialisiert werden: ${err}`, true);
+  }
+}
+
 async function init() {
+  if (isTauriRuntime()) {
+    try {
+      state.assetBaseUrl = await getAssetBaseUrl();
+    } catch {
+      state.assetBaseUrl = "";
+    }
+  }
+
   blockWidgetRegistry = createBlockWidgetRegistry(() => {
     refreshEditorBlockWidgets(editorView);
   });
+
+  csvModal = setupCsvModal({
+    readCsvFullFn: readCsvFull,
+    writeCsvFullFn: writeCsvFull,
+    notify: showToast,
+    onSaved: () => refreshInteractiveCards(editorView),
+  });
+
+  const cardContext = {
+    getAssetBaseUrl: () => state.assetBaseUrl,
+    getProjectDir: getActiveProjectDir,
+    pickAndImportImages,
+    readCsvPreview,
+    openCsvEditor: (relPath) => csvModal.open(getActiveProjectDir(), relPath),
+  };
 
   editorView = createProsaEditor({
     parent: document.getElementById("editor-host"),
     initialContent: WELCOME_TEXT,
     blockWidgetRegistry,
+    cardContext,
     onChange: (text) => {
       if (!state.dirty) {
         state.dirty = true;
@@ -633,7 +902,8 @@ async function init() {
     },
     onSave: handleSaveFile,
     onOpen: handleOpenFile,
-    onOpenPalette: () => palette?.toggle(),
+    onInsertImage: handleInsertImage,
+    onLargeTablePaste: showLargeTablePrompt,
   });
 
   drawers = setupDrawers({
@@ -659,12 +929,51 @@ async function init() {
   pluginHost.attachShortcutListener();
   registerCoreCommands();
 
-  document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
-      event.preventDefault();
-      palette.toggle();
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.repeat) return;
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (mod && !event.altKey && key === "p") {
+        event.preventDefault();
+        event.stopPropagation();
+        palette.toggle();
+      }
+    },
+    { capture: true },
+  );
+
+  document.getElementById("paste-btn-inline").addEventListener("click", () => {
+    if (!pendingPasteTable) return;
+    const { inlineTypst, view } = pendingPasteTable;
+    hideLargeTablePrompt();
+    view.dispatch(view.state.replaceSelection(inlineTypst));
+    view.focus();
+  });
+
+  document.getElementById("paste-btn-csv").addEventListener("click", async () => {
+    if (!pendingPasteTable) return;
+    const payload = pendingPasteTable;
+    hideLargeTablePrompt();
+    const projectDir = await ensureActiveProjectDir();
+    if (!projectDir) {
+      payload.view.dispatch(payload.view.state.replaceSelection(payload.inlineTypst));
+      return;
+    }
+    try {
+      const relPath = `daten/tabelle_${Date.now()}.csv`;
+      await writeCsvFull(projectDir, relPath, payload.rows, ";");
+      const snippet = serializeCsvTabelle({ path: relPath, title: "", delimiter: ";" });
+      payload.view.dispatch(payload.view.state.replaceSelection(snippet));
+      payload.view.focus();
+      showToast(`Tabelle als CSV gespeichert: ${relPath}`);
+    } catch (err) {
+      showToast(`CSV-Export beim Einfügen fehlgeschlagen: ${err}`, true);
     }
   });
+
+  document.getElementById("paste-btn-cancel").addEventListener("click", hideLargeTablePrompt);
 
   document.getElementById("btn-new-file").addEventListener("click", handleNewFile);
   document.getElementById("btn-save-file").addEventListener("click", handleSaveFile);
@@ -688,6 +997,11 @@ async function init() {
 
   updateDocIndicator();
   renderChapterList();
+  setupPageGuides(
+    document.getElementById("paper"),
+    document.getElementById("page-guides"),
+  );
+  setupNativeDragDrop();
 
   await Promise.all([loadInitialPresets(), loadInitialThemes(), loadDataDirInfo()]);
   registerThemeCommands();

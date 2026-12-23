@@ -140,10 +140,48 @@ impl Drop for TempDirGuard {
 #[derive(Debug, Clone)]
 pub struct StagedCompileRequest {
     pub template_path: PathBuf,
+    pub source_root: Option<PathBuf>,
     pub chapters: Vec<(String, String)>,
     pub generated_assets: HashMap<String, Vec<u8>>,
     pub config_json: String,
     pub output_pdf: PathBuf,
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), CoreError> {
+    if !src.is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(dst).map_err(|source| CoreError::Io {
+        path: dst.to_path_buf(),
+        source,
+    })?;
+    let entries = fs::read_dir(src).map_err(|source| CoreError::Io {
+        path: src.to_path_buf(),
+        source,
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|source| CoreError::Io {
+            path: src.to_path_buf(),
+            source,
+        })?;
+        let file_type = entry.file_type().map_err(|source| CoreError::Io {
+            path: entry.path(),
+            source,
+        })?;
+        if file_type.is_symlink() {
+            continue;
+        }
+        let dst_path = dst.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_recursive(&entry.path(), &dst_path)?;
+        } else if file_type.is_file() {
+            fs::copy(entry.path(), &dst_path).map_err(|source| CoreError::Io {
+                path: dst_path,
+                source,
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn validate_staged_rel_path(rel: &str) -> Result<PathBuf, CoreError> {
@@ -199,6 +237,16 @@ pub fn compile_staged(
 
     let temp_dir = make_temp_dir("schreibmaschine_rs_staged")?;
     let _guard = TempDirGuard(temp_dir.clone());
+
+    // Projekt-Medien (`bilder/`, `daten/`) temporär ins Staging spiegeln, ohne den Projektordner anzutasten.
+    if let Some(ref src_root) = req.source_root {
+        for sub in ["bilder", "daten"] {
+            let src_sub = src_root.join(sub);
+            if src_sub.is_dir() {
+                copy_dir_recursive(&src_sub, &temp_dir.join(sub))?;
+            }
+        }
+    }
 
     let mut typst_chapters = Vec::with_capacity(req.chapters.len());
     for (rel, content) in &req.chapters {

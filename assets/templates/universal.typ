@@ -266,15 +266,308 @@
   }
 }
 
-// --- 9. Manuskript einbinden ---
+// --- 9. Prosa-Typst-Bausteine (100 % offline, ohne #import im Manuskript) ---
+#let _resolve_asset(pfad) = if pfad.starts-with("/") { pfad } else { "/" + pfad }
+
+// Offline-Textumfluss (reines Typst, ohne @preview/wrap-it)
+#let _sm_space_fn = [ ].func()
+#let _sm_parbreak_fn = parbreak().func()
+#let _sm_is_space(el) = el.func() == _sm_space_fn
+#let _sm_is_parbreak(el) = el.func() == _sm_parbreak_fn
+
+#let _sm_tokenize_inline(el) = {
+  if el == none {
+    ()
+  } else if el.has("children") {
+    let out = ()
+    for ch in el.children {
+      out += _sm_tokenize_inline(ch)
+    }
+    out
+  } else if el.func() == text and el.has("text") {
+    let parts = el.text.split(" ")
+    let out = ()
+    for (i, p) in parts.enumerate() {
+      if i > 0 { out.push([ ]) }
+      if p != "" { out.push([#p]) }
+    }
+    out
+  } else if el.func() in (emph, strong, underline, strike, smallcaps) and el.has("body") {
+    let f = el.func()
+    _sm_tokenize_inline(el.body).map(tok => if _sm_is_space(tok) { tok } else { f(tok) })
+  } else {
+    (el,)
+  }
+}
+
+#let _sm_trim_tokens(toks) = {
+  let start = 0
+  let end = toks.len()
+  while start < end and _sm_is_space(toks.at(start)) { start += 1 }
+  while end > start and _sm_is_space(toks.at(end - 1)) { end -= 1 }
+  if start < end { toks.slice(start, end) } else { () }
+}
+
+#let _sm_split_paragraphs(body) = {
+  let raw_items = if body.has("children") { body.children } else { (body,) }
+  let paras = ()
+  let cur = ()
+  for item in raw_items {
+    if _sm_is_parbreak(item) {
+      if cur.len() > 0 {
+        paras.push(cur)
+        cur = ()
+      }
+    } else {
+      cur += _sm_tokenize_inline(item)
+    }
+  }
+  if cur.len() > 0 { paras.push(cur) }
+  paras.map(p => _sm_trim_tokens(p)).filter(p => p.len() > 0)
+}
+
+#let _sm_render_paras(paras) = {
+  if paras.len() == 0 { [] } else { paras.map(p => p.join()).join(parbreak()) }
+}
+
+#let wrap-content(fig, body, align: top + left, column-gutter: 4.5mm, row-gutter: 0.4em) = layout(size => {
+  let is_right = align.x == right
+  let fig_sz = measure(fig)
+  let col_gap = column-gutter.to-absolute()
+  let row_gap = row-gutter.to-absolute()
+  let side_w = size.width - fig_sz.width - col_gap
+
+  if side_w < 2.2cm {
+    stack(dir: ttb, spacing: row_gap, fig, body)
+  } else {
+    let target_h = fig_sz.height
+    let full_side_h = measure(block(width: side_w, body)).height
+
+    let render_grid(side_content) = {
+      if is_right {
+        grid(
+          columns: (1fr, auto),
+          column-gutter: col_gap,
+          align: (top + left, top + right),
+          side_content,
+          fig,
+        )
+      } else {
+        grid(
+          columns: (auto, 1fr),
+          column-gutter: col_gap,
+          align: (top + left, top + left),
+          fig,
+          side_content,
+        )
+      }
+    }
+
+    if full_side_h <= target_h + row_gap {
+      render_grid(body)
+    } else {
+      let paras = _sm_split_paragraphs(body)
+      if paras.len() == 0 {
+        render_grid(body)
+      } else {
+        let top_paras = ()
+        let split_idx = -1
+        for (idx, p) in paras.enumerate() {
+          let cand = top_paras + (p,)
+          if measure(block(width: side_w, _sm_render_paras(cand))).height >= target_h {
+            split_idx = idx
+            break
+          }
+          top_paras.push(p)
+        }
+        if split_idx < 0 {
+          render_grid(body)
+        } else {
+          let prev_h = if top_paras.len() > 0 {
+            measure(block(width: side_w, _sm_render_paras(top_paras))).height
+          } else { 0pt }
+
+          if top_paras.len() > 0 and prev_h >= target_h {
+            render_grid(_sm_render_paras(top_paras))
+            v(row-gutter, weak: true)
+            _sm_render_paras(paras.slice(split_idx))
+          } else {
+            let toks = paras.at(split_idx)
+            let measure_prefix(k) = {
+              let pref = _sm_trim_tokens(toks.slice(0, k))
+              let combined = if top_paras.len() > 0 {
+                [#_sm_render_paras(top_paras)#parbreak()#pref.join()]
+              } else {
+                pref.join()
+              }
+              measure(block(width: side_w, combined)).height
+            }
+            let lo = 1
+            let hi = toks.len()
+            while lo < hi {
+              let mid = calc.quo(lo + hi, 2)
+              if measure_prefix(mid) >= target_h { hi = mid } else { lo = mid + 1 }
+            }
+            let line_h = measure_prefix(lo)
+            let lo2 = lo
+            let hi2 = toks.len()
+            while lo2 < hi2 {
+              let mid = calc.quo(lo2 + hi2 + 1, 2)
+              if measure_prefix(mid) <= line_h { lo2 = mid } else { hi2 = mid - 1 }
+            }
+            let top_part = _sm_trim_tokens(toks.slice(0, lo2))
+            let rem_part = _sm_trim_tokens(toks.slice(lo2))
+            let tail_paras = paras.slice(split_idx + 1)
+            let top_split = if rem_part.len() > 0 and par.justify {
+              [#top_part.join()#linebreak(justify: true)]
+            } else {
+              top_part.join()
+            }
+            let side_content = if top_paras.len() > 0 {
+              [#_sm_render_paras(top_paras)#parbreak()#top_split]
+            } else {
+              top_split
+            }
+            render_grid(side_content)
+            if rem_part.len() > 0 {
+              block(
+                width: 100%,
+                above: par.leading,
+                below: if tail_paras.len() > 0 { par.spacing } else { 0pt },
+              )[
+                #set par(first-line-indent: 0pt)
+                #rem_part.join()
+              ]
+              if tail_paras.len() > 0 { _sm_render_paras(tail_paras) }
+            } else if tail_paras.len() > 0 {
+              v(row_gap, weak: true)
+              _sm_render_paras(tail_paras)
+            }
+          }
+        }
+      }
+    }
+  }
+})
+
+#let bild(pfad, breite: 60%, ausrichtung: "mitte", text: none) = {
+  let fig = figure(
+    image(_resolve_asset(pfad), width: breite),
+    caption: text,
+  )
+  context {
+    let is_html = if "target" in std { target() == "html" } else { false }
+    if is_html {
+      fig
+    } else if ausrichtung == "links" {
+      align(left, fig)
+    } else if ausrichtung == "rechts" {
+      align(right, fig)
+    } else {
+      align(center, fig)
+    }
+  }
+}
+
+#let bildreihe(..eintraege) = {
+  let items = eintraege.pos().map(item => {
+    if type(item) == array {
+      let p = item.at(0)
+      let cap = if item.len() > 1 { item.at(1) } else { none }
+      (path: p, caption: cap)
+    } else {
+      (path: str(item), caption: none)
+    }
+  })
+  if items.len() == 0 {
+    none
+  } else {
+    context {
+      let is_html = if "target" in std { target() == "html" } else { false }
+      if is_html {
+        for it in items {
+          figure(image(_resolve_asset(it.path)), caption: it.caption)
+        }
+      } else {
+        block(width: 100%, above: 1em, below: 1em)[
+          #set par(first-line-indent: 0pt)
+          #grid(
+            columns: (1fr,) * items.len(),
+            column-gutter: 1em,
+            align: top + center,
+            ..items.map(it => figure(image(_resolve_asset(it.path), width: 100%), caption: it.caption)),
+          )
+        ]
+      }
+    }
+  }
+}
+
+#let umfluss(pfad, seite: "links", breite: 35%, text: none, body) = {
+  context {
+    let is_html = if "target" in std { target() == "html" } else { false }
+    if is_html {
+      figure(image(_resolve_asset(pfad)), caption: text)
+      body
+    } else {
+      let fig = block(
+        width: breite,
+        {
+          set par(first-line-indent: 0pt)
+          figure(image(_resolve_asset(pfad), width: 100%), caption: text)
+        },
+      )
+      wrap-content(
+        fig,
+        body,
+        align: if seite == "rechts" { top + right } else { top + left },
+      )
+    }
+  }
+}
+
+#let csv-tabelle(pfad, titel: none, trenner: ";") = {
+  let rows = csv(_resolve_asset(pfad), delimiter: trenner)
+  if rows.len() == 0 {
+    none
+  } else {
+    let col_count = rows.at(0).len()
+    let header_cells = rows.at(0).map(c => [*#c*])
+    let body_cells = if rows.len() > 1 {
+      rows.slice(1).map(row => {
+        let padded = if row.len() < col_count { row + ("",) * (col_count - row.len()) } else { row.slice(0, col_count) }
+        padded
+      }).flatten()
+    } else {
+      ()
+    }
+    figure(
+      caption: titel,
+      table(
+        columns: col_count,
+        table.header(..header_cells),
+        ..body_cells,
+      ),
+    )
+  }
+}
+
+#let _prosa_scope = (
+  bild: bild,
+  bildreihe: bildreihe,
+  umfluss: umfluss,
+  "csv-tabelle": csv-tabelle,
+)
+
+// --- 10. Manuskript einbinden (mit Prosa-Bausteinen im Scope) ---
 #let _chapters_raw = sys.inputs.at("chapters", default: "")
 #let _manuscript_raw = sys.inputs.at("manuscript", default: "")
 
 #if _chapters_raw != "" {
   let _chapters = json(bytes(_chapters_raw))
   for _path in _chapters {
-    include _path
+    eval(read(_path), mode: "markup", scope: _prosa_scope)
   }
 } else if _manuscript_raw != "" {
-  include _manuscript_raw
+  eval(read(_manuscript_raw), mode: "markup", scope: _prosa_scope)
 }

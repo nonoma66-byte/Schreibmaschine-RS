@@ -6,6 +6,10 @@ import {
   createBlockWidgetsExtension,
   refreshBlockWidgetsEffect,
 } from "./blockWidgets.js";
+import {
+  createInteractiveCardsExtension,
+  refreshInteractiveCardsEffect,
+} from "./interactiveCards.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
@@ -63,10 +67,12 @@ export function createProsaEditor({
   parent,
   initialContent = "",
   blockWidgetRegistry = null,
+  cardContext = null,
   onChange,
   onSave,
   onOpen,
-  onOpenPalette,
+  onInsertImage,
+  onLargeTablePaste,
 }) {
   const customKeys = keymap.of([
     {
@@ -86,10 +92,10 @@ export function createProsaEditor({
       },
     },
     {
-      key: "Mod-p",
+      key: "Mod-Alt-b",
       preventDefault: true,
       run: () => {
-        if (onOpenPalette) onOpenPalette();
+        if (onInsertImage) onInsertImage();
         return true;
       },
     },
@@ -125,12 +131,15 @@ export function createProsaEditor({
     keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     livePreviewPlugin,
-    createWhitelistPasteExtension(),
+    createWhitelistPasteExtension({ onLargeTablePaste }),
     updateListener,
   ];
 
   if (blockWidgetRegistry) {
     extensions.push(createBlockWidgetsExtension(blockWidgetRegistry));
+  }
+  if (cardContext) {
+    extensions.push(createInteractiveCardsExtension(cardContext));
   }
 
   const state = EditorState.create({
@@ -152,10 +161,27 @@ export function replaceEditorContent(view, content) {
   });
 }
 
+export function insertAtCursor(view, text) {
+  const main = view.state.selection.main;
+  view.dispatch({
+    changes: { from: main.from, to: main.to, insert: text },
+    selection: { anchor: main.from + text.length },
+    scrollIntoView: true,
+  });
+  view.focus();
+}
+
 export function refreshEditorBlockWidgets(view) {
   if (!view) return;
   view.dispatch({
     effects: refreshBlockWidgetsEffect.of(null),
+  });
+}
+
+export function refreshInteractiveCards(view) {
+  if (!view) return;
+  view.dispatch({
+    effects: refreshInteractiveCardsEffect.of(null),
   });
 }
 
@@ -181,13 +207,7 @@ export function createEditorFacade(view, blockWidgetRegistry, trackCleanup) {
       return view.state.sliceDoc(main.from, main.to);
     },
     insert(text) {
-      const main = view.state.selection.main;
-      const content = String(text ?? "");
-      view.dispatch({
-        changes: { from: main.from, to: main.to, insert: content },
-        selection: { anchor: main.from + content.length },
-      });
-      view.focus();
+      insertAtCursor(view, String(text ?? ""));
     },
     replaceSelection(text) {
       const content = String(text ?? "");

@@ -1,6 +1,6 @@
 /* Minimaler Fallback vor dem Laden des aktiven Theme-Ordners (assets/themes/<id>/style.css) */
 
-:root {
+:where(:root) {
   --desk-bg: #2f2b27;
   --desk-bg-vignette: radial-gradient(circle at 50% 35%, #3d3731 0%, #24201c 100%);
 

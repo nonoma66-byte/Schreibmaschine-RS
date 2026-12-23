@@ -1,8 +1,13 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri::Manager;
 
 pub const PORTABLE_FLAG_NAME: &str = "portable.flag";
+
+/// Aktiver Projekt- bzw. Dokumentordner für das strikt begrenzte `sm-asset`-Protokoll.
+#[derive(Default)]
+pub struct ActiveRootState(pub Mutex<Option<PathBuf>>);
 
 #[derive(Debug, Clone)]
 pub struct DataDirInfo {
@@ -83,8 +88,12 @@ pub fn resolve_data_dir(app: &tauri::AppHandle) -> Result<DataDirInfo, String> {
             info.path.join(sub)
         };
         if !target.exists() {
-            fs::create_dir_all(&target)
-                .map_err(|e| format!("Datenordner '{}' konnte nicht angelegt werden: {e}", target.display()))?;
+            fs::create_dir_all(&target).map_err(|e| {
+                format!(
+                    "Datenordner '{}' konnte nicht angelegt werden: {e}",
+                    target.display()
+                )
+            })?;
         }
     }
 
@@ -101,5 +110,17 @@ pub fn plugin_entry_url(plugin_id: &str, entry: &str) -> String {
     #[cfg(not(target_os = "windows"))]
     {
         format!("sm-plugin://localhost/{plugin_id}/{rel}")
+    }
+}
+
+/// Basis-URL für lokale Projektmedien (`bilder/...`) über das Custom-Protokoll `sm-asset`.
+pub fn asset_base_url() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        "http://sm-asset.localhost".to_string()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "sm-asset://localhost".to_string()
     }
 }

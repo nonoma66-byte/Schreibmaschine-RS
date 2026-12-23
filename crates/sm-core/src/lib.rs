@@ -1,6 +1,7 @@
 pub mod compiler;
 pub mod document;
 pub mod error;
+pub mod media;
 pub mod plugin;
 pub mod preset;
 pub mod project;
@@ -13,6 +14,11 @@ pub use compiler::{
 };
 pub use document::{read_manuscript, write_manuscript};
 pub use error::CoreError;
+pub use media::{
+    detect_csv_delimiter, import_csv, import_image, parse_csv, read_csv_full, read_csv_preview,
+    resolve_project_relative, sanitize_filename, serialize_csv, write_csv_full, CsvData,
+    CsvPreview, ALLOWED_CSV_EXTS, ALLOWED_IMAGE_EXTS, DATA_DIR_NAME, IMAGES_DIR_NAME,
+};
 pub use plugin::{
     resolve_plugin_asset, scan_plugins, DiscoveredPlugin, PluginManifest, PLUGIN_MANIFEST_NAME,
 };

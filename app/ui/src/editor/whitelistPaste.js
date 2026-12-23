@@ -110,10 +110,9 @@ function convertList(listNode, ordered, depth) {
   return lines.join("\n");
 }
 
-function convertTable(tableNode) {
+function collectTableRows(tableNode) {
   const rows = [];
-
-  const collectRows = (node) => {
+  const walk = (node) => {
     for (const child of node.childNodes || []) {
       if (child.nodeType !== 1) continue;
       const tag = child.tagName.toUpperCase();
@@ -125,24 +124,33 @@ function convertTable(tableNode) {
           if (ct === "TD" || ct === "TH") {
             const raw = convertInlineChildren(cell.childNodes || []);
             const content = cleanTypstCell(raw);
-            cells.push(ct === "TH" && content ? `*${content.replace(/^\*|\*$/g, "")}*` : content);
+            cells.push({
+              isHeader: ct === "TH",
+              text: content,
+              typst: ct === "TH" && content ? `*${content.replace(/^\*|\*$/g, "")}*` : content,
+            });
           }
         }
         if (cells.length > 0) rows.push(cells);
       } else if (tag === "THEAD" || tag === "TBODY" || tag === "TFOOT") {
-        collectRows(child);
+        walk(child);
       }
     }
   };
+  walk(tableNode);
+  return rows;
+}
 
-  collectRows(tableNode);
+function convertTable(tableNode) {
+  const rows = collectTableRows(tableNode);
   if (rows.length === 0) return "";
 
   const colCount = Math.max(...rows.map((r) => r.length));
   const lines = [`#table(`, `  columns: ${colCount},`];
   for (const row of rows) {
-    while (row.length < colCount) row.push("");
-    lines.push(`  ${row.map((c) => `[${c}]`).join(", ")},`);
+    const padded = row.map((c) => c.typst);
+    while (padded.length < colCount) padded.push("");
+    lines.push(`  ${padded.map((c) => `[${c}]`).join(", ")},`);
   }
   lines.push(`)`);
   return lines.join("\n");
@@ -233,8 +241,50 @@ export function domToProsaTypst(rootNode) {
 }
 
 /**
+ * Prüft einen DOM-Knoten auf eine große Tabelle (Standard: > 8 Zeilen) für optionales CSV-Auslagern.
+ */
+export function extractLargeTableFromDom(rootNode, minRows = 9) {
+  if (!rootNode) return null;
+
+  let bestTable = null;
+  const findTables = (node) => {
+    for (const child of node.childNodes || []) {
+      if (child.nodeType !== 1) continue;
+      if (child.tagName.toUpperCase() === "TABLE") {
+        const rows = collectTableRows(child);
+        if (rows.length >= minRows && (!bestTable || rows.length > bestTable.rows.length)) {
+          const colCount = Math.max(...rows.map((r) => r.length));
+          bestTable = {
+            colCount,
+            rows: rows.map((r) => {
+              const plain = r.map((c) => c.text.replace(/^\*|\*$/g, ""));
+              while (plain.length < colCount) plain.push("");
+              return plain;
+            }),
+          };
+        }
+      } else {
+        findTables(child);
+      }
+    }
+  };
+  findTables(rootNode);
+  return bestTable;
+}
+
+/**
+ * Prüft HTML-Text auf eine große Tabelle (> 8 Zeilen).
+ */
+export function extractLargeHtmlTable(html, minRows = 9, parser = null) {
+  if (!html || typeof html !== "string") return null;
+  const domParser = parser || (typeof DOMParser !== "undefined" ? new DOMParser() : null);
+  if (!domParser) return null;
+  const doc = domParser.parseFromString(html, "text/html");
+  return extractLargeTableFromDom(doc.body, minRows);
+}
+
+/**
  * Konvertiert HTML aus der Zwischenablage in sauberes Prosa-Typst.
- * Entfernt sämtlichen Word-/HTML-Ballast (Style, Klassen, Scripts, XML, Kommentare).
  */
 export function htmlToProsaTypst(html, parser = null) {
   if (!html || typeof html !== "string") return "";
@@ -246,9 +296,9 @@ export function htmlToProsaTypst(html, parser = null) {
 
 /**
  * CodeMirror-6-Erweiterung für Whitelist-Paste (`Strg+V`).
- * `Strg+Umschalt+V` wird explizit über das Keymap als reiner Klartext behandelt.
+ * Bei großen HTML-Tabellen (> 8 Zeilen) kann `onLargeTablePaste` eine dezente Rückfrage einblenden.
  */
-export function createWhitelistPasteExtension() {
+export function createWhitelistPasteExtension({ onLargeTablePaste } = {}) {
   return EditorView.domEventHandlers({
     paste(event, view) {
       const clipboard = event.clipboardData;
@@ -256,16 +306,27 @@ export function createWhitelistPasteExtension() {
 
       const html = clipboard.getData("text/html");
       const plain = clipboard.getData("text/plain");
-
-      if (!html) {
-        return false;
-      }
+      if (!html) return false;
 
       const converted = htmlToProsaTypst(html);
       const textToInsert = converted || plain;
       if (!textToInsert) return false;
 
       event.preventDefault();
+
+      if (onLargeTablePaste) {
+        const largeTable = extractLargeHtmlTable(html, 9);
+        if (largeTable) {
+          onLargeTablePaste({
+            rows: largeTable.rows,
+            colCount: largeTable.colCount,
+            inlineTypst: textToInsert,
+            view,
+          });
+          return true;
+        }
+      }
+
       view.dispatch(view.state.replaceSelection(textToInsert));
       return true;
     },

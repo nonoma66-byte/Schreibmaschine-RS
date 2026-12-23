@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 use sm_core::{
-    compile_inline, compile_staged, load_presets_from_dir, load_project, load_settings,
-    load_theme_css, read_manuscript, read_plugin_config, resolve_plugin_asset, save_settings,
-    scan_plugins, scan_themes, to_typst_root_relative, write_manuscript, write_plugin_config,
-    AppSettings, ChapterEntry, CliTypstCompiler, CompileRequest, ExportOverrides,
-    StagedCompileRequest, TypstCompiler,
+    compile_inline, compile_staged, detect_csv_delimiter, import_csv, import_image,
+    load_presets_from_dir, load_project, load_settings, load_theme_css, parse_csv, read_csv_full,
+    read_csv_preview, read_manuscript, read_plugin_config, resolve_plugin_asset, save_settings,
+    scan_plugins, scan_themes, serialize_csv, to_typst_root_relative, write_csv_full,
+    write_manuscript, write_plugin_config, AppSettings, ChapterEntry, CliTypstCompiler,
+    CompileRequest, ExportOverrides, StagedCompileRequest, TypstCompiler,
 };
 
 fn workspace_root() -> PathBuf {
@@ -187,6 +188,136 @@ fn compiles_inline_buffer() {
 }
 
 #[test]
+fn imports_images_with_collision_names_and_reuses_existing() {
+    let dir = temp_path("media_import");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+
+    let src_dir = dir.join("inbox");
+    fs::create_dir_all(&src_dir).unwrap();
+    let img_src = src_dir.join("Mein Foto.svg");
+    fs::write(&img_src, "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>").unwrap();
+    let bad_src = src_dir.join("notiz.exe");
+    fs::write(&bad_src, "nope").unwrap();
+
+    let proj_dir = dir.join("proj");
+    fs::create_dir_all(&proj_dir).unwrap();
+
+    let rel1 = import_image(&img_src, &proj_dir).expect("Erster Import");
+    assert_eq!(rel1, "bilder/mein_foto.svg");
+
+    let rel2 = import_image(&img_src, &proj_dir).expect("Zweiter Import (Kollision)");
+    assert_eq!(rel2, "bilder/mein_foto_2.svg");
+
+    // Bereits im bilder/-Ordner -> kein Duplikat
+    let existing = proj_dir.join(&rel1);
+    let rel3 = import_image(&existing, &proj_dir).expect("Wiederverwendung");
+    assert_eq!(rel3, rel1);
+
+    assert!(import_image(&bad_src, &proj_dir).is_err());
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn csv_delimiter_parse_import_and_write_roundtrip() {
+    assert_eq!(detect_csv_delimiter("A;B;C\n1;2;3\n"), ';');
+    assert_eq!(detect_csv_delimiter("A,B,C\n1,2,3\n"), ',');
+    assert_eq!(detect_csv_delimiter("A\tB\tC\n1\t2\t3\n"), '\t');
+
+    let raw = "Name;Notiz\n\"Müller, Eva\";\"Mit ; und \"\"Zitat\"\"\"\n";
+    let parsed = parse_csv(raw, ';');
+    assert_eq!(parsed.len(), 2);
+    assert_eq!(parsed[1][0], "Müller, Eva");
+    assert_eq!(parsed[1][1], "Mit ; und \"Zitat\"");
+    assert_eq!(parse_csv(&serialize_csv(&parsed, ';'), ';'), parsed);
+
+    let dir = temp_path("csv_import");
+    let _ = fs::remove_dir_all(&dir);
+    let proj_dir = dir.join("proj");
+    let src_dir = dir.join("src");
+    fs::create_dir_all(&proj_dir).unwrap();
+    fs::create_dir_all(&src_dir).unwrap();
+
+    let csv_src = src_dir.join("Daten.csv");
+    fs::write(&csv_src, "Spalte A;Spalte B\n1;2\n3;4\n5;6\n7;8\n9;10\n").unwrap();
+
+    let preview = import_csv(&csv_src, &proj_dir).expect("CSV importieren");
+    assert_eq!(preview.rel_path, "daten/daten.csv");
+    assert_eq!(preview.delimiter, ";");
+    assert_eq!(preview.total_rows, 6);
+    assert_eq!(preview.rows.len(), 5);
+
+    let full = read_csv_full(&proj_dir, &preview.rel_path).expect("CSV voll lesen");
+    assert_eq!(full.rows.len(), 6);
+
+    let mut edited = full.rows;
+    edited.push(vec!["11".to_string(), "12".to_string()]);
+    write_csv_full(&proj_dir, &preview.rel_path, &edited, ';').expect("CSV schreiben");
+    let p2 = read_csv_preview(&proj_dir, &preview.rel_path, 10).expect("Preview nach Edit");
+    assert_eq!(p2.total_rows, 7);
+
+    assert!(read_csv_full(&proj_dir, "../../GEMINI.md").is_err());
+    assert!(write_csv_full(&proj_dir, "../escape.csv", &edited, ';').is_err());
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn compiles_beispiel_karten_direct_and_staged_with_source_root() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a4 = presets.iter().find(|p| p.id == "artikel_a4").unwrap();
+    let cfg = a4.to_effective_config(&ExportOverrides {
+        title: Some("Interaktive Karten Test".to_string()),
+        ..Default::default()
+    });
+    let config_json = serde_json::to_string(&cfg).unwrap();
+
+    let karten_dir = root.join("examples/beispiel_karten");
+    let karten_file = karten_dir.join("beispiel_karten.typ");
+    let template = root.join("assets/templates/universal.typ");
+    let compiler = CliTypstCompiler::default();
+
+    // 1. Direkter Export
+    let out_direct = temp_path("karten_direct.tmp.pdf");
+    let _ = fs::remove_file(&out_direct);
+    let rel = to_typst_root_relative(&karten_dir, &karten_file).unwrap();
+    let res1 = compiler
+        .compile(&CompileRequest {
+            template_path: template.clone(),
+            root_dir: karten_dir.clone(),
+            chapters: vec![rel],
+            config_json: config_json.clone(),
+            output_pdf: out_direct.clone(),
+        })
+        .expect("Direkter Karten-Export");
+    let bytes1 = fs::read(&res1.output_pdf).unwrap();
+    assert!(bytes1.starts_with(b"%PDF-"));
+    assert!(bytes1.len() > 2000);
+    let _ = fs::remove_file(out_direct);
+
+    // 2. Staging-Export mit source_root (`bilder/` & `daten/` werden temporär gespiegelt)
+    let out_staged = temp_path("karten_staged.tmp.pdf");
+    let _ = fs::remove_file(&out_staged);
+    let content = read_manuscript(&karten_file).unwrap();
+    let res2 = compile_staged(
+        &compiler,
+        &StagedCompileRequest {
+            template_path: template,
+            source_root: Some(karten_dir),
+            chapters: vec![("manuscript.typ".to_string(), content)],
+            generated_assets: HashMap::new(),
+            config_json,
+            output_pdf: out_staged.clone(),
+        },
+    )
+    .expect("Staging-Karten-Export mit source_root");
+    let bytes2 = fs::read(&res2.output_pdf).unwrap();
+    assert!(bytes2.starts_with(b"%PDF-"));
+    assert!(bytes2.len() > 2000);
+    let _ = fs::remove_file(out_staged);
+}
+
+#[test]
 fn settings_and_plugin_config_roundtrip_and_id_guard() {
     let dir = temp_path("settings_dir");
     let _ = fs::remove_dir_all(&dir);
@@ -318,6 +449,7 @@ fn compiles_staged_document_with_svg_asset() {
         &compiler,
         &StagedCompileRequest {
             template_path: root.join("assets/templates/universal.typ"),
+            source_root: None,
             chapters: vec![(
                 "manuscript.typ".to_string(),
                 "= Diagramm-Test\n\nEin kurzes Vektorbild:\n\n#figure(image(\"/_sm_gen/mermaid_1.svg\", width: 80%))\n".to_string(),

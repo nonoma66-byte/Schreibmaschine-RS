@@ -16,6 +16,7 @@
       </div>
 
       <main id="paper" class="paper" role="main" aria-label="Schreibfläche">
+        <div id="page-guides" class="page-guides" aria-hidden="true"></div>
         <div id="editor-host" class="editor-host"></div>
       </main>
     </div>
@@ -237,6 +238,43 @@
           autocomplete="off"
         />
         <ul id="cmd-palette-list" class="cmd-palette-list"></ul>
+      </div>
+    </div>
+
+    <!-- Drag-&-Drop-Überlagerung -->
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div class="drop-overlay-box">Bilder oder CSV/TSV-Datei hier ablegen…</div>
+    </div>
+
+    <!-- Nicht-blockierende Rückfrage bei großen Tabellen (Strg+V) -->
+    <div id="paste-prompt" class="paste-prompt" role="dialog" aria-live="polite" hidden>
+      <span id="paste-prompt-text">Große Tabelle erkannt.</span>
+      <div class="paste-prompt-actions">
+        <button id="paste-btn-inline" class="btn" type="button">Als Inline-Tabelle</button>
+        <button id="paste-btn-csv" class="btn btn-primary" type="button">Als CSV speichern &amp; verlinken</button>
+        <button id="paste-btn-cancel" class="btn" type="button">Abbrechen</button>
+      </div>
+    </div>
+
+    <!-- CSV-Editor-Modal -->
+    <div id="csv-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal" role="dialog" aria-modal="true" aria-label="CSV-Tabelle bearbeiten">
+        <div class="csv-modal-header">
+          <div>
+            <h2 id="csv-modal-title" class="drawer-title">CSV bearbeiten</h2>
+            <div id="csv-modal-meta" class="field-hint"></div>
+          </div>
+          <button id="csv-btn-close" class="pin-btn" type="button" title="Schließen">×</button>
+        </div>
+        <div class="csv-modal-tools">
+          <button id="csv-btn-add-row" class="btn" type="button">+ Zeile</button>
+          <button id="csv-btn-add-col" class="btn" type="button">+ Spalte</button>
+        </div>
+        <div id="csv-modal-table-host" class="csv-modal-table-host"></div>
+        <div class="csv-modal-footer">
+          <button id="csv-btn-cancel" class="btn" type="button">Abbrechen</button>
+          <button id="csv-btn-save" class="btn btn-primary" type="button">Als UTF-8 CSV speichern</button>
+        </div>
       </div>
     </div>
 

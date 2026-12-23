@@ -4,20 +4,26 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    compile_inline, compile_staged, load_presets_from_dir, load_project, load_settings,
-    load_theme_css as core_load_theme_css, read_manuscript,
+    compile_inline, compile_staged, import_csv as core_import_csv,
+    import_image as core_import_image, load_presets_from_dir, load_project, load_settings,
+    load_theme_css as core_load_theme_css, read_csv_full as core_read_csv_full,
+    read_csv_preview as core_read_csv_preview, read_manuscript,
     read_plugin_config as core_read_plugin_config, save_settings, scan_plugins, scan_themes,
-    to_typst_root_relative, write_manuscript, write_plugin_config as core_write_plugin_config,
-    CliTypstCompiler, CompileRequest, DiscoveredTheme, ExportOverrides, Preset, ProjectMeta,
-    StagedCompileRequest, TypstCompiler,
+    to_typst_root_relative, write_csv_full as core_write_csv_full, write_manuscript,
+    write_plugin_config as core_write_plugin_config, CliTypstCompiler, CompileRequest, CsvData,
+    CsvPreview, DiscoveredTheme, ExportOverrides, Preset, ProjectMeta, StagedCompileRequest,
+    TypstCompiler,
 };
 
-use crate::paths::{plugin_entry_url, resolve_assets_dir, resolve_data_dir};
+use crate::paths::{
+    asset_base_url, plugin_entry_url, resolve_assets_dir, resolve_data_dir, ActiveRootState,
+};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OpenedFile {
     pub path: String,
     pub name: String,
+    pub dir: String,
     pub content: String,
 }
 
@@ -99,28 +105,58 @@ pub struct ExportPdfResponse {
     pub warnings: Vec<String>,
 }
 
+fn update_active_root(state: &tauri::State<'_, ActiveRootState>, root: Option<PathBuf>) {
+    if let Ok(mut guard) = state.0.lock() {
+        *guard = root;
+    }
+}
+
 #[tauri::command]
-pub fn open_file(path: String) -> Result<OpenedFile, String> {
+pub fn open_file(
+    state: tauri::State<'_, ActiveRootState>,
+    path: String,
+) -> Result<OpenedFile, String> {
     let p = PathBuf::from(&path);
     let content = read_manuscript(&p).map_err(|e| e.to_string())?;
     let name = p
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.clone());
+    let dir_buf = p.parent().map(PathBuf::from);
+    let dir = dir_buf
+        .as_ref()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if dir_buf.is_some() {
+        update_active_root(&state, dir_buf);
+    }
     Ok(OpenedFile {
         path,
         name,
+        dir,
         content,
     })
 }
 
 #[tauri::command]
-pub fn save_file(path: String, content: String) -> Result<(), String> {
-    write_manuscript(PathBuf::from(&path).as_path(), &content).map_err(|e| e.to_string())
+pub fn save_file(
+    state: tauri::State<'_, ActiveRootState>,
+    path: String,
+    content: String,
+) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    write_manuscript(p.as_path(), &content).map_err(|e| e.to_string())?;
+    if let Some(parent) = p.parent() {
+        update_active_root(&state, Some(parent.to_path_buf()));
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub fn open_project(path: String) -> Result<ProjectDto, String> {
+pub fn open_project(
+    state: tauri::State<'_, ActiveRootState>,
+    path: String,
+) -> Result<ProjectDto, String> {
     let loaded = load_project(PathBuf::from(&path).as_path()).map_err(|e| e.to_string())?;
     let mut chapters = Vec::with_capacity(loaded.manifest.chapters.len());
     for entry in &loaded.manifest.chapters {
@@ -132,12 +168,82 @@ pub fn open_project(path: String) -> Result<ProjectDto, String> {
         });
     }
 
+    update_active_root(&state, Some(loaded.root_dir.clone()));
+
     Ok(ProjectDto {
         root_dir: loaded.root_dir.to_string_lossy().into_owned(),
         manifest_path: loaded.manifest_path.to_string_lossy().into_owned(),
         meta: loaded.manifest.project,
         chapters,
     })
+}
+
+#[tauri::command]
+pub fn set_active_root(
+    state: tauri::State<'_, ActiveRootState>,
+    path: Option<String>,
+) -> Result<(), String> {
+    update_active_root(&state, path.map(PathBuf::from));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_asset_base_url() -> String {
+    asset_base_url()
+}
+
+#[tauri::command]
+pub fn import_image(source_path: String, project_dir: String) -> Result<String, String> {
+    core_import_image(
+        PathBuf::from(&source_path).as_path(),
+        PathBuf::from(&project_dir).as_path(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_csv(source_path: String, project_dir: String) -> Result<CsvPreview, String> {
+    core_import_csv(
+        PathBuf::from(&source_path).as_path(),
+        PathBuf::from(&project_dir).as_path(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn read_csv_preview(
+    project_dir: String,
+    rel_path: String,
+    max_rows: Option<usize>,
+) -> Result<CsvPreview, String> {
+    core_read_csv_preview(
+        PathBuf::from(&project_dir).as_path(),
+        &rel_path,
+        max_rows.unwrap_or(5),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn read_csv_full(project_dir: String, rel_path: String) -> Result<CsvData, String> {
+    core_read_csv_full(PathBuf::from(&project_dir).as_path(), &rel_path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn write_csv_full(
+    project_dir: String,
+    rel_path: String,
+    rows: Vec<Vec<String>>,
+    delimiter: String,
+) -> Result<(), String> {
+    let delim = delimiter.chars().next().unwrap_or(';');
+    core_write_csv_full(
+        PathBuf::from(&project_dir).as_path(),
+        &rel_path,
+        &rows,
+        delim,
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -307,6 +413,18 @@ pub fn export_pdf(
     let output_pdf = PathBuf::from(&request.output_pdf);
     let compiler = CliTypstCompiler::default();
 
+    let source_root: Option<PathBuf> = if request.scope == "project" {
+        request
+            .project_path
+            .as_deref()
+            .and_then(|p| PathBuf::from(p).parent().map(PathBuf::from))
+    } else {
+        request
+            .file_path
+            .as_deref()
+            .and_then(|p| PathBuf::from(p).parent().map(PathBuf::from))
+    };
+
     let has_staged = request.staged_chapters.as_ref().is_some_and(|c| !c.is_empty())
         || request
             .generated_assets
@@ -347,6 +465,7 @@ pub fn export_pdf(
             &compiler,
             &StagedCompileRequest {
                 template_path,
+                source_root,
                 chapters,
                 generated_assets,
                 config_json,
@@ -388,8 +507,23 @@ pub fn export_pdf(
     } else if let Some(content) = request.content.as_deref() {
         let config = preset.to_effective_config(&overrides);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
-        compile_inline(&compiler, &template_path, content, config_json, output_pdf)
+        if source_root.is_some() {
+            compile_staged(
+                &compiler,
+                &StagedCompileRequest {
+                    template_path,
+                    source_root,
+                    chapters: vec![("manuscript.typ".to_string(), content.to_string())],
+                    generated_assets: HashMap::new(),
+                    config_json,
+                    output_pdf,
+                },
+            )
             .map_err(|e| e.to_string())?
+        } else {
+            compile_inline(&compiler, &template_path, content, config_json, output_pdf)
+                .map_err(|e| e.to_string())?
+        }
     } else {
         let file_path_str = request
             .file_path

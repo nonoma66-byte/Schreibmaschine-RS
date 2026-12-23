@@ -17,6 +17,34 @@ export async function openProjectFolder(path) {
   return invoke("open_project", { path });
 }
 
+export async function setActiveRoot(path) {
+  return invoke("set_active_root", { path });
+}
+
+export async function getAssetBaseUrl() {
+  return invoke("get_asset_base_url");
+}
+
+export async function importImage(sourcePath, projectDir) {
+  return invoke("import_image", { sourcePath, projectDir });
+}
+
+export async function importCsv(sourcePath, projectDir) {
+  return invoke("import_csv", { sourcePath, projectDir });
+}
+
+export async function readCsvPreview(projectDir, relPath, maxRows = 5) {
+  return invoke("read_csv_preview", { projectDir, relPath, maxRows });
+}
+
+export async function readCsvFull(projectDir, relPath) {
+  return invoke("read_csv_full", { projectDir, relPath });
+}
+
+export async function writeCsvFull(projectDir, relPath, rows, delimiter) {
+  return invoke("write_csv_full", { projectDir, relPath, rows, delimiter });
+}
+
 export async function readProjectChapters(path) {
   return invoke("read_project_chapters", { path });
 }
@@ -73,6 +101,27 @@ export async function pickProjectDir() {
     multiple: false,
     directory: true,
     title: "Projektordner wählen (mit projekt.toml)",
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickImageFiles({ multiple = false } = {}) {
+  if (!isTauriRuntime()) return [];
+  const selected = await openDialog({
+    multiple,
+    directory: false,
+    filters: [{ name: "Bilder", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }],
+  });
+  if (!selected) return [];
+  return Array.isArray(selected) ? selected : [selected];
+}
+
+export async function pickCsvFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Tabellen (CSV/TSV)", extensions: ["csv", "tsv"] }],
   });
   return typeof selected === "string" ? selected : null;
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <rect width="320" height="200" rx="8" fill="#f3ede0" stroke="#c8beac" stroke-width="2" />
+  <circle cx="96" cy="72" r="24" fill="#c99b5c" />
+  <polygon points="36,168 128,96 202,150 248,116 286,168" fill="#7c6d5c" />
+  <text x="160" y="186" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#4f463d">Ansicht A</text>
+</svg>

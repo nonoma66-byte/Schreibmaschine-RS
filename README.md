@@ -29,6 +29,12 @@
   - `mikrotypografie` (`Strg+Umschalt+M`): schmale geschützte Leerzeichen (`\u202F`) bei deutschen Abkürzungen und Einheiten, typografische Auslassungspunkte (`…`) und Mehrfachleerzeichen-Bereinigung (Codeblöcke bleiben unberührt).
   - `mermaid`: offline gebündeltes `mermaid.min.js` (v11.17.2) mit Live-SVG-Widget im Editor und Vektorgrafik-Export (`htmlLabels: false`) über temporäres Staging-Verzeichnis.
 
+### Phase 3 — Interaktive Bild- & Tabellen-Karten ([Spec 003](docs/specs/003_interaktive_karten.md))
+- **Prosa-Typst-Bausteine in `universal.typ`:** `#bild`, `#bildreihe`, `#umfluss` (100 % offline via reinem Typst-`wrap-content`, ohne `@preview/wrap-it`) und `#csv-tabelle` inkl. `context { target() == "html" }`-Weiche – direkt über `eval(..., scope: _prosa_scope)` nutzbar, ohne `#import` im Manuskript.
+- **Sichere lokale Assets & Import:** Custom-Protokoll `sm-asset` (strikt auf den aktiven Projekt-/Dokumentordner begrenzt), kollisionsfreier Import nach `bilder/` und `daten/` (`crates/sm-core/src/media.rs`), automatische CSV-Trennzeichen-Erkennung (`,` / `;` / `\t`), sowie Staging-`source_root` für fehlerfreien PDF-Export inkl. lokaler Bilder & CSVs.
+- **Interaktive Editor-Karten (`app/ui/src/editor/`):** CodeMirror-6-Karten (`interactiveCards.js`, `prosaBlocks.js`) mit In-Place-Bearbeitung und `</>`-Code-Schalter für `#bild` (`Links`/`Mitte`/`Rechts`/`Umfluss`, Breite, Bildunterschrift), `#bildreihe` (`+ Bild`, `←`/`→`, `×`), `#umfluss` (schwebende Kopf-Badge + direkt editierbarer Fließtext), `#table` (Inline-Grid-Editor) und `#csv-tabelle` (Vorschau + UTF-8-Editor-Modal in `csvModal.js`).
+- **Komfort:** Natives Explorer-Drag-&-Drop (`onDragDropEvent`), nicht-blockierende Rückfrage beim Einfügen großer HTML-Tabellen (> 8 Zeilen) per `Strg+V` (*Inline-Tabelle* vs. *CSV in `daten/` speichern*) sowie rein optische Seitentrenner (`Seite 2`, `Seite 3`, … via `pageGuides.js`).
+
 ---
 
 ## Wichtige Tastenkürzel
@@ -41,6 +47,7 @@
 | `Strg+B` / `Strg+I` | **Fett** (`*…*`) / *Kursiv* (`_…_`) |
 | `Strg+V` | Bereinigtes Whitelist-Paste (Word/HTML → Prosa-Typst) |
 | `Strg+Umschalt+V` | Reinen Klartext einfügen |
+| `Strg+Alt+B` | Bild einfügen… (`#bild`) |
 | `Strg+Umschalt+M` | Mikrotypografie auf Dokument anwenden |
 | `Esc` | Offene (nicht angepinnte) Drawer / Palette schließen |
 
@@ -84,11 +91,11 @@ Schreibmaschine RS/
 ├── GEMINI.md               # Projektverfassung & aktive Spec
 ├── LICENSE                 # MIT-Lizenz
 ├── LICENSES.txt            # Lizenzen der Drittanbieter-Komponenten
-├── docs/specs/             # Spezifikationen (001_mvp.md, 002_plugins_themes.md, …)
+├── docs/specs/             # Spezifikationen (001_mvp.md, 002_plugins_themes.md, 003_interaktive_karten.md, …)
 ├── crates/
-│   └── sm-core/            # UI-freier Kern (Projekte, Presets, Themes, Plugins, Typst)
+│   └── sm-core/            # UI-freier Kern (Projekte, Presets, Medien/CSV, Themes, Plugins, Typst)
 ├── app/
-│   ├── src-tauri/          # Tauri-v2-Backend (Commands, sm-plugin-Protokoll, Datenordner)
+│   ├── src-tauri/          # Tauri-v2-Backend (Commands, sm-plugin-/sm-asset-Protokolle, Datenordner)
 │   └── ui/                 # HTML5, CSS-Variablen, Vanilla JS (ES-Module), CodeMirror 6
 ├── assets/
 │   ├── templates/          # Parametrisierte Master-Vorlage (universal.typ)

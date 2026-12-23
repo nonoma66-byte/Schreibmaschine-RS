@@ -1,10 +1,11 @@
 use std::fs;
 use std::path::Path;
 
-use sm_core::{load_settings, resolve_plugin_asset, scan_plugins};
+use sm_core::{load_settings, resolve_plugin_asset, resolve_project_relative, scan_plugins};
 use tauri::http::{header, Method, Request, Response, StatusCode};
+use tauri::Manager;
 
-use crate::paths::{resolve_assets_dir, resolve_data_dir};
+use crate::paths::{resolve_assets_dir, resolve_data_dir, ActiveRootState};
 
 fn content_type_for(path: &Path) -> &'static str {
     match path
@@ -20,8 +21,9 @@ fn content_type_for(path: &Path) -> &'static str {
         Some("png") => "image/png",
         Some("jpg") | Some("jpeg") => "image/jpeg",
         Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
         Some("woff2") => "font/woff2",
-        Some("txt") | Some("toml") => "text/plain; charset=utf-8",
+        Some("txt") | Some("toml") | Some("csv") | Some("tsv") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
 }
@@ -34,6 +36,33 @@ fn error_response(status: StatusCode, msg: &str) -> Response<Vec<u8>> {
         .header(header::CACHE_CONTROL, "no-store")
         .body(msg.as_bytes().to_vec())
         .expect("HTTP-Fehlerantwort")
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(10 + b - b'a'),
+        b'A'..=b'F' => Some(10 + b - b'A'),
+        _ => None,
+    }
 }
 
 /// Bedient `sm-plugin://<id>/<pfad>` sicher aus Built-in- oder Benutzer-Plugin-Ordnern.
@@ -51,7 +80,7 @@ pub fn handle_plugin_protocol(
             .expect("CORS-Antwort");
     }
 
-    let raw_path = request.uri().path().trim_start_matches('/');
+    let raw_path = percent_decode(request.uri().path().trim_start_matches('/'));
     let Some((plugin_id, rel_path)) = raw_path.split_once('/') else {
         return error_response(StatusCode::BAD_REQUEST, "Ungültiger Plugin-Pfad.");
     };
@@ -90,4 +119,53 @@ pub fn handle_plugin_protocol(
         .header(header::CACHE_CONTROL, "no-store")
         .body(bytes)
         .expect("Plugin-Asset-Antwort")
+}
+
+/// Bedient `sm-asset://<rel_pfad>` strikt begrenzt auf den aktuell aktiven Projekt-/Dokumentordner.
+pub fn handle_asset_protocol(
+    app: &tauri::AppHandle,
+    request: Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
+    if request.method() == Method::OPTIONS {
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, OPTIONS")
+            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "*")
+            .body(Vec::new())
+            .expect("CORS-Antwort");
+    }
+
+    let rel_path = percent_decode(request.uri().path().trim_start_matches('/'));
+    if rel_path.is_empty() {
+        return error_response(StatusCode::BAD_REQUEST, "Kein Dateipfad angegeben.");
+    }
+
+    let root = {
+        let state = app.state::<ActiveRootState>();
+        let Ok(guard) = state.0.lock() else {
+            return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Root-Status gesperrt.");
+        };
+        guard.clone()
+    };
+
+    let Some(active_root) = root else {
+        return error_response(StatusCode::NOT_FOUND, "Kein aktiver Projektordner gesetzt.");
+    };
+
+    let Ok(asset_path) = resolve_project_relative(&active_root, &rel_path) else {
+        return error_response(StatusCode::NOT_FOUND, "Asset nicht gefunden oder unzulässig.");
+    };
+
+    let Ok(bytes) = fs::read(&asset_path) else {
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Asset nicht lesbar.");
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type_for(&asset_path))
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(bytes)
+        .expect("Asset-Antwort")
 }
