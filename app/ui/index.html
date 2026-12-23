@@ -16,10 +16,13 @@
       </div>
 
       <main id="paper" class="paper" role="main" aria-label="Schreibfläche">
+        <div id="paper-ruler" class="paper-ruler" data-ruler-style="brass" aria-hidden="true"></div>
         <div id="page-guides" class="page-guides" aria-hidden="true"></div>
         <div id="editor-host" class="editor-host"></div>
       </main>
     </div>
+
+    <canvas id="mechanics-canvas" class="mechanics-canvas" aria-hidden="true"></canvas>
 
     <!-- Vertikale Rand-Reiter-Gruppen (für eingebaute und Plugin-Drawer) -->
     <div id="tabs-left" class="edge-tab-stack edge-tab-stack-left">
@@ -55,6 +58,16 @@
         title="Plugins verwalten (Rechts)"
       >
         Plugins
+      </button>
+      <button
+        id="tab-atmosphere"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-atmosphere"
+        aria-expanded="false"
+        title="Atmosphäre & Sound (Rechts)"
+      >
+        Ton &amp; Ruhe
       </button>
     </div>
 
@@ -219,6 +232,108 @@
         <button id="btn-reload-plugins" class="btn btn-full" type="button">
           Plugins neu laden
         </button>
+      </section>
+    </aside>
+
+    <!-- Rechter Overlay-Drawer: Atmosphäre, Sound & Fokus -->
+    <aside
+      id="drawer-atmosphere"
+      class="drawer drawer-right"
+      aria-label="Atmosphäre, Sound und Fokus-Modi"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Atmosphäre</h2>
+        <button
+          id="pin-atmosphere"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section class="drawer-section">
+        <label class="check-row">
+          <input id="atmo-master" type="checkbox" checked />
+          <span><strong>Effekte aktiv (Strg+Alt+A)</strong></span>
+        </label>
+        <p class="field-hint">Schaltet Ton, Ambience, Klingel und Mechanik auf einmal stumm.</p>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Schreibmaschinen-Ton</div>
+        <label class="check-row">
+          <input id="atmo-sound-enabled" type="checkbox" checked />
+          <span>Tippgeräusche</span>
+        </label>
+        <label class="field-label" for="atmo-profile">Sound-Profil</label>
+        <select id="atmo-profile" class="field-control"></select>
+        <button id="atmo-btn-preview" class="btn" type="button">Probehören</button>
+
+        <label class="field-row" for="atmo-volume">
+          <span>Lautstärke</span>
+          <span id="atmo-volume-label" class="field-hint">65 %</span>
+        </label>
+        <input id="atmo-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+
+        <label class="check-row">
+          <input id="atmo-ambience-enabled" type="checkbox" />
+          <span>Leiser Raumton (Ambience)</span>
+        </label>
+        <label class="field-label" for="atmo-ambience-preset">Ambience-Klang</label>
+        <select id="atmo-ambience-preset" class="field-control"></select>
+        <p id="atmo-ambience-description" class="field-hint"></p>
+        <label class="field-row" for="atmo-ambience-volume">
+          <span>Ambience-Lautstärke</span>
+          <span id="atmo-ambience-volume-label" class="field-hint">25 %</span>
+        </label>
+        <input id="atmo-ambience-volume" type="range" min="0" max="1" step="0.05" value="0.25" />
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Lineal &amp; Klingel</div>
+        <label class="check-row">
+          <input id="atmo-ruler-visible" type="checkbox" checked />
+          <span>Lineal anzeigen</span>
+        </label>
+        <label class="field-label" for="atmo-ruler-style">Lineal-Stil</label>
+        <select id="atmo-ruler-style" class="field-control">
+          <option value="auto">Vom Theme</option>
+          <option value="brass">Antik-Messing</option>
+          <option value="steel">Stahl</option>
+          <option value="minimal">Minimal</option>
+        </select>
+        <label class="check-row">
+          <input id="atmo-bell-enabled" type="checkbox" checked />
+          <span>Wagenrücklauf-Klingel</span>
+        </label>
+        <label class="field-row" for="atmo-bell-col">
+          <span>Warnspalte</span>
+          <input id="atmo-bell-col" class="field-control field-number" type="number" min="50" max="80" step="1" value="72" />
+        </label>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Mechanik &amp; Fokus</div>
+        <label class="check-row">
+          <input id="atmo-mechanics" type="checkbox" checked />
+          <span>Typenhebel-Overlay (60 FPS)</span>
+        </label>
+        <label class="check-row">
+          <input id="atmo-recoil" type="checkbox" checked />
+          <span>1-px-Rückstoß bei Enter</span>
+        </label>
+        <label class="check-row">
+          <input id="atmo-focus-mode" type="checkbox" />
+          <span>Fokus-Modus (F8)</span>
+        </label>
+        <label class="check-row">
+          <input id="atmo-typewriter-mode" type="checkbox" />
+          <span>Schreibmaschinen-Modus (F9)</span>
+        </label>
       </section>
     </aside>
 

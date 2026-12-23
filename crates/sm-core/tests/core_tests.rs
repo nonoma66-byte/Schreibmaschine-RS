@@ -330,6 +330,7 @@ fn settings_and_plugin_config_roundtrip_and_id_guard() {
     let updated = AppSettings {
         active_theme: "nacht".to_string(),
         plugin_states: states,
+        ..Default::default()
     };
     save_settings(&dir, &updated).expect("Settings speichern");
     let loaded = load_settings(&dir).expect("Settings laden");
@@ -351,6 +352,47 @@ fn settings_and_plugin_config_roundtrip_and_id_guard() {
 
     assert!(read_plugin_config(&dir, "../evil").is_err());
     assert!(write_plugin_config(&dir, "bad/id", &json!({})).is_err());
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn atmosphere_settings_and_theme_defaults_roundtrip() {
+    let dir = temp_path("atmo_settings");
+    let _ = fs::remove_dir_all(&dir);
+
+    let mut settings = load_settings(&dir).expect("Default-Settings");
+    assert!(settings.atmosphere.master_enabled);
+    assert_eq!(settings.atmosphere.bell_column, 72);
+    assert_eq!(settings.atmosphere.sound_profile, "mechanisch_klassisch");
+    assert_eq!(settings.atmosphere.ambience_preset, "auto");
+
+    settings.atmosphere.master_enabled = false;
+    settings.atmosphere.volume = 0.42;
+    settings.atmosphere.sound_profile = "steampunk".to_string();
+    settings.atmosphere.ambience_preset = "fireplace".to_string();
+    settings.atmosphere.bell_column = 76;
+    settings.atmosphere.focus_mode = true;
+    settings.atmosphere.typewriter_mode = true;
+    save_settings(&dir, &settings).expect("Speichern");
+
+    let reloaded = load_settings(&dir).expect("Neu laden");
+    assert!(!reloaded.atmosphere.master_enabled);
+    assert!((reloaded.atmosphere.volume - 0.42).abs() < 1e-4);
+    assert_eq!(reloaded.atmosphere.sound_profile, "steampunk");
+    assert_eq!(reloaded.atmosphere.ambience_preset, "fireplace");
+    assert_eq!(reloaded.atmosphere.bell_column, 76);
+    assert!(reloaded.atmosphere.focus_mode);
+    assert!(reloaded.atmosphere.typewriter_mode);
+
+    let root = workspace_root();
+    let themes = scan_themes(&root.join("assets/themes"), &dir.join("themes")).unwrap();
+    let light = themes.iter().find(|t| t.id == "papier-hell").unwrap();
+    assert_eq!(light.atmosphere.ruler_style.as_deref(), Some("brass"));
+    assert_eq!(light.atmosphere.ambience_preset.as_deref(), Some("soft_room"));
+    let dark = themes.iter().find(|t| t.id == "nacht").unwrap();
+    assert_eq!(dark.atmosphere.ruler_style.as_deref(), Some("steel"));
+    assert_eq!(dark.atmosphere.ambience_preset.as_deref(), Some("clock_room"));
 
     let _ = fs::remove_dir_all(dir);
 }

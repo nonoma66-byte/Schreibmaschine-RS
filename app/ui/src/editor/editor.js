@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, keymap } from "@codemirror/view";
 
 import {
   createBlockWidgetsExtension,
@@ -12,6 +12,71 @@ import {
 } from "./interactiveCards.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
+
+const focusDimCompartment = new Compartment();
+const dimLineDeco = Decoration.line({ class: "cm-focus-dim" });
+
+function createFocusDimPlugin() {
+  return ViewPlugin.fromClass(
+    class {
+      constructor(view) {
+        this.decorations = this.build(view);
+      }
+
+      update(update) {
+        if (update.docChanged || update.selectionSet || update.viewportChanged) {
+          this.decorations = this.build(update.view);
+        }
+      }
+
+      build(view) {
+        const doc = view.state.doc;
+        const activeLineNo = doc.lineAt(view.state.selection.main.head).number;
+
+        // Aktiven Absatz anhand leerer Zeilen bestimmen
+        let paraStart = activeLineNo;
+        while (paraStart > 1 && doc.line(paraStart - 1).text.trim() !== "") {
+          paraStart -= 1;
+        }
+        let paraEnd = activeLineNo;
+        while (paraEnd < doc.lines && doc.line(paraEnd + 1).text.trim() !== "") {
+          paraEnd += 1;
+        }
+
+        const ranges = [];
+        for (const { from, to } of view.visibleRanges) {
+          let pos = from;
+          while (pos <= to) {
+            const line = doc.lineAt(pos);
+            if (line.number < paraStart || line.number > paraEnd) {
+              ranges.push(dimLineDeco.range(line.from));
+            }
+            if (line.to >= to) break;
+            pos = line.to + 1;
+          }
+        }
+        return Decoration.set(ranges, true);
+      }
+    },
+    { decorations: (p) => p.decorations },
+  );
+}
+
+export function setEditorFocusDimming(view, enabled) {
+  if (!view) return;
+  view.dispatch({
+    effects: focusDimCompartment.reconfigure(enabled ? createFocusDimPlugin() : []),
+  });
+}
+
+function classifyKeyStroke(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (event.key === "Enter") return "enter";
+  if (event.key === "Backspace" || event.key === "Delete") return "backspace";
+  if (event.key === " ") return "space";
+  if (event.key.length === 1) return "char";
+  return null;
+}
 
 function toggleInlineWrap(view, marker) {
   const { state } = view;
@@ -73,6 +138,8 @@ export function createProsaEditor({
   onOpen,
   onInsertImage,
   onLargeTablePaste,
+  onKeyStroke,
+  onCursorChange,
 }) {
   const customKeys = keymap.of([
     {
@@ -119,9 +186,38 @@ export function createProsaEditor({
     },
   ]);
 
+  const keyStrokeHandler = EditorView.domEventHandlers({
+    keydown(event, view) {
+      if (!onKeyStroke) return false;
+      const kind = classifyKeyStroke(event);
+      if (!kind) return false;
+      let strikeX;
+      try {
+        const coords = view.coordsAtPos(view.state.selection.main.head);
+        if (coords && Number.isFinite(coords.left)) {
+          strikeX = coords.left;
+        }
+      } catch {
+        strikeX = undefined;
+      }
+      onKeyStroke({ kind, strikeX });
+      return false;
+    },
+  });
+
   const updateListener = EditorView.updateListener.of((update) => {
     if (update.docChanged && onChange) {
       onChange(update.state.doc.toString());
+    }
+    if ((update.selectionSet || update.docChanged) && onCursorChange) {
+      const head = update.state.selection.main.head;
+      const lineObj = update.state.doc.lineAt(head);
+      onCursorChange({
+        line: lineObj.number,
+        column: head - lineObj.from + 1,
+        docChanged: update.docChanged,
+        head,
+      });
     }
   });
 
@@ -131,7 +227,9 @@ export function createProsaEditor({
     keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     livePreviewPlugin,
+    focusDimCompartment.of([]),
     createWhitelistPasteExtension({ onLargeTablePaste }),
+    keyStrokeHandler,
     updateListener,
   ];
 

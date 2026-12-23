@@ -1,8 +1,12 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 import {
+  audioListAmbiencePresets,
+  audioListProfiles,
+  audioTriggerKey,
   exportPdf,
   getAssetBaseUrl,
+  getAtmosphereSettings,
   getDataDirInfo,
   importCsv,
   importImage,
@@ -23,6 +27,7 @@ import {
   readCsvPreview,
   readPluginConfig,
   readProjectChapters,
+  saveAtmosphereSettings,
   saveManuscriptFile,
   setPluginEnabled,
   writeCsvFull,
@@ -36,6 +41,7 @@ import {
   refreshEditorBlockWidgets,
   refreshInteractiveCards,
   replaceEditorContent,
+  setEditorFocusDimming,
 } from "./editor/editor.js";
 import {
   serializeBild,
@@ -43,14 +49,43 @@ import {
   serializeCsvTabelle,
   serializeTable,
 } from "./editor/prosaBlocks.js";
+import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
 import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDrawers } from "./ui/drawers.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
+import { setupRuler } from "./ui/ruler.js";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
 const CSV_EXTS = new Set(["csv", "tsv"]);
+
+const DEFAULT_ATMOSPHERE = {
+  master_enabled: true,
+  sound_enabled: true,
+  volume: 0.65,
+  sound_profile: "mechanisch_klassisch",
+  ambience_enabled: false,
+  ambience_volume: 0.25,
+  ambience_preset: "auto",
+  bell_enabled: true,
+  bell_column: 72,
+  ruler_visible: true,
+  ruler_style: "auto",
+  mechanics_enabled: true,
+  recoil_enabled: true,
+  typewriter_mode: false,
+  focus_mode: false,
+};
+
+const FALLBACK_AMBIENCE_PRESETS = [
+  { id: "soft_room", name: "Sanfte Raumruhe", description: "Warmes, ruhiges Grundrauschen wie in einem stillen Arbeitszimmer." },
+  { id: "rain", name: "Regen (Krimi / Noir)", description: "Gleichmäßiger Regen mit feinen Stereo-Tropfen und sanftem Wind." },
+  { id: "fireplace", name: "Kaminfeuer", description: "Ruhige Kamin-Glut mit gelegentlichem Holzknistern im Stereo-Panorama." },
+  { id: "clock_room", name: "Standuhr & Archiv (Historiker)", description: "Stiller Lesesaal mit tiefem, gemächlichem 2-Sekunden-Pendel." },
+  { id: "clockwork_steam", name: "Uhrwerk & Dampf (Steampunk)", description: "Metallisches Pendel-Ticken mit sporadischem, weichem Dampfzischen." },
+  { id: "scifi_hum", name: "Orbital-Brummen (Sci-Fi)", description: "Tiefer Raumschiff-Bordton mit sanfter Luftzirkulation." },
+];
 
 const WELCOME_TEXT = `= Willkommen in Schreibmaschine RS
 
@@ -59,17 +94,9 @@ Hier steht nichts zwischen dir und deinem Text: ein ruhiges Blatt Papier, gedäm
 == So startest du
 
 - Drücke _Strg+P_ für die Befehlspalette (Kern- und Plugin-Befehle).
+- Mit _F8_ schaltest du den *Fokus-Modus*, mit _F9_ den *Schreibmaschinen-Modus* und mit _Strg+Alt+A_ alle Atmosphäre-Effekte stumm.
 - Ziehe ein Bild oder eine CSV-Datei direkt aufs Papier (oder nutze _Strg+Alt+B_).
-- Fahre an den *linken Rand* (Reiter _Projekt_), um eine Datei oder ein Projekt zu öffnen.
-- Fahre an den *rechten Rand* (Reiter _Export_ oder _Plugins_), um Themes, Presets und Erweiterungen zu steuern.
-- Mit _Strg+Umschalt+M_ prüft das *Mikrotypografie*-Plugin z. B. Abkürzungen und Einheiten wie 120 mm ...
-
-#table(
-  columns: 2,
-  [*Baustein*], [*Zweck*],
-  [Bild / Reihe / Umfluss], [Interaktive Karten ohne Layout-Code],
-  [CSV-Tabelle], [Externe Daten sauber verknüpfen],
-)
+- Fahre an den *rechten Rand* (_Export_, _Plugins_, _Ton & Ruhe_), um Presets, Themes, Sound-Profile und Erweiterungen zu steuern.
 `;
 
 const state = {
@@ -83,16 +110,22 @@ const state = {
   themes: [],
   activeThemeId: "papier-hell",
   assetBaseUrl: "",
+  soundProfiles: [],
+  ambiencePresets: [],
+  atmosphere: { ...DEFAULT_ATMOSPHERE },
 };
 
 let toastTimer = null;
 let docChangedTimer = null;
+let saveAtmoTimer = null;
 let editorView = null;
 let blockWidgetRegistry = null;
 let drawers = null;
 let pluginHost = null;
 let palette = null;
 let csvModal = null;
+let ruler = null;
+let mechanics = null;
 let pendingPasteTable = null;
 
 function getActiveProjectDir() {
@@ -103,6 +136,10 @@ function getActiveProjectDir() {
     if (idx > 0) return state.filePath.slice(0, idx);
   }
   return null;
+}
+
+function getActiveThemeMeta() {
+  return state.themes.find((t) => t.id === state.activeThemeId) || null;
 }
 
 function showToast(message, isError = false) {
@@ -124,6 +161,223 @@ function updateDocIndicator() {
   document.getElementById("doc-dirty").hidden = !state.dirty;
 }
 
+function resolveEffectiveRulerStyle() {
+  const chosen = state.atmosphere.ruler_style;
+  if (chosen && chosen !== "auto") return chosen;
+  const themeStyle = getActiveThemeMeta()?.atmosphere?.ruler_style;
+  if (themeStyle === "steel" || themeStyle === "minimal" || themeStyle === "brass") {
+    return themeStyle;
+  }
+  return state.activeThemeId === "nacht" ? "steel" : "brass";
+}
+
+function resolveEffectiveAmbiencePresetId() {
+  const chosen = state.atmosphere.ambience_preset;
+  if (chosen && chosen !== "auto") return chosen;
+  return getActiveThemeMeta()?.atmosphere?.ambience_preset || "soft_room";
+}
+
+function getAmbiencePresetList() {
+  return state.ambiencePresets.length > 0 ? state.ambiencePresets : FALLBACK_AMBIENCE_PRESETS;
+}
+
+function updateAmbienceDescription() {
+  const descEl = document.getElementById("atmo-ambience-description");
+  if (!descEl) return;
+  const list = getAmbiencePresetList();
+  const chosen = state.atmosphere.ambience_preset || "auto";
+  if (chosen === "auto") {
+    const effectiveId = resolveEffectiveAmbiencePresetId();
+    const meta = list.find((p) => p.id === effectiveId);
+    descEl.textContent = meta ? `Vom Theme: ${meta.name}` : "Vom Theme gewählt.";
+  } else {
+    const meta = list.find((p) => p.id === chosen);
+    descEl.textContent = meta?.description || "";
+  }
+}
+
+function renderAmbiencePresetSelect() {
+  const select = document.getElementById("atmo-ambience-preset");
+  if (!select) return;
+  select.innerHTML = "";
+  const autoOpt = document.createElement("option");
+  autoOpt.value = "auto";
+  autoOpt.textContent = "Vom Theme";
+  select.append(autoOpt);
+
+  for (const preset of getAmbiencePresetList()) {
+    const opt = document.createElement("option");
+    opt.value = preset.id;
+    opt.textContent = preset.name;
+    select.append(opt);
+  }
+  select.value = state.atmosphere.ambience_preset || "auto";
+  updateAmbienceDescription();
+}
+
+function syncAtmosphereToUiAndEngines() {
+  const a = state.atmosphere;
+  const active = Boolean(a.master_enabled);
+
+  document.body.classList.toggle("is-focus-mode", Boolean(a.focus_mode));
+  document.body.classList.toggle("is-typewriter-mode", Boolean(a.typewriter_mode));
+  setEditorFocusDimming(editorView, Boolean(a.focus_mode));
+
+  ruler?.setVisible(Boolean(a.ruler_visible));
+  ruler?.setStyle(resolveEffectiveRulerStyle());
+  ruler?.setBellConfig({
+    enabled: active && Boolean(a.bell_enabled),
+    column: a.bell_column,
+  });
+
+  mechanics?.setConfig({
+    enabled: active && Boolean(a.mechanics_enabled),
+    recoilEnabled: active && Boolean(a.recoil_enabled),
+  });
+
+  // Formularfelder im Atmosphäre-Drawer synchronisieren
+  document.getElementById("atmo-master").checked = Boolean(a.master_enabled);
+  document.getElementById("atmo-sound-enabled").checked = Boolean(a.sound_enabled);
+  document.getElementById("atmo-volume").value = String(a.volume);
+  document.getElementById("atmo-volume-label").textContent = `${Math.round(a.volume * 100)} %`;
+  document.getElementById("atmo-ambience-enabled").checked = Boolean(a.ambience_enabled);
+  document.getElementById("atmo-ambience-volume").value = String(a.ambience_volume);
+  const ambVolLabel = document.getElementById("atmo-ambience-volume-label");
+  if (ambVolLabel) {
+    ambVolLabel.textContent = `${Math.round(a.ambience_volume * 100)} %`;
+  }
+  const ambSelect = document.getElementById("atmo-ambience-preset");
+  if (ambSelect && ambSelect.options.length > 0) {
+    ambSelect.value = a.ambience_preset || "auto";
+  }
+  updateAmbienceDescription();
+  document.getElementById("atmo-ruler-visible").checked = Boolean(a.ruler_visible);
+  document.getElementById("atmo-ruler-style").value = a.ruler_style || "auto";
+  document.getElementById("atmo-bell-enabled").checked = Boolean(a.bell_enabled);
+  document.getElementById("atmo-bell-col").value = String(a.bell_column || 72);
+  document.getElementById("atmo-mechanics").checked = Boolean(a.mechanics_enabled);
+  document.getElementById("atmo-recoil").checked = Boolean(a.recoil_enabled);
+  document.getElementById("atmo-focus-mode").checked = Boolean(a.focus_mode);
+  document.getElementById("atmo-typewriter-mode").checked = Boolean(a.typewriter_mode);
+
+  const profSelect = document.getElementById("atmo-profile");
+  if (profSelect.options.length > 0 && a.sound_profile) {
+    profSelect.value = a.sound_profile;
+  }
+}
+
+function persistAtmosphere(debounced = false) {
+  syncAtmosphereToUiAndEngines();
+  if (!isTauriRuntime()) return;
+
+  const commit = () => {
+    saveAtmosphereSettings({ ...state.atmosphere }).catch((err) => {
+      showToast(`Atmosphäre-Einstellungen nicht gespeichert: ${err}`, true);
+    });
+  };
+
+  if (saveAtmoTimer) clearTimeout(saveAtmoTimer);
+  if (debounced) {
+    saveAtmoTimer = setTimeout(commit, 180);
+  } else {
+    commit();
+  }
+}
+
+function toggleFocusMode() {
+  state.atmosphere.focus_mode = !state.atmosphere.focus_mode;
+  persistAtmosphere(false);
+  showToast(state.atmosphere.focus_mode ? "Fokus-Modus aktiv (F8)" : "Fokus-Modus beendet");
+}
+
+function toggleTypewriterMode() {
+  state.atmosphere.typewriter_mode = !state.atmosphere.typewriter_mode;
+  persistAtmosphere(false);
+  if (state.atmosphere.typewriter_mode) {
+    centerActiveLineInDesk(editorView?.state.selection.main.head ?? 0);
+  }
+  showToast(
+    state.atmosphere.typewriter_mode
+      ? "Schreibmaschinen-Modus aktiv (F9)"
+      : "Schreibmaschinen-Modus beendet",
+  );
+}
+
+function toggleMasterAtmosphere() {
+  state.atmosphere.master_enabled = !state.atmosphere.master_enabled;
+  persistAtmosphere(false);
+  showToast(
+    state.atmosphere.master_enabled
+      ? "Atmosphäre-Effekte aktiviert"
+      : "Atmosphäre-Effekte stummgeschaltet (Ruhe-Modus)",
+  );
+}
+
+function centerActiveLineInDesk(head) {
+  if (!state.atmosphere.typewriter_mode || !editorView) return;
+  const desk = document.getElementById("desk");
+  if (!desk) return;
+  try {
+    const coords = editorView.coordsAtPos(head);
+    if (!coords) return;
+    const deskRect = desk.getBoundingClientRect();
+    const targetY = deskRect.top + deskRect.height * 0.44;
+    const delta = coords.top - targetY;
+    if (Math.abs(delta) > 6) {
+      desk.scrollTop += delta;
+    }
+  } catch {
+    // ignore measurement errors outside viewport
+  }
+}
+
+function renderSoundProfileSelect() {
+  const select = document.getElementById("atmo-profile");
+  select.innerHTML = "";
+  const list =
+    state.soundProfiles.length > 0
+      ? state.soundProfiles
+      : [{ id: "mechanisch_klassisch", name: "Mechanisch Klassisch", source: "builtin" }];
+  for (const p of list) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.source === "user" ? `${p.name} (Benutzer)` : p.name;
+    select.append(opt);
+  }
+  if (state.atmosphere.sound_profile) {
+    select.value = state.atmosphere.sound_profile;
+  }
+}
+
+async function loadInitialAtmosphere() {
+  if (!isTauriRuntime()) {
+    state.soundProfiles = [
+      { id: "mechanisch_klassisch", name: "Mechanisch Klassisch", source: "builtin" },
+    ];
+    state.ambiencePresets = [...FALLBACK_AMBIENCE_PRESETS];
+    renderSoundProfileSelect();
+    renderAmbiencePresetSelect();
+    syncAtmosphereToUiAndEngines();
+    return;
+  }
+
+  try {
+    const [profiles, ambiencePresets, loaded] = await Promise.all([
+      audioListProfiles(),
+      audioListAmbiencePresets(),
+      getAtmosphereSettings(),
+    ]);
+    state.soundProfiles = profiles || [];
+    state.ambiencePresets = ambiencePresets || [];
+    state.atmosphere = { ...DEFAULT_ATMOSPHERE, ...(loaded || {}) };
+    renderSoundProfileSelect();
+    renderAmbiencePresetSelect();
+    syncAtmosphereToUiAndEngines();
+  } catch (err) {
+    showToast(`Atmosphäre-Status konnte nicht geladen werden: ${err}`, true);
+  }
+}
+
 function renderThemeSelect() {
   const select = document.getElementById("theme-select");
   const desc = document.getElementById("theme-description");
@@ -137,7 +391,7 @@ function renderThemeSelect() {
   }
 
   select.value = state.activeThemeId;
-  const active = state.themes.find((t) => t.id === state.activeThemeId);
+  const active = getActiveThemeMeta();
   desc.textContent = active?.description || "";
 }
 
@@ -145,6 +399,7 @@ async function applyThemeById(themeId, persist = true) {
   if (!isTauriRuntime()) {
     state.activeThemeId = themeId;
     renderThemeSelect();
+    syncAtmosphereToUiAndEngines();
     return;
   }
 
@@ -156,11 +411,12 @@ async function applyThemeById(themeId, persist = true) {
       styleEl.id = "sm-active-theme";
     }
     styleEl.textContent = css;
-    // Sicherstellen, dass das aktive Theme immer NACH dem gebündelten Fallback-CSS steht
     document.head.appendChild(styleEl);
     document.documentElement.setAttribute("data-theme", themeId);
     state.activeThemeId = themeId;
     renderThemeSelect();
+    ruler?.setStyle(resolveEffectiveRulerStyle());
+    updateAmbienceDescription();
   } catch (err) {
     showToast(`Theme '${themeId}' konnte nicht geladen werden: ${err}`, true);
   }
@@ -218,7 +474,7 @@ function renderChapterList() {
       btn.append(main, sub);
       btn.addEventListener("click", () => handleOpenSpecificFile(ch.path));
       li.append(btn);
-      listEl.appendChild(li);
+      listEl.append(li);
     }
   } else {
     metaBox.hidden = true;
@@ -235,7 +491,7 @@ function renderChapterList() {
     sub.textContent = state.filePath || "Noch nicht gespeichert";
     btn.append(main, sub);
     li.append(btn);
-    listEl.appendChild(li);
+    listEl.append(li);
   }
 }
 
@@ -375,7 +631,10 @@ function applyPresetDefaultsToForm(preset) {
 async function ensureActiveProjectDir() {
   const existing = getActiveProjectDir();
   if (existing) return existing;
-  showToast("Bitte speichere das Dokument zuerst, damit bilder/ bzw. daten/ angelegt werden können.", true);
+  showToast(
+    "Bitte speichere das Dokument zuerst, damit bilder/ bzw. daten/ angelegt werden können.",
+    true,
+  );
   return null;
 }
 
@@ -401,6 +660,13 @@ async function pickAndImportImages(multiple = false) {
   return relPaths;
 }
 
+function insertBlockSnippet(snippet) {
+  const main = editorView.state.selection.main;
+  const atEnd = main.to >= editorView.state.doc.length;
+  const trailing = atEnd ? "\n\n" : "\n";
+  insertAtCursor(editorView, `\n${snippet}${trailing}`);
+}
+
 async function handleInsertImage() {
   const rels = await pickAndImportImages(false);
   if (rels.length === 0) return;
@@ -417,13 +683,6 @@ async function handleInsertImageRow() {
       : serializeBildreihe(rels.map((p) => ({ path: p, caption: "" })));
   insertBlockSnippet(snippet);
   showToast(`${rels.length} Bild(er) eingefügt.`);
-}
-
-function insertBlockSnippet(snippet) {
-  const main = editorView.state.selection.main;
-  const atEnd = main.to >= editorView.state.doc.length;
-  const trailing = atEnd ? "\n\n" : "\n";
-  insertAtCursor(editorView, `\n${snippet}${trailing}`);
 }
 
 function handleInsertTable() {
@@ -759,59 +1018,20 @@ async function loadInitialPresets() {
 }
 
 function registerCoreCommands() {
-  pluginHost.registerCoreCommand({
-    id: "core.newFile",
-    title: "Neues Dokument",
-    run: handleNewFile,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.openFile",
-    title: "Datei öffnen…",
-    shortcut: "Mod-O",
-    run: handleOpenFile,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.openProject",
-    title: "Projekt öffnen…",
-    run: handleOpenProject,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.saveFile",
-    title: "Speichern",
-    shortcut: "Mod-S",
-    run: handleSaveFile,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.insertImage",
-    title: "Bild einfügen…",
-    shortcut: "Mod-Alt-B",
-    run: handleInsertImage,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.insertImageRow",
-    title: "Bild-Reihe einfügen…",
-    run: handleInsertImageRow,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.insertTable",
-    title: "Tabelle einfügen…",
-    run: handleInsertTable,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.linkCsv",
-    title: "CSV/TSV-Tabelle verknüpfen…",
-    run: handleLinkCsv,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.exportPdf",
-    title: "Als PDF exportieren…",
-    run: handleExportPdf,
-  });
-  pluginHost.registerCoreCommand({
-    id: "core.openPlugins",
-    title: "Plugins verwalten",
-    run: () => drawers.open("plugins"),
-  });
+  pluginHost.registerCoreCommand({ id: "core.newFile", title: "Neues Dokument", run: handleNewFile });
+  pluginHost.registerCoreCommand({ id: "core.openFile", title: "Datei öffnen…", shortcut: "Mod-O", run: handleOpenFile });
+  pluginHost.registerCoreCommand({ id: "core.openProject", title: "Projekt öffnen…", run: handleOpenProject });
+  pluginHost.registerCoreCommand({ id: "core.saveFile", title: "Speichern", shortcut: "Mod-S", run: handleSaveFile });
+  pluginHost.registerCoreCommand({ id: "core.insertImage", title: "Bild einfügen…", shortcut: "Mod-Alt-B", run: handleInsertImage });
+  pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
+  pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
+  pluginHost.registerCoreCommand({ id: "core.linkCsv", title: "CSV/TSV-Tabelle verknüpfen…", run: handleLinkCsv });
+  pluginHost.registerCoreCommand({ id: "core.exportPdf", title: "Als PDF exportieren…", run: handleExportPdf });
+  pluginHost.registerCoreCommand({ id: "core.toggleFocus", title: "Fokus-Modus umschalten", shortcut: "F8", run: toggleFocusMode });
+  pluginHost.registerCoreCommand({ id: "core.toggleTypewriter", title: "Schreibmaschinen-Modus (Zeile zentrieren)", shortcut: "F9", run: toggleTypewriterMode });
+  pluginHost.registerCoreCommand({ id: "core.toggleAtmosphere", title: "Atmosphäre-Effekte (Ton & Mechanik) ein/aus", shortcut: "Mod-Alt-A", run: toggleMasterAtmosphere });
+  pluginHost.registerCoreCommand({ id: "core.openAtmosphere", title: "Atmosphäre & Sound öffnen", run: () => drawers.open("atmosphere") });
+  pluginHost.registerCoreCommand({ id: "core.openPlugins", title: "Plugins verwalten", run: () => drawers.open("plugins") });
   pluginHost.registerCoreCommand({
     id: "core.reloadPlugins",
     title: "Plugins neu laden",
@@ -833,17 +1053,89 @@ function registerThemeCommands() {
   }
 }
 
+function bindAtmosphereControls() {
+  document.getElementById("atmo-master").addEventListener("change", (e) => {
+    state.atmosphere.master_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-sound-enabled").addEventListener("change", (e) => {
+    state.atmosphere.sound_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-profile").addEventListener("change", (e) => {
+    state.atmosphere.sound_profile = e.target.value;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-btn-preview").addEventListener("click", () => {
+    if (isTauriRuntime()) {
+      audioTriggerKey("char").catch(() => {});
+      setTimeout(() => audioTriggerKey("bell").catch(() => {}), 260);
+    }
+    mechanics?.triggerKey({ kind: "char" });
+  });
+  document.getElementById("atmo-volume").addEventListener("input", (e) => {
+    state.atmosphere.volume = parseFloat(e.target.value);
+    persistAtmosphere(true);
+  });
+  document.getElementById("atmo-ambience-enabled").addEventListener("change", (e) => {
+    state.atmosphere.ambience_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-ambience-preset").addEventListener("change", (e) => {
+    state.atmosphere.ambience_preset = e.target.value;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-ambience-volume").addEventListener("input", (e) => {
+    state.atmosphere.ambience_volume = parseFloat(e.target.value);
+    persistAtmosphere(true);
+  });
+  document.getElementById("atmo-ruler-visible").addEventListener("change", (e) => {
+    state.atmosphere.ruler_visible = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-ruler-style").addEventListener("change", (e) => {
+    state.atmosphere.ruler_style = e.target.value;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-bell-enabled").addEventListener("change", (e) => {
+    state.atmosphere.bell_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-bell-col").addEventListener("change", (e) => {
+    const val = Math.max(50, Math.min(80, parseInt(e.target.value, 10) || 72));
+    state.atmosphere.bell_column = val;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-mechanics").addEventListener("change", (e) => {
+    state.atmosphere.mechanics_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-recoil").addEventListener("change", (e) => {
+    state.atmosphere.recoil_enabled = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-focus-mode").addEventListener("change", (e) => {
+    state.atmosphere.focus_mode = e.target.checked;
+    persistAtmosphere(false);
+  });
+  document.getElementById("atmo-typewriter-mode").addEventListener("change", (e) => {
+    state.atmosphere.typewriter_mode = e.target.checked;
+    persistAtmosphere(false);
+    if (state.atmosphere.typewriter_mode) {
+      centerActiveLineInDesk(editorView?.state.selection.main.head ?? 0);
+    }
+  });
+}
+
 async function setupNativeDragDrop() {
   if (!isTauriRuntime()) return;
   const overlay = document.getElementById("drop-overlay");
   try {
     await getCurrentWebview().onDragDropEvent((event) => {
       const { type, paths } = event.payload;
-      if (type === "enter" || type === "over") {
-        overlay.hidden = false;
-      } else if (type === "leave") {
-        overlay.hidden = true;
-      } else if (type === "drop") {
+      if (type === "enter" || type === "over") overlay.hidden = false;
+      else if (type === "leave") overlay.hidden = true;
+      else if (type === "drop") {
         overlay.hidden = true;
         handleDroppedPaths(paths);
       }
@@ -861,6 +1153,19 @@ async function init() {
       state.assetBaseUrl = "";
     }
   }
+
+  mechanics = createMechanicsEngine(
+    document.getElementById("mechanics-canvas"),
+    document.getElementById("paper"),
+  );
+
+  ruler = setupRuler(document.getElementById("paper-ruler"), {
+    onBell: () => {
+      if (isTauriRuntime() && state.atmosphere.master_enabled && state.atmosphere.bell_enabled) {
+        audioTriggerKey("bell").catch(() => {});
+      }
+    },
+  });
 
   blockWidgetRegistry = createBlockWidgetRegistry(() => {
     refreshEditorBlockWidgets(editorView);
@@ -904,6 +1209,18 @@ async function init() {
     onOpen: handleOpenFile,
     onInsertImage: handleInsertImage,
     onLargeTablePaste: showLargeTablePrompt,
+    onKeyStroke: ({ kind, strikeX }) => {
+      if (state.atmosphere.master_enabled && state.atmosphere.sound_enabled && isTauriRuntime()) {
+        audioTriggerKey(kind).catch(() => {});
+      }
+      mechanics.triggerKey({ kind, strikeX });
+    },
+    onCursorChange: ({ line, column, docChanged, head }) => {
+      ruler.updateCursor({ line, column, typed: docChanged });
+      if (state.atmosphere.typewriter_mode) {
+        centerActiveLineInDesk(head);
+      }
+    },
   });
 
   drawers = setupDrawers({
@@ -913,6 +1230,7 @@ async function init() {
   pluginHost = createPluginHost({
     createEditorFacade: (track) => createEditorFacade(editorView, blockWidgetRegistry, track),
     drawers,
+    mechanics,
     notify: showToast,
     configStore: {
       read: (id) => (isTauriRuntime() ? readPluginConfig(id) : Promise.resolve({})),
@@ -929,6 +1247,7 @@ async function init() {
   pluginHost.attachShortcutListener();
   registerCoreCommands();
 
+  // Globale Shortcuts (Capture-Phase verhindert Doppel-Toggle & WebView2-Druckdialog)
   window.addEventListener(
     "keydown",
     (event) => {
@@ -939,6 +1258,18 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         palette.toggle();
+      } else if (event.key === "F8") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFocusMode();
+      } else if (event.key === "F9") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleTypewriterMode();
+      } else if (mod && event.altKey && key === "a") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleMasterAtmosphere();
       }
     },
     { capture: true },
@@ -995,6 +1326,7 @@ async function init() {
     applyThemeById(event.target.value, true);
   });
 
+  bindAtmosphereControls();
   updateDocIndicator();
   renderChapterList();
   setupPageGuides(
@@ -1003,7 +1335,12 @@ async function init() {
   );
   setupNativeDragDrop();
 
-  await Promise.all([loadInitialPresets(), loadInitialThemes(), loadDataDirInfo()]);
+  await Promise.all([
+    loadInitialPresets(),
+    loadInitialThemes(),
+    loadDataDirInfo(),
+    loadInitialAtmosphere(),
+  ]);
   registerThemeCommands();
   await reloadPlugins();
 }

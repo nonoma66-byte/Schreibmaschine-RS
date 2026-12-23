@@ -13,9 +13,52 @@ pub const PLUGIN_CONFIGS_DIR_NAME: &str = "plugin_configs";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct AtmosphereSettings {
+    pub master_enabled: bool,
+    pub sound_enabled: bool,
+    pub volume: f32,
+    pub sound_profile: String,
+    pub ambience_enabled: bool,
+    pub ambience_volume: f32,
+    pub ambience_preset: String,
+    pub bell_enabled: bool,
+    pub bell_column: u32,
+    pub ruler_visible: bool,
+    pub ruler_style: String,
+    pub mechanics_enabled: bool,
+    pub recoil_enabled: bool,
+    pub typewriter_mode: bool,
+    pub focus_mode: bool,
+}
+
+impl Default for AtmosphereSettings {
+    fn default() -> Self {
+        Self {
+            master_enabled: true,
+            sound_enabled: true,
+            volume: 0.65,
+            sound_profile: "mechanisch_klassisch".to_string(),
+            ambience_enabled: false,
+            ambience_volume: 0.25,
+            ambience_preset: "auto".to_string(),
+            bell_enabled: true,
+            bell_column: 72,
+            ruler_visible: true,
+            ruler_style: "auto".to_string(),
+            mechanics_enabled: true,
+            recoil_enabled: true,
+            typewriter_mode: false,
+            focus_mode: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppSettings {
     pub active_theme: String,
     pub plugin_states: BTreeMap<String, bool>,
+    pub atmosphere: AtmosphereSettings,
 }
 
 impl Default for AppSettings {
@@ -23,6 +66,7 @@ impl Default for AppSettings {
         Self {
             active_theme: "papier-hell".to_string(),
             plugin_states: BTreeMap::new(),
+            atmosphere: AtmosphereSettings::default(),
         }
     }
 }

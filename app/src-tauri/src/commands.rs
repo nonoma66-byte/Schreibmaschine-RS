@@ -1,6 +1,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use audio_core::{
+    list_ambience_presets, normalize_ambience_preset, scan_sound_profiles, AmbiencePresetInfo,
+    AudioConfig, AudioEngine, DiscoveredSoundProfile, KeySoundKind,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
@@ -10,9 +14,9 @@ use sm_core::{
     read_csv_preview as core_read_csv_preview, read_manuscript,
     read_plugin_config as core_read_plugin_config, save_settings, scan_plugins, scan_themes,
     to_typst_root_relative, write_csv_full as core_write_csv_full, write_manuscript,
-    write_plugin_config as core_write_plugin_config, CliTypstCompiler, CompileRequest, CsvData,
-    CsvPreview, DiscoveredTheme, ExportOverrides, Preset, ProjectMeta, StagedCompileRequest,
-    TypstCompiler,
+    write_plugin_config as core_write_plugin_config, AtmosphereSettings, CliTypstCompiler,
+    CompileRequest, CsvData, CsvPreview, DiscoveredTheme, ExportOverrides, Preset, ProjectMeta,
+    StagedCompileRequest, TypstCompiler,
 };
 
 use crate::paths::{
@@ -294,6 +298,7 @@ pub fn list_themes(app: tauri::AppHandle) -> Result<ThemeListDto, String> {
 #[tauri::command]
 pub fn load_theme_css(
     app: tauri::AppHandle,
+    engine: tauri::State<'_, AudioEngine>,
     id: String,
     persist: Option<bool>,
 ) -> Result<String, String> {
@@ -303,10 +308,13 @@ pub fn load_theme_css(
         .map_err(|e| e.to_string())?;
     let css = core_load_theme_css(&themes, &id).map_err(|e| e.to_string())?;
 
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
     if persist.unwrap_or(true) {
-        let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
-        settings.active_theme = id;
+        settings.active_theme = id.clone();
         save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    }
+    if settings.atmosphere.ambience_preset == "auto" {
+        let _ = sync_audio_engine(&app, &engine, &id, &settings.atmosphere);
     }
 
     Ok(css)
@@ -379,6 +387,110 @@ pub fn get_data_dir_info(app: tauri::AppHandle) -> Result<DataDirDto, String> {
         path: info.path.to_string_lossy().into_owned(),
         portable: info.portable,
     })
+}
+
+fn resolve_effective_ambience_preset(
+    app: &tauri::AppHandle,
+    active_theme_id: &str,
+    configured: &str,
+) -> String {
+    let trimmed = configured.trim();
+    if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("auto") {
+        return normalize_ambience_preset(trimmed).to_string();
+    }
+    if let (Ok(assets_dir), Ok(data_dir)) = (resolve_assets_dir(app), resolve_data_dir(app)) {
+        if let Ok(themes) = scan_themes(&assets_dir.join("themes"), &data_dir.path.join("themes")) {
+            if let Some(theme) = themes.iter().find(|t| t.id == active_theme_id) {
+                if let Some(preset) = theme.atmosphere.ambience_preset.as_deref() {
+                    return normalize_ambience_preset(preset).to_string();
+                }
+            }
+        }
+    }
+    "soft_room".to_string()
+}
+
+fn sync_audio_engine(
+    app: &tauri::AppHandle,
+    engine: &AudioEngine,
+    active_theme_id: &str,
+    atmo: &AtmosphereSettings,
+) -> Result<(), String> {
+    let assets_dir = resolve_assets_dir(app)?;
+    let data_dir = resolve_data_dir(app)?;
+    let ambience_preset =
+        resolve_effective_ambience_preset(app, active_theme_id, &atmo.ambience_preset);
+    let cfg = AudioConfig {
+        enabled: atmo.master_enabled && atmo.sound_enabled,
+        volume: atmo.volume,
+        profile: atmo.sound_profile.clone(),
+        ambience_enabled: atmo.master_enabled && atmo.ambience_enabled,
+        ambience_volume: atmo.ambience_volume,
+        ambience_preset,
+    };
+    engine.set_config(cfg, assets_dir.join("sounds"), data_dir.path.join("sounds"));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn audio_trigger_key(
+    engine: tauri::State<'_, AudioEngine>,
+    kind: KeySoundKind,
+) -> Result<(), String> {
+    engine.trigger_key(kind);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn audio_set_config(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, AudioEngine>,
+    config: AudioConfig,
+) -> Result<(), String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    engine.set_config(config, assets_dir.join("sounds"), data_dir.path.join("sounds"));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn audio_list_profiles(app: tauri::AppHandle) -> Result<Vec<DiscoveredSoundProfile>, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    Ok(scan_sound_profiles(
+        &assets_dir.join("sounds"),
+        &data_dir.path.join("sounds"),
+    ))
+}
+
+#[tauri::command]
+pub fn audio_list_ambience_presets() -> Vec<AmbiencePresetInfo> {
+    list_ambience_presets()
+}
+
+#[tauri::command]
+pub fn get_atmosphere_settings(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, AudioEngine>,
+) -> Result<AtmosphereSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    sync_audio_engine(&app, &engine, &settings.active_theme, &settings.atmosphere)?;
+    Ok(settings.atmosphere)
+}
+
+#[tauri::command]
+pub fn save_atmosphere_settings(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, AudioEngine>,
+    atmosphere: AtmosphereSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    settings.atmosphere = atmosphere;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    sync_audio_engine(&app, &engine, &settings.active_theme, &settings.atmosphere)?;
+    Ok(())
 }
 
 fn fill_project_meta_overrides(overrides: &mut ExportOverrides, meta: &ProjectMeta) {

@@ -35,6 +35,12 @@
 - **Interaktive Editor-Karten (`app/ui/src/editor/`):** CodeMirror-6-Karten (`interactiveCards.js`, `prosaBlocks.js`) mit In-Place-Bearbeitung und `</>`-Code-Schalter für `#bild` (`Links`/`Mitte`/`Rechts`/`Umfluss`, Breite, Bildunterschrift), `#bildreihe` (`+ Bild`, `←`/`→`, `×`), `#umfluss` (schwebende Kopf-Badge + direkt editierbarer Fließtext), `#table` (Inline-Grid-Editor) und `#csv-tabelle` (Vorschau + UTF-8-Editor-Modal in `csvModal.js`).
 - **Komfort:** Natives Explorer-Drag-&-Drop (`onDragDropEvent`), nicht-blockierende Rückfrage beim Einfügen großer HTML-Tabellen (> 8 Zeilen) per `Strg+V` (*Inline-Tabelle* vs. *CSV in `daten/` speichern*) sowie rein optische Seitentrenner (`Seite 2`, `Seite 3`, … via `pageGuides.js`).
 
+### Phase 4 — Schreibmaschinen-Atmosphäre, Audio-Core & Fokus-Modi ([Spec 004](docs/specs/004_atmosphaere_audio.md))
+- **Natives Rust-Audio (`crates/audio-core`):** Latenzarmer Hintergrund-Thread über `rodio 0.20` mit Stereo-Tippvariationen (brillanter Tiefpass, 2-ms-End-Fade, Zufallsauswahl ohne direkte Wiederholung) und 4 Built-in-Sound-Profilen (`mechanisch_klassisch`, `buero`, `historiker`, `steampunk`) inkl. 2-Ebenen-Scan (`assets/sounds/` + `<data_dir>/sounds/`).
+- **6 prozedurale Stereo-Ambience-Presets:** `soft_room`, `rain`, `fireplace`, `clock_room` (2-s-Pendelzyklus), `clockwork_steam` und `scifi_hum` als nahtlose 24-s-Equal-Power-Loops mit RAM-Cache und Theme-Kopplung (`auto` oder manuell).
+- **Theme-Lineal & Mechanik-Overlay:** Dezentes Lineal (`ruler.js`: *Antik-Messing*, *Stahl*, *Minimal*) mit einmaliger Wagenrücklauf-Klingel pro Zeile sowie 60-FPS-Canvas-Mechanik-Overlay (`mechanics.js`, 0 % Idle-Last, abschaltbarer 1-px-Rückstoß, Plugin-Hook `ctx.mechanics.registerRenderer`).
+- **Fokus & Persistenz:** Fokus-Modus (`F8`), Schreibmaschinen-Modus (`F9`), globaler Ruhe-Schalter (`Strg+Alt+A`), rechter **Atmosphäre**-Drawer und vollständige Klartext-Persistenz in `<data_dir>/settings.toml`.
+
 ---
 
 ## Wichtige Tastenkürzel
@@ -49,6 +55,9 @@
 | `Strg+Umschalt+V` | Reinen Klartext einfügen |
 | `Strg+Alt+B` | Bild einfügen… (`#bild`) |
 | `Strg+Umschalt+M` | Mikrotypografie auf Dokument anwenden |
+| `F8` | Fokus-Modus umschalten |
+| `F9` | Schreibmaschinen-Modus (aktive Zeile zentrieren) |
+| `Strg+Alt+A` | Atmosphäre-Effekte (Ton, Ambience, Mechanik) stummschalten |
 | `Esc` | Offene (nicht angepinnte) Drawer / Palette schließen |
 
 ---
@@ -91,9 +100,10 @@ Schreibmaschine RS/
 ├── GEMINI.md               # Projektverfassung & aktive Spec
 ├── LICENSE                 # MIT-Lizenz
 ├── LICENSES.txt            # Lizenzen der Drittanbieter-Komponenten
-├── docs/specs/             # Spezifikationen (001_mvp.md, 002_plugins_themes.md, 003_interaktive_karten.md, …)
+├── docs/specs/             # Spezifikationen (001_mvp.md, 002_plugins_themes.md, 003_interaktive_karten.md, 004_atmosphaere_audio.md)
 ├── crates/
-│   └── sm-core/            # UI-freier Kern (Projekte, Presets, Medien/CSV, Themes, Plugins, Typst)
+│   ├── sm-core/            # UI-freier Kern (Projekte, Presets, Medien/CSV, Themes, Plugins, Typst)
+│   └── audio-core/         # Natives Audio-Backend (Tipp-Variationen, Sound-Profile, Stereo-Ambience)
 ├── app/
 │   ├── src-tauri/          # Tauri-v2-Backend (Commands, sm-plugin-/sm-asset-Protokolle, Datenordner)
 │   └── ui/                 # HTML5, CSS-Variablen, Vanilla JS (ES-Module), CodeMirror 6
@@ -101,6 +111,7 @@ Schreibmaschine RS/
 │   ├── templates/          # Parametrisierte Master-Vorlage (universal.typ)
 │   ├── presets/            # Layout-Presets (.toml)
 │   ├── themes/             # Deklarative Basis-Themes (theme.toml + style.css)
+│   ├── sounds/             # Eingebaute Sound-Profile (profile.toml, key.wav, bell.wav)
 │   └── plugins/            # Eingebaute Plugins (mikrotypografie, mermaid)
 └── examples/               # Beispielmanuskripte & Beispielprojekt (reines Prosa-Typst)
 ```

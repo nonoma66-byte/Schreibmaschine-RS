@@ -10,6 +10,14 @@ use crate::settings::validate_id;
 pub const THEME_MANIFEST_NAME: &str = "theme.toml";
 pub const THEME_CSS_NAME: &str = "style.css";
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeAtmosphere {
+    pub sound_profile: Option<String>,
+    pub ruler_style: Option<String>,
+    pub ambience_preset: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ThemeManifest {
     pub id: String,
@@ -22,6 +30,8 @@ pub struct ThemeManifest {
     pub author: String,
     #[serde(default = "default_version")]
     pub version: String,
+    #[serde(default)]
+    pub atmosphere: ThemeAtmosphere,
 }
 
 fn default_mode() -> String {
@@ -41,6 +51,7 @@ pub struct DiscoveredTheme {
     pub author: String,
     pub version: String,
     pub source: String,
+    pub atmosphere: ThemeAtmosphere,
     #[serde(skip_serializing)]
     pub dir: PathBuf,
     #[serde(skip_serializing)]
@@ -86,6 +97,7 @@ fn scan_theme_dir(dir: &Path, source: &str, out: &mut BTreeMap<String, Discovere
                 author: manifest.author,
                 version: manifest.version,
                 source: source.to_string(),
+                atmosphere: manifest.atmosphere,
                 dir: path,
                 css_path,
             },

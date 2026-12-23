@@ -6,6 +6,7 @@ mod protocol;
 pub fn run() {
     tauri::Builder::default()
         .manage(paths::ActiveRootState::default())
+        .manage(audio_core::AudioEngine::new())
         .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("sm-plugin", |ctx, request| {
             protocol::handle_plugin_protocol(ctx.app_handle(), request)
@@ -33,6 +34,12 @@ pub fn run() {
             commands::read_plugin_config,
             commands::write_plugin_config,
             commands::get_data_dir_info,
+            commands::audio_trigger_key,
+            commands::audio_set_config,
+            commands::audio_list_profiles,
+            commands::audio_list_ambience_presets,
+            commands::get_atmosphere_settings,
+            commands::save_atmosphere_settings,
             commands::export_pdf,
         ])
         .run(tauri::generate_context!())

@@ -50,6 +50,18 @@ thiserror — MIT OR Apache-2.0
 Zweck:   Typisierte Fehlerdefinitionen in crates/sm-core
 Quelle:  https://github.com/dtolnay/thiserror
 
+rodio — MIT OR Apache-2.0
+Zweck:   Latenzarme Echtzeit-Audio-Wiedergabe in crates/audio-core
+Quelle:  https://github.com/RustAudio/rodio
+
+cpal — Apache-2.0
+Zweck:   Plattformübergreifendes Audio-Backend (via rodio)
+Quelle:  https://github.com/RustAudio/cpal
+
+hound — Apache-2.0
+Zweck:   WAV-Dekodierung in crates/audio-core
+Quelle:  https://github.com/ruuda/hound
+
 ------------------------------------------------------------------------
 ## Externe Satz-Engine (separat installiert)
 ------------------------------------------------------------------------

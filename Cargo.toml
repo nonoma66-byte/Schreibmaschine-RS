@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/sm-core",
+    "crates/audio-core",
     "app/src-tauri",
 ]
 resolver = "2"

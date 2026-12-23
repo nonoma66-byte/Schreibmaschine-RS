@@ -4,3 +4,8 @@ description = "Ruhiges Schiefergrau mit warmen Sandtönen für spätes Arbeiten.
 mode = "dark"
 author = "Schreibmaschine RS"
 version = "1.0.0"
+
+[atmosphere]
+sound_profile = "historiker"
+ruler_style = "steel"
+ambience_preset = "clock_room"

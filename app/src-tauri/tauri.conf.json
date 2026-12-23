@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "de.schreibmaschine.rs",
   "build": {
-    "beforeDevCommand": "npm --prefix ../ui run dev",
+    "beforeDevCommand": "npm --prefix ui run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm --prefix ../ui run build",
+    "beforeBuildCommand": "npm --prefix ui run build",
     "frontendDist": "../ui/dist"
   },
   "app": {
@@ -38,7 +38,8 @@
       "../../assets/templates": "assets/templates",
       "../../assets/presets": "assets/presets",
       "../../assets/themes": "assets/themes",
-      "../../assets/plugins": "assets/plugins"
+      "../../assets/plugins": "assets/plugins",
+      "../../assets/sounds": "assets/sounds"
     }
   }
 }

@@ -1,0 +1,12 @@
+[package]
+name = "audio-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Natives, PyO3-freies Audio-DSP- und Echtzeit-Wiedergabemodul für Schreibmaschine RS"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+hound = "3.5"
+rodio = { version = "0.20", default-features = false }

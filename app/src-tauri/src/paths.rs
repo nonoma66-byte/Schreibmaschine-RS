@@ -81,7 +81,7 @@ pub fn resolve_data_dir(app: &tauri::AppHandle) -> Result<DataDirInfo, String> {
         }
     };
 
-    for sub in ["", "themes", "plugins", "plugin_configs"] {
+    for sub in ["", "themes", "plugins", "plugin_configs", "sounds"] {
         let target = if sub.is_empty() {
             info.path.clone()
         } else {

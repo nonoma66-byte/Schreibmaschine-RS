@@ -31,9 +31,9 @@ pub use project::{
 };
 pub use settings::{
     load_settings, read_plugin_config, save_settings, validate_id, write_plugin_config,
-    AppSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    AppSettings, AtmosphereSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use theme::{
-    load_theme_css, scan_themes, DiscoveredTheme, ThemeManifest, THEME_CSS_NAME,
+    load_theme_css, scan_themes, DiscoveredTheme, ThemeAtmosphere, ThemeManifest, THEME_CSS_NAME,
     THEME_MANIFEST_NAME,
 };

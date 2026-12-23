@@ -81,6 +81,30 @@ export async function getDataDirInfo() {
   return invoke("get_data_dir_info");
 }
 
+export async function audioTriggerKey(kind) {
+  return invoke("audio_trigger_key", { kind });
+}
+
+export async function audioSetConfig(config) {
+  return invoke("audio_set_config", { config });
+}
+
+export async function audioListProfiles() {
+  return invoke("audio_list_profiles");
+}
+
+export async function audioListAmbiencePresets() {
+  return invoke("audio_list_ambience_presets");
+}
+
+export async function getAtmosphereSettings() {
+  return invoke("get_atmosphere_settings");
+}
+
+export async function saveAtmosphereSettings(atmosphere) {
+  return invoke("save_atmosphere_settings", { atmosphere });
+}
+
 export async function exportPdf(request) {
   return invoke("export_pdf", { request });
 }

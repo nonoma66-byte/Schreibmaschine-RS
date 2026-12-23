@@ -191,6 +191,13 @@ export function setupDrawers({ onCloseFocus } = {}) {
     drawer: document.getElementById("drawer-plugins"),
     pin: document.getElementById("pin-plugins"),
   });
+  bindPanel({
+    id: "atmosphere",
+    side: "right",
+    tab: document.getElementById("tab-atmosphere"),
+    drawer: document.getElementById("drawer-atmosphere"),
+    pin: document.getElementById("pin-atmosphere"),
+  });
 
   const desk = document.getElementById("desk");
   desk.addEventListener("mousedown", (event) => {

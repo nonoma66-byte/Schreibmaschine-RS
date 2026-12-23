@@ -21,6 +21,7 @@ function matchesShortcut(event, shortcut) {
 export function createPluginHost({
   createEditorFacade,
   drawers,
+  mechanics = null,
   notify,
   configStore,
   listPluginsFn,
@@ -133,6 +134,14 @@ export function createPluginHost({
         },
       },
       editor: createEditorFacade(track),
+      mechanics: {
+        registerRenderer(id, fn) {
+          if (!mechanics) return () => {};
+          const dispose = mechanics.registerRenderer(`${meta.id}:${id}`, fn);
+          track(dispose);
+          return dispose;
+        },
+      },
       export: {
         beforeCompile(fn) {
           if (typeof fn !== "function") {

@@ -4,3 +4,8 @@ description = "Warmes Naturpapier auf dunklem Holztisch für konzentriertes Tage
 mode = "light"
 author = "Schreibmaschine RS"
 version = "1.0.0"
+
+[atmosphere]
+sound_profile = "mechanisch_klassisch"
+ruler_style = "brass"
+ambience_preset = "soft_room"
