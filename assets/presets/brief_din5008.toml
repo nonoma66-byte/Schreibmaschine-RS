@@ -1,0 +1,30 @@
+id = "brief_din5008"
+name = "Brief (DIN 5008, A4)"
+description = "Schlichter Briefsatz auf DIN A4 in serifenloser Schrift mit Seitenzahl ab Seite 2."
+
+[page]
+paper = "a4"
+two_sided = false
+margin_inside_mm = 25.0
+margin_outside_mm = 20.0
+margin_top_mm = 27.0
+margin_bottom_mm = 20.0
+
+[typography]
+font_family = "sans"
+font_size_pt = 10.5
+line_leading_em = 0.60
+justify = false
+par_style = "halfskip"
+lang = "de"
+
+[structure]
+chapter_start = "flow"
+heading_numbering = "none"
+show_frontmatter = false
+
+[headers]
+header_mode = "none"
+header_rule = false
+page_num_pos = "bottom-right"
+page_num_first = false

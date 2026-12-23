@@ -14,7 +14,10 @@ import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
 const focusDimCompartment = new Compartment();
+const searchHighlightCompartment = new Compartment();
 const dimLineDeco = Decoration.line({ class: "cm-focus-dim" });
+const searchMatchDeco = Decoration.mark({ class: "cm-search-match" });
+const searchMatchActiveDeco = Decoration.mark({ class: "cm-search-match-active" });
 
 function createFocusDimPlugin() {
   return ViewPlugin.fromClass(
@@ -67,6 +70,36 @@ export function setEditorFocusDimming(view, enabled) {
   view.dispatch({
     effects: focusDimCompartment.reconfigure(enabled ? createFocusDimPlugin() : []),
   });
+}
+
+export function setSearchHighlights(view, matches, activeIndex = -1) {
+  if (!view) return;
+  if (!matches || matches.length === 0) {
+    view.dispatch({ effects: searchHighlightCompartment.reconfigure([]) });
+    return;
+  }
+  const ranges = matches
+    .filter((m) => m && m.to > m.from && m.to <= view.state.doc.length)
+    .map((m, idx) =>
+      (idx === activeIndex ? searchMatchActiveDeco : searchMatchDeco).range(m.from, m.to),
+    );
+  view.dispatch({
+    effects: searchHighlightCompartment.reconfigure(
+      EditorView.decorations.of(Decoration.set(ranges, true)),
+    ),
+  });
+}
+
+export function jumpToEditorPos(view, pos, selectTo = pos, { focus = false } = {}) {
+  if (!view) return;
+  const maxLen = view.state.doc.length;
+  const anchor = Math.max(0, Math.min(maxLen, pos));
+  const head = Math.max(0, Math.min(maxLen, selectTo));
+  view.dispatch({
+    selection: EditorSelection.range(anchor, head),
+    effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+  });
+  if (focus) view.focus();
 }
 
 function classifyKeyStroke(event) {
@@ -228,6 +261,7 @@ export function createProsaEditor({
     EditorView.lineWrapping,
     livePreviewPlugin,
     focusDimCompartment.of([]),
+    searchHighlightCompartment.of([]),
     createWhitelistPasteExtension({ onLargeTablePaste }),
     keyStrokeHandler,
     updateListener,

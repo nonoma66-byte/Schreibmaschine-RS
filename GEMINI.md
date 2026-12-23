@@ -57,4 +57,4 @@ schreibmaschine-rs/
 
 - Sauberer Code: Keine riesigen Monolith-Dateien. Halte Rust-Module und JS-Dateien klein, lesbar und gut gekapselt.
 
-- Aktive Spezifikation: Phase 4 abgeschlossen – bereit für Spec 005 (abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`).
+- Aktive Spezifikation: Siehe `docs/specs/005_alltag_beta.md` (abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`).

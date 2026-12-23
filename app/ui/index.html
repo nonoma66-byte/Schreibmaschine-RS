@@ -22,6 +22,25 @@
       </main>
     </div>
 
+    <!-- Schwebende Suchen-&-Ersetzen-Leiste (Strg+F / Strg+H) -->
+    <div id="find-bar" class="find-bar" role="search" aria-label="Suchen und Ersetzen" hidden>
+      <div class="find-row">
+        <input id="find-input" class="field-control find-input" type="text" placeholder="Suchen…" autocomplete="off" />
+        <button id="find-case-btn" class="sm-card-btn" type="button" aria-pressed="false" title="Groß-/Kleinschreibung beachten">Aa</button>
+        <span id="find-count" class="find-count">—</span>
+        <button id="find-prev-btn" class="sm-card-btn" type="button" title="Vorheriger Treffer (Umschalt+Enter)">↑</button>
+        <button id="find-next-btn" class="sm-card-btn" type="button" title="Nächster Treffer (Enter)">↓</button>
+        <button id="find-close-btn" class="sm-card-btn" type="button" title="Schließen (Esc)">×</button>
+      </div>
+      <div id="find-replace-row" class="find-row" hidden>
+        <input id="replace-input" class="field-control find-input" type="text" placeholder="Ersetzen durch…" autocomplete="off" />
+        <button id="replace-one-btn" class="sm-card-btn" type="button">Ersetzen</button>
+        <button id="replace-all-btn" class="sm-card-btn" type="button">Alle</button>
+      </div>
+    </div>
+
+    <div id="stats-bar" class="stats-bar" aria-live="polite">0 Wörter · 0 Zeichen · 0,0 Normseiten · ~0 Min.</div>
+
     <canvas id="mechanics-canvas" class="mechanics-canvas" aria-hidden="true"></canvas>
 
     <!-- Vertikale Rand-Reiter-Gruppen (für eingebaute und Plugin-Drawer) -->
@@ -69,6 +88,16 @@
       >
         Ton &amp; Ruhe
       </button>
+      <button
+        id="tab-notes"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-notes"
+        aria-expanded="false"
+        title="Klartext-Notizen öffnen (Rechts)"
+      >
+        Notizen
+      </button>
     </div>
 
     <!-- Linker Overlay-Drawer: Projekt -->
@@ -98,18 +127,34 @@
           <button id="btn-open-file" class="btn" type="button">Datei öffnen…</button>
           <button id="btn-open-project" class="btn" type="button">Projekt öffnen…</button>
         </div>
+        <button id="btn-new-project" class="btn btn-full" type="button" style="margin-top: 6px;">
+          Neues Projekt anlegen…
+        </button>
       </section>
 
       <section class="drawer-section drawer-grow">
-        <div class="section-label">Kapitel &amp; Datei</div>
+        <div class="section-label-row">
+          <span class="section-label">Kapitel &amp; Datei</span>
+          <button id="btn-add-chapter" class="sm-card-btn" type="button" hidden title="Neues Kapitel hinzufügen">+ Kapitel</button>
+        </div>
         <div id="project-meta" class="project-meta" hidden>
           <div id="project-title" class="project-title"></div>
           <div id="project-author" class="project-author"></div>
         </div>
         <ul id="chapter-list" class="chapter-list"></ul>
+
+        <div class="section-label" style="margin-top: 14px;">Gliederung</div>
+        <ul id="outline-list" class="outline-list"></ul>
+
+        <div class="section-label" style="margin-top: 14px;">Zuletzt geöffnet</div>
+        <ul id="recent-list" class="recent-list"></ul>
       </section>
 
       <section class="drawer-section">
+        <label class="check-row" style="margin-bottom: 8px;">
+          <input id="opt-autosave" type="checkbox" />
+          <span>Auto-Save (15 s)</span>
+        </label>
         <button id="btn-open-palette" class="btn btn-full" type="button">
           Befehlspalette (Strg+P)
         </button>
@@ -197,6 +242,10 @@
       </section>
 
       <section class="drawer-section drawer-footer">
+        <label class="check-row">
+          <input id="opt-open-after-export" type="checkbox" checked />
+          <span>PDF nach Export öffnen</span>
+        </label>
         <button id="btn-export-pdf" class="btn btn-primary btn-full" type="button">
           Als PDF exportieren…
         </button>
@@ -337,6 +386,52 @@
       </section>
     </aside>
 
+    <!-- Rechter Overlay-Drawer: Plaintext-Notizen -->
+    <aside
+      id="drawer-notes"
+      class="drawer drawer-right"
+      aria-label="Klartext-Notizen"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Notizen</h2>
+        <button
+          id="pin-notes"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section class="drawer-section">
+        <div class="section-label-row">
+          <span id="notes-scope" class="field-hint">Notizen</span>
+          <button id="btn-note-add" class="sm-card-btn" type="button">+ Neu</button>
+        </div>
+        <ul id="notes-list" class="notes-list"></ul>
+      </section>
+
+      <section class="drawer-section drawer-grow notes-editor-section">
+        <div class="section-label-row">
+          <span id="notes-active-name" class="field-hint">Keine Notiz ausgewählt</span>
+          <span id="notes-save-status" class="field-hint"></span>
+        </div>
+        <textarea
+          id="notes-editor"
+          class="field-control notes-textarea"
+          placeholder="UTF-8-Klartext-Notizen…"
+          disabled
+        ></textarea>
+        <div class="notes-actions">
+          <button id="btn-note-rename" class="btn" type="button" disabled>Umbenennen</button>
+          <button id="btn-note-delete" class="btn btn-danger" type="button" disabled>Löschen</button>
+        </div>
+      </section>
+    </aside>
+
     <!-- Befehlspalette (Strg+P) -->
     <div id="cmd-palette-backdrop" class="cmd-palette-backdrop" hidden>
       <div
@@ -394,6 +489,16 @@
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Universelles Dialog-Modal (Projekt anlegen, Umbenennen, Ungespeichert-Schutz) -->
+    <div id="app-modal-backdrop" class="app-modal-backdrop" hidden>
+      <div class="app-modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+        <h2 id="app-modal-title" class="drawer-title">Dialog</h2>
+        <p id="app-modal-message" class="field-hint" hidden></p>
+        <div id="app-modal-fields" class="app-modal-fields"></div>
+        <div id="app-modal-actions" class="app-modal-actions"></div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -1,5 +1,9 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use tauri::{Emitter, Manager};
 
 use audio_core::{
     list_ambience_presets, normalize_ambience_preset, scan_sound_profiles, AmbiencePresetInfo,
@@ -8,15 +12,19 @@ use audio_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    compile_inline, compile_staged, import_csv as core_import_csv,
-    import_image as core_import_image, load_presets_from_dir, load_project, load_settings,
-    load_theme_css as core_load_theme_css, read_csv_full as core_read_csv_full,
-    read_csv_preview as core_read_csv_preview, read_manuscript,
-    read_plugin_config as core_read_plugin_config, save_settings, scan_plugins, scan_themes,
-    to_typst_root_relative, write_csv_full as core_write_csv_full, write_manuscript,
-    write_plugin_config as core_write_plugin_config, AtmosphereSettings, CliTypstCompiler,
-    CompileRequest, CsvData, CsvPreview, DiscoveredTheme, ExportOverrides, Preset, ProjectMeta,
-    StagedCompileRequest, TypstCompiler,
+    add_project_chapter, compile_inline, compile_staged, create_project as core_create_project,
+    delete_note as core_delete_note, import_csv as core_import_csv,
+    import_image as core_import_image, list_notes as core_list_notes, load_presets_from_dir,
+    load_project, load_settings, load_theme_css as core_load_theme_css,
+    move_project_chapter, push_recent_item, read_csv_full as core_read_csv_full,
+    read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
+    read_plugin_config as core_read_plugin_config, remove_project_chapter,
+    rename_note as core_rename_note, rename_project_chapter, save_settings, scan_plugins,
+    scan_themes, to_typst_root_relative, write_csv_full as core_write_csv_full, write_manuscript,
+    write_note as core_write_note, write_plugin_config as core_write_plugin_config,
+    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DiscoveredTheme, EditorSettings,
+    ExportOverrides, LoadedProject, NoteEntry, Preset, ProjectMeta, RecentEntry,
+    StagedCompileRequest, TypstCompiler, NOTES_DIR_NAME,
 };
 
 use crate::paths::{
@@ -156,12 +164,7 @@ pub fn save_file(
     Ok(())
 }
 
-#[tauri::command]
-pub fn open_project(
-    state: tauri::State<'_, ActiveRootState>,
-    path: String,
-) -> Result<ProjectDto, String> {
-    let loaded = load_project(PathBuf::from(&path).as_path()).map_err(|e| e.to_string())?;
+fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
     let mut chapters = Vec::with_capacity(loaded.manifest.chapters.len());
     for entry in &loaded.manifest.chapters {
         let resolved = loaded.resolve_chapter(entry).map_err(|e| e.to_string())?;
@@ -171,15 +174,184 @@ pub fn open_project(
             path: resolved.to_string_lossy().into_owned(),
         });
     }
-
-    update_active_root(&state, Some(loaded.root_dir.clone()));
-
     Ok(ProjectDto {
         root_dir: loaded.root_dir.to_string_lossy().into_owned(),
         manifest_path: loaded.manifest_path.to_string_lossy().into_owned(),
         meta: loaded.manifest.project,
         chapters,
     })
+}
+
+#[tauri::command]
+pub fn open_project(
+    state: tauri::State<'_, ActiveRootState>,
+    path: String,
+) -> Result<ProjectDto, String> {
+    let loaded = load_project(PathBuf::from(&path).as_path()).map_err(|e| e.to_string())?;
+    update_active_root(&state, Some(loaded.root_dir.clone()));
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn create_project(
+    state: tauri::State<'_, ActiveRootState>,
+    dir_path: String,
+    title: String,
+    author: String,
+    default_preset: Option<String>,
+) -> Result<ProjectDto, String> {
+    let loaded = core_create_project(
+        PathBuf::from(&dir_path).as_path(),
+        &title,
+        &author,
+        default_preset.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+    update_active_root(&state, Some(loaded.root_dir.clone()));
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn add_chapter(manifest_path: String, title: String) -> Result<ProjectDto, String> {
+    let (loaded, _) = add_project_chapter(PathBuf::from(&manifest_path).as_path(), &title)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn rename_chapter(
+    manifest_path: String,
+    index: usize,
+    new_title: String,
+) -> Result<ProjectDto, String> {
+    let loaded = rename_project_chapter(PathBuf::from(&manifest_path).as_path(), index, &new_title)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn move_chapter(
+    manifest_path: String,
+    index: usize,
+    direction: i32,
+) -> Result<ProjectDto, String> {
+    let loaded = move_project_chapter(PathBuf::from(&manifest_path).as_path(), index, direction)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn remove_chapter(manifest_path: String, index: usize) -> Result<ProjectDto, String> {
+    let loaded = remove_project_chapter(PathBuf::from(&manifest_path).as_path(), index)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn get_editor_settings(app: tauri::AppHandle) -> Result<EditorSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.editor)
+}
+
+#[tauri::command]
+pub fn save_editor_settings(app: tauri::AppHandle, editor: EditorSettings) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    settings.editor = editor;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn record_recent_item(
+    app: tauri::AppHandle,
+    kind: String,
+    path: String,
+    label: String,
+) -> Result<Vec<RecentEntry>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    push_recent_item(
+        &mut settings.editor.recent_items,
+        RecentEntry { kind, path, label },
+        8,
+    );
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    Ok(settings.editor.recent_items)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NotesListDto {
+    pub scope: String,
+    pub dir: String,
+    pub notes: Vec<NoteEntry>,
+}
+
+fn resolve_notes_dir(
+    app: &tauri::AppHandle,
+    project_dir: Option<&str>,
+) -> Result<(String, PathBuf), String> {
+    if let Some(p) = project_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(("project".to_string(), PathBuf::from(p).join(NOTES_DIR_NAME)));
+    }
+    let data_dir = resolve_data_dir(app)?;
+    Ok(("global".to_string(), data_dir.path.join(NOTES_DIR_NAME)))
+}
+
+#[tauri::command]
+pub fn list_notes(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<NotesListDto, String> {
+    let (scope, dir) = resolve_notes_dir(&app, project_dir.as_deref())?;
+    let notes = core_list_notes(&dir).map_err(|e| e.to_string())?;
+    Ok(NotesListDto {
+        scope,
+        dir: dir.to_string_lossy().into_owned(),
+        notes,
+    })
+}
+
+#[tauri::command]
+pub fn read_note(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+    name: String,
+) -> Result<String, String> {
+    let (_, dir) = resolve_notes_dir(&app, project_dir.as_deref())?;
+    core_read_note(&dir, &name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn write_note(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+    name: String,
+    content: String,
+) -> Result<NoteEntry, String> {
+    let (_, dir) = resolve_notes_dir(&app, project_dir.as_deref())?;
+    core_write_note(&dir, &name, &content).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn rename_note(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+    old_name: String,
+    new_name: String,
+) -> Result<NoteEntry, String> {
+    let (_, dir) = resolve_notes_dir(&app, project_dir.as_deref())?;
+    core_rename_note(&dir, &old_name, &new_name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn delete_note(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+    name: String,
+) -> Result<(), String> {
+    let (_, dir) = resolve_notes_dir(&app, project_dir.as_deref())?;
+    core_delete_note(&dir, &name).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -511,6 +683,7 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, meta: &ProjectMe
 #[tauri::command]
 pub fn export_pdf(
     app: tauri::AppHandle,
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
     request: ExportPdfRequest,
 ) -> Result<ExportPdfResponse, String> {
     let assets_dir = resolve_assets_dir(&app)?;
@@ -523,7 +696,7 @@ pub fn export_pdf(
 
     let mut overrides = request.overrides;
     let output_pdf = PathBuf::from(&request.output_pdf);
-    let compiler = CliTypstCompiler::default();
+    let compiler = compiler.inner();
 
     let source_root: Option<PathBuf> = if request.scope == "project" {
         request
@@ -574,7 +747,7 @@ pub fn export_pdf(
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         compile_staged(
-            &compiler,
+            compiler,
             &StagedCompileRequest {
                 template_path,
                 source_root,
@@ -621,7 +794,7 @@ pub fn export_pdf(
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         if source_root.is_some() {
             compile_staged(
-                &compiler,
+                compiler,
                 &StagedCompileRequest {
                     template_path,
                     source_root,
@@ -633,7 +806,7 @@ pub fn export_pdf(
             )
             .map_err(|e| e.to_string())?
         } else {
-            compile_inline(&compiler, &template_path, content, config_json, output_pdf)
+            compile_inline(compiler, &template_path, content, config_json, output_pdf)
                 .map_err(|e| e.to_string())?
         }
     } else {
@@ -665,4 +838,275 @@ pub fn export_pdf(
         output_pdf: result.output_pdf.to_string_lossy().into_owned(),
         warnings: result.warnings,
     })
+}
+
+pub struct SplashState {
+    pub started_at: Instant,
+    pub shown_at: std::sync::Mutex<Option<Instant>>,
+    pub closed: AtomicBool,
+}
+
+impl Default for SplashState {
+    fn default() -> Self {
+        Self {
+            started_at: Instant::now(),
+            shown_at: std::sync::Mutex::new(None),
+            closed: AtomicBool::new(false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SplashInfoDto {
+    pub version: String,
+    pub theme_id: String,
+    pub theme_name: String,
+    pub mode: String,
+    pub image_data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct SplashStatusPayload {
+    message: String,
+    progress: f32,
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn image_mime_for_path(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        _ => None,
+    }
+}
+
+fn is_safe_splash_filename(name: &str) -> bool {
+    let p = Path::new(name);
+    if p.is_absolute() || name.contains("..") {
+        return false;
+    }
+    let mut comps = p.components();
+    matches!((comps.next(), comps.next()), (Some(Component::Normal(_)), None))
+        && image_mime_for_path(p).is_some()
+}
+
+fn find_splash_image(
+    assets_dir: &Path,
+    data_dir: &Path,
+    theme_id: &str,
+    explicit_name: Option<&str>,
+) -> Option<PathBuf> {
+    let dirs = [data_dir.join("splash"), assets_dir.join("splash")];
+    let try_name = |name: &str| -> Option<PathBuf> {
+        if !is_safe_splash_filename(name) {
+            return None;
+        }
+        for dir in &dirs {
+            let cand = dir.join(name);
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+        None
+    };
+
+    if let Some(name) = explicit_name {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            if let Some(found) = try_name(trimmed) {
+                return Some(found);
+            }
+        }
+    }
+
+    let mut keys = vec![theme_id.to_string()];
+    if let Some((prefix, _)) = theme_id.split_once(['-', '_']) {
+        if !prefix.is_empty() && prefix != theme_id {
+            keys.push(prefix.to_string());
+        }
+    }
+    for key in &keys {
+        for ext in ["png", "jpg", "jpeg", "webp"] {
+            if let Some(found) = try_name(&format!("splash_{key}.{ext}")) {
+                return Some(found);
+            }
+        }
+    }
+
+    for ext in ["png", "jpg", "jpeg", "webp"] {
+        if let Some(found) = try_name(&format!("splash.{ext}")) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub fn reveal_main_and_close_splash(app: &tauri::AppHandle) {
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.show();
+        let _ = main_win.set_focus();
+    }
+    if let Some(splash_win) = app.get_webview_window("splash") {
+        let _ = splash_win.close();
+    }
+}
+
+#[tauri::command]
+pub fn get_splash_info(app: tauri::AppHandle) -> Result<SplashInfoDto, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    let themes = scan_themes(&assets_dir.join("themes"), &data_dir.path.join("themes"))
+        .unwrap_or_default();
+    let active = themes.iter().find(|t| t.id == settings.active_theme);
+
+    let theme_id = active
+        .map(|t| t.id.clone())
+        .unwrap_or_else(|| settings.active_theme.clone());
+    let theme_name = active
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| "Papier Hell".to_string());
+    let mode = active
+        .map(|t| t.mode.clone())
+        .unwrap_or_else(|| "light".to_string());
+    let explicit = active.and_then(|t| t.atmosphere.splash_image.as_deref());
+
+    let image_data_url = find_splash_image(&assets_dir, &data_dir.path, &theme_id, explicit)
+        .and_then(|path| {
+            let mime = image_mime_for_path(&path)?;
+            let bytes = std::fs::read(&path).ok()?;
+            Some(format!("data:{mime};base64,{}", encode_base64(&bytes)))
+        });
+
+    Ok(SplashInfoDto {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        theme_id,
+        theme_name,
+        mode,
+        image_data_url,
+    })
+}
+
+#[tauri::command]
+pub fn set_splash_status(
+    app: tauri::AppHandle,
+    message: String,
+    progress: f32,
+) -> Result<(), String> {
+    let payload = SplashStatusPayload {
+        message,
+        progress: progress.clamp(0.0, 1.0),
+    };
+    let _ = app.emit_to("splash", "splash:status", payload);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn show_splashscreen(
+    app: tauri::AppHandle,
+    splash: tauri::State<'_, SplashState>,
+) -> Result<(), String> {
+    if splash.closed.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    if let Ok(mut guard) = splash.shown_at.lock() {
+        if guard.is_none() {
+            *guard = Some(Instant::now());
+        }
+    }
+    if let Some(splash_win) = app.get_webview_window("splash") {
+        let _ = splash_win.show();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn close_splashscreen(
+    app: tauri::AppHandle,
+    splash: tauri::State<'_, SplashState>,
+) -> Result<(), String> {
+    if splash.closed.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let min_display = Duration::from_millis(750);
+    let anchor = splash
+        .shown_at
+        .lock()
+        .ok()
+        .and_then(|g| *g)
+        .unwrap_or(splash.started_at);
+    let remaining = min_display.saturating_sub(anchor.elapsed());
+
+    std::thread::spawn(move || {
+        if !remaining.is_zero() {
+            std::thread::sleep(remaining);
+        }
+        reveal_main_and_close_splash(&app);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_exported_pdf(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    if !p.is_file() {
+        return Err(format!("PDF-Datei nicht gefunden: {path}"));
+    }
+    let is_pdf = p
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"));
+    if !is_pdf {
+        return Err("Es können nur .pdf-Dateien geöffnet werden.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &path])
+            .creation_flags(0x0800_0000)
+            .spawn()
+            .map_err(|e| format!("PDF konnte nicht geöffnet werden: {e}"))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("PDF konnte nicht geöffnet werden: {e}"))?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("PDF konnte nicht geöffnet werden: {e}"))?;
+    }
+    Ok(())
 }

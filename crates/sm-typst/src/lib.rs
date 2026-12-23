@@ -1,0 +1,215 @@
+//! Eingebetteter Offline-Typst-Compiler (`typst 0.15.1`) für Schreibmaschine RS.
+//!
+//! Implementiert `sm_core::TypstCompiler` ohne externe `typst`-CLI-Abhängigkeit.
+//! Der Font-Index (System-Schriften + eingebettete `typst-assets`) wird einmalig
+//! gecached und kann über `spawn_warmup()` im Hintergrund vorab aufgebaut werden.
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+use std::thread;
+
+use sm_core::{CompileRequest, CompileResult, CoreError, TypstCompiler};
+use typst::diag::{eco_format, FileError, FileResult, SourceDiagnostic};
+use typst::foundations::{Bytes, Datetime, Dict, Value};
+use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
+use typst::text::{Font, FontBook};
+use typst::utils::LazyHash;
+use typst::{Library, LibraryExt, World};
+use typst_kit::datetime::Time;
+use typst_kit::files::{FileLoader, FileStore, FsRoot};
+use typst_kit::fonts::FontStore;
+use typst_layout::PagedDocument;
+use typst_pdf::PdfOptions;
+
+const VIRTUAL_MAIN_NAME: &str = "/__sm_universal__.typ";
+
+/// Eingebetteter Typst-Compiler mit einmalig gecachtem Font-Index (thread-safe).
+#[derive(Clone, Default)]
+pub struct EmbeddedTypstCompiler {
+    fonts: Arc<OnceLock<FontStore>>,
+}
+
+impl EmbeddedTypstCompiler {
+    /// Erzeugt eine neue Instanz ohne sofortiges I/O (Font-Scan erfolgt faul oder via `warmup()`).
+    pub fn new() -> Self {
+        Self {
+            fonts: Arc::new(OnceLock::new()),
+        }
+    }
+
+    /// Initialisiert den gemeinsamen Font-Index (eingebettete Typst-Fonts + System-Fonts).
+    pub fn warmup(&self) {
+        let _ = self.font_store();
+    }
+
+    /// Startet den einmaligen Font-Scan in einem benannten Hintergrund-Thread.
+    pub fn spawn_warmup(&self) {
+        let compiler = self.clone();
+        let _ = thread::Builder::new()
+            .name("sm-typst-fonts".to_string())
+            .spawn(move || compiler.warmup());
+    }
+
+    fn font_store(&self) -> &FontStore {
+        self.fonts.get_or_init(|| {
+            let mut store = FontStore::new();
+            store.extend(typst_kit::fonts::embedded());
+            store.extend(typst_kit::fonts::system());
+            store
+        })
+    }
+}
+
+struct OfflineProjectLoader {
+    main_id: FileId,
+    main_bytes: Bytes,
+    project: FsRoot,
+}
+
+impl FileLoader for OfflineProjectLoader {
+    fn load(&self, id: FileId) -> FileResult<Bytes> {
+        if id == self.main_id {
+            return Ok(self.main_bytes.clone());
+        }
+        match id.root() {
+            VirtualRoot::Project => self.project.load(id.vpath()),
+            VirtualRoot::Package(spec) => Err(FileError::Other(Some(eco_format!(
+                "Externe Typst-Pakete sind im Offline-Modus deaktiviert ({spec})."
+            )))),
+        }
+    }
+}
+
+struct SingleExportWorld<'a> {
+    library: LazyHash<Library>,
+    main: FileId,
+    files: FileStore<OfflineProjectLoader>,
+    fonts: &'a FontStore,
+    time: Time,
+}
+
+impl World for SingleExportWorld<'_> {
+    fn library(&self) -> &LazyHash<Library> {
+        &self.library
+    }
+
+    fn book(&self) -> &LazyHash<FontBook> {
+        self.fonts.book()
+    }
+
+    fn main(&self) -> FileId {
+        self.main
+    }
+
+    fn source(&self, id: FileId) -> FileResult<Source> {
+        self.files.source(id)
+    }
+
+    fn file(&self, id: FileId) -> FileResult<Bytes> {
+        self.files.file(id)
+    }
+
+    fn font(&self, index: usize) -> Option<Font> {
+        self.fonts.font(index)
+    }
+
+    fn today(&self, offset: Option<typst::foundations::Duration>) -> Option<Datetime> {
+        self.time.today(offset)
+    }
+}
+
+fn format_diagnostic(diag: &SourceDiagnostic) -> String {
+    let mut out = diag.message.to_string();
+    for hint in &diag.hints {
+        out.push_str("\nHinweis: ");
+        out.push_str(hint.v.as_str());
+    }
+    out
+}
+
+fn format_diagnostics(diags: &[SourceDiagnostic]) -> String {
+    diags
+        .iter()
+        .map(format_diagnostic)
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+impl TypstCompiler for EmbeddedTypstCompiler {
+    fn compile(&self, req: &CompileRequest) -> Result<CompileResult, CoreError> {
+        let template_raw =
+            fs::read_to_string(&req.template_path).map_err(|source| CoreError::Io {
+                path: req.template_path.clone(),
+                source,
+            })?;
+        let template_clean = template_raw
+            .strip_prefix('\u{feff}')
+            .unwrap_or(&template_raw);
+
+        if let Some(parent) = req.output_pdf.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                    path: parent.to_path_buf(),
+                    source,
+                })?;
+            }
+        }
+
+        let root_dir: PathBuf =
+            fs::canonicalize(&req.root_dir).unwrap_or_else(|_| req.root_dir.clone());
+        let chapters_json = serde_json::to_string(&req.chapters)?;
+
+        let mut inputs = Dict::new();
+        inputs.insert("config".into(), Value::Str(req.config_json.clone().into()));
+        inputs.insert("chapters".into(), Value::Str(chapters_json.into()));
+        if req.chapters.len() == 1 {
+            inputs.insert(
+                "manuscript".into(),
+                Value::Str(req.chapters[0].clone().into()),
+            );
+        }
+
+        let library = Library::builder().with_inputs(inputs).build();
+        let vpath = VirtualPath::new(VIRTUAL_MAIN_NAME)
+            .map_err(|e| CoreError::TypstCompile(format!("Ungültiger virtueller Pfad: {e:?}")))?;
+        let main_id = FileId::new(RootedPath::new(VirtualRoot::Project, vpath));
+        let loader = OfflineProjectLoader {
+            main_id,
+            main_bytes: Bytes::from_string(template_clean.to_string()),
+            project: FsRoot::new(root_dir),
+        };
+
+        let world = SingleExportWorld {
+            library: LazyHash::new(library),
+            main: main_id,
+            files: FileStore::new(loader),
+            fonts: self.font_store(),
+            time: Time::system(),
+        };
+
+        let warned = typst::compile::<PagedDocument>(&world);
+        let mut warnings: Vec<String> = warned.warnings.iter().map(format_diagnostic).collect();
+
+        let document = warned
+            .output
+            .map_err(|errors| CoreError::TypstCompile(format_diagnostics(&errors)))?;
+
+        let pdf_bytes = typst_pdf::pdf(&document, &PdfOptions::default()).map_err(|errors| {
+            CoreError::TypstCompile(format_diagnostics(&errors))
+        })?;
+
+        fs::write(&req.output_pdf, pdf_bytes).map_err(|source| CoreError::Io {
+            path: req.output_pdf.clone(),
+            source,
+        })?;
+
+        // Doppelte Leerwarnungen vermeiden
+        warnings.retain(|w| !w.trim().is_empty());
+
+        Ok(CompileResult {
+            output_pdf: req.output_pdf.clone(),
+            warnings,
+        })
+    }
+}

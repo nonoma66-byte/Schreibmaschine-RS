@@ -16,6 +16,7 @@ pub struct ThemeAtmosphere {
     pub sound_profile: Option<String>,
     pub ruler_style: Option<String>,
     pub ambience_preset: Option<String>,
+    pub splash_image: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

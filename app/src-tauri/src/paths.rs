@@ -23,6 +23,12 @@ pub fn resolve_assets_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         candidates.push(resource_dir.join("assets"));
     }
 
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            candidates.push(exe_dir.join("assets"));
+        }
+    }
+
     let dev_assets = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -81,7 +87,7 @@ pub fn resolve_data_dir(app: &tauri::AppHandle) -> Result<DataDirInfo, String> {
         }
     };
 
-    for sub in ["", "themes", "plugins", "plugin_configs", "sounds"] {
+    for sub in ["", "themes", "plugins", "plugin_configs", "sounds", "splash", "notizen"] {
         let target = if sub.is_empty() {
             info.path.clone()
         } else {

@@ -53,12 +53,52 @@ impl Default for AtmosphereSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecentEntry {
+    pub kind: String,
+    pub path: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EditorSettings {
+    pub autosave_enabled: bool,
+    pub autosave_delay_sec: u32,
+    pub open_pdf_after_export: bool,
+    pub recent_items: Vec<RecentEntry>,
+}
+
+impl Default for EditorSettings {
+    fn default() -> Self {
+        Self {
+            autosave_enabled: false,
+            autosave_delay_sec: 15,
+            open_pdf_after_export: true,
+            recent_items: Vec::new(),
+        }
+    }
+}
+
+/// Fügt einen Eintrag an den Anfang der Liste ein, dedupliziert anhand `path` und kürzt auf `max_items`.
+pub fn push_recent_item(list: &mut Vec<RecentEntry>, entry: RecentEntry, max_items: usize) {
+    if entry.path.trim().is_empty() {
+        return;
+    }
+    list.retain(|item| item.path != entry.path);
+    list.insert(0, entry);
+    if max_items > 0 && list.len() > max_items {
+        list.truncate(max_items);
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
     pub active_theme: String,
     pub plugin_states: BTreeMap<String, bool>,
     pub atmosphere: AtmosphereSettings,
+    pub editor: EditorSettings,
 }
 
 impl Default for AppSettings {
@@ -67,6 +107,7 @@ impl Default for AppSettings {
             active_theme: "papier-hell".to_string(),
             plugin_states: BTreeMap::new(),
             atmosphere: AtmosphereSettings::default(),
+            editor: EditorSettings::default(),
         }
     }
 }

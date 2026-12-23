@@ -9,6 +9,8 @@ app/ui/dist
 
 # Runtime & portable data
 data/
+portable.flag
+dist_installer/
 *.log
 
 # Temporary export / test files

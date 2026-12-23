@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/sm-core",
+    "crates/sm-typst",
     "crates/audio-core",
     "app/src-tauri",
 ]

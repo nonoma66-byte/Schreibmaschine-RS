@@ -4,12 +4,15 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 use sm_core::{
-    compile_inline, compile_staged, detect_csv_delimiter, import_csv, import_image,
-    load_presets_from_dir, load_project, load_settings, load_theme_css, parse_csv, read_csv_full,
-    read_csv_preview, read_manuscript, read_plugin_config, resolve_plugin_asset, save_settings,
-    scan_plugins, scan_themes, serialize_csv, to_typst_root_relative, write_csv_full,
-    write_manuscript, write_plugin_config, AppSettings, ChapterEntry, CliTypstCompiler,
-    CompileRequest, ExportOverrides, StagedCompileRequest, TypstCompiler,
+    add_project_chapter, compile_inline, compile_staged, create_project, delete_note,
+    detect_csv_delimiter, import_csv, import_image, list_notes, load_presets_from_dir,
+    load_project, load_settings, load_theme_css, move_project_chapter, parse_csv,
+    push_recent_item, read_csv_full, read_csv_preview, read_manuscript, read_note,
+    read_plugin_config, remove_project_chapter, rename_note, rename_project_chapter,
+    resolve_plugin_asset, save_settings, scan_plugins, scan_themes, serialize_csv,
+    to_typst_root_relative, write_csv_full, write_manuscript, write_note, write_plugin_config,
+    AppSettings, ChapterEntry, CliTypstCompiler, CompileRequest, ExportOverrides, RecentEntry,
+    StagedCompileRequest, TypstCompiler,
 };
 
 fn workspace_root() -> PathBuf {
@@ -390,9 +393,11 @@ fn atmosphere_settings_and_theme_defaults_roundtrip() {
     let light = themes.iter().find(|t| t.id == "papier-hell").unwrap();
     assert_eq!(light.atmosphere.ruler_style.as_deref(), Some("brass"));
     assert_eq!(light.atmosphere.ambience_preset.as_deref(), Some("soft_room"));
+    assert_eq!(light.atmosphere.splash_image.as_deref(), Some("splash_buero.jpg"));
     let dark = themes.iter().find(|t| t.id == "nacht").unwrap();
     assert_eq!(dark.atmosphere.ruler_style.as_deref(), Some("steel"));
     assert_eq!(dark.atmosphere.ambience_preset.as_deref(), Some("clock_room"));
+    assert_eq!(dark.atmosphere.splash_image.as_deref(), Some("splash_historiker.jpg"));
 
     let _ = fs::remove_dir_all(dir);
 }
@@ -507,4 +512,109 @@ fn compiles_staged_document_with_svg_asset() {
     assert!(bytes.starts_with(b"%PDF-"), "Kein gültiger PDF-Header");
     assert!(bytes.len() > 1000, "PDF unerwartet klein: {}", bytes.len());
     let _ = fs::remove_file(out_pdf);
+}
+
+#[test]
+fn project_create_and_chapter_management_roundtrip() {
+    let dir = temp_path("project_mgmt");
+    let _ = fs::remove_dir_all(&dir);
+
+    let created =
+        create_project(&dir, "Mein Testroman", "Erika Autorin", Some("taschenbuch")).unwrap();
+    assert_eq!(created.manifest.project.title, "Mein Testroman");
+    assert_eq!(created.manifest.chapters.len(), 1);
+    assert!(dir.join("bilder").is_dir());
+    assert!(dir.join("daten").is_dir());
+    assert!(dir.join("notizen").is_dir());
+    assert!(dir.join("kapitel/01_kapitel.typ").is_file());
+
+    // Doppelte Anlage muss verweigert werden
+    assert!(create_project(&dir, "Nochmal", "", None).is_err());
+
+    let (added, entry) = add_project_chapter(&created.manifest_path, "Die Überfahrt!").unwrap();
+    assert_eq!(added.manifest.chapters.len(), 2);
+    let second_abs = dir.join(&entry.file);
+    assert!(second_abs.is_file());
+
+    let renamed = rename_project_chapter(&created.manifest_path, 1, "Überfahrt bei Sturm").unwrap();
+    assert_eq!(renamed.manifest.chapters[1].title, "Überfahrt bei Sturm");
+
+    let moved = move_project_chapter(&created.manifest_path, 1, -1).unwrap();
+    assert_eq!(moved.manifest.chapters[0].title, "Überfahrt bei Sturm");
+
+    let removed = remove_project_chapter(&created.manifest_path, 0).unwrap();
+    assert_eq!(removed.manifest.chapters.len(), 1);
+    // Plaintext-First: Datei bleibt auf Disk erhalten!
+    assert!(second_abs.is_file());
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn notes_crud_and_traversal_guard() {
+    let dir = temp_path("notes_dir");
+    let _ = fs::remove_dir_all(&dir);
+
+    assert!(list_notes(&dir).unwrap().is_empty());
+
+    let n1 = write_note(&dir, "Ideen", "Erste Skizze").unwrap();
+    assert_eq!(n1.name, "Ideen.txt");
+    assert_eq!(read_note(&dir, "Ideen.txt").unwrap(), "Erste Skizze");
+
+    let n2 = rename_note(&dir, "Ideen.txt", "Kapitelplan.md").unwrap();
+    assert_eq!(n2.name, "Kapitelplan.md");
+    assert_eq!(list_notes(&dir).unwrap().len(), 1);
+
+    assert!(read_note(&dir, "../evil.txt").is_err());
+    assert!(write_note(&dir, "sub/nope.txt", "x").is_err());
+    assert!(write_note(&dir, "bad.exe", "x").is_err());
+
+    delete_note(&dir, "Kapitelplan.md").unwrap();
+    assert!(list_notes(&dir).unwrap().is_empty());
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn editor_settings_and_recent_items_roundtrip() {
+    let dir = temp_path("editor_settings");
+    let _ = fs::remove_dir_all(&dir);
+
+    let mut settings = load_settings(&dir).unwrap();
+    assert!(!settings.editor.autosave_enabled);
+    assert!(settings.editor.open_pdf_after_export);
+
+    settings.editor.autosave_enabled = true;
+    settings.editor.open_pdf_after_export = false;
+    for i in 0..10 {
+        push_recent_item(
+            &mut settings.editor.recent_items,
+            RecentEntry {
+                kind: "file".to_string(),
+                path: format!("C:/tmp/doc_{i}.typ"),
+                label: format!("doc_{i}.typ"),
+            },
+            8,
+        );
+    }
+    push_recent_item(
+        &mut settings.editor.recent_items,
+        RecentEntry {
+            kind: "file".to_string(),
+            path: "C:/tmp/doc_5.typ".to_string(),
+            label: "doc_5.typ".to_string(),
+        },
+        8,
+    );
+    assert_eq!(settings.editor.recent_items.len(), 8);
+    assert_eq!(settings.editor.recent_items[0].path, "C:/tmp/doc_5.typ");
+
+    save_settings(&dir, &settings).unwrap();
+    let reloaded = load_settings(&dir).unwrap();
+    assert!(reloaded.editor.autosave_enabled);
+    assert!(!reloaded.editor.open_pdf_after_export);
+    assert_eq!(reloaded.editor.recent_items.len(), 8);
+    assert_eq!(reloaded.editor.recent_items[0].label, "doc_5.typ");
+
+    let _ = fs::remove_dir_all(dir);
 }

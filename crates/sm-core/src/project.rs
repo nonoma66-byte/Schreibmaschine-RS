@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::document::write_manuscript;
 use crate::error::CoreError;
 
 pub const PROJECT_MANIFEST_NAME: &str = "projekt.toml";
@@ -42,6 +43,228 @@ pub struct LoadedProject {
     pub root_dir: PathBuf,
     pub manifest_path: PathBuf,
     pub manifest: ProjectManifest,
+}
+
+/// Erzeugt einen sauberen, kollisionsfreundlichen ASCII-Dateinamen-Slug.
+fn slugify_ascii(input: &str) -> String {
+    let mut out = String::new();
+    let mut last_dash = false;
+    for ch in input.chars() {
+        let mapped = match ch {
+            'ä' | 'Ä' => "ae",
+            'ö' | 'Ö' => "oe",
+            'ü' | 'Ü' => "ue",
+            'ß' => "ss",
+            c if c.is_ascii_alphanumeric() => {
+                out.push(c.to_ascii_lowercase());
+                last_dash = false;
+                continue;
+            }
+            _ => {
+                if !out.is_empty() && !last_dash {
+                    out.push('-');
+                    last_dash = true;
+                }
+                continue;
+            }
+        };
+        out.push_str(mapped);
+        last_dash = false;
+    }
+    let trimmed = out.trim_matches('-').to_string();
+    if trimmed.is_empty() {
+        "kapitel".to_string()
+    } else {
+        trimmed.chars().take(48).collect()
+    }
+}
+
+/// Speichert das Projektmanifest lesbar als UTF-8-TOML.
+pub fn save_project_manifest(
+    manifest_path: &Path,
+    manifest: &ProjectManifest,
+) -> Result<(), CoreError> {
+    if let Some(parent) = manifest_path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+    }
+    let content = toml::to_string_pretty(manifest)?;
+    fs::write(manifest_path, content.as_bytes()).map_err(|source| CoreError::Io {
+        path: manifest_path.to_path_buf(),
+        source,
+    })
+}
+
+/// Legt ein neues Projekt inkl. `projekt.toml`, erstem Kapitel und Standardordnern an.
+pub fn create_project(
+    root_dir: &Path,
+    title: &str,
+    author: &str,
+    default_preset: Option<&str>,
+) -> Result<LoadedProject, CoreError> {
+    let clean_title = title.trim();
+    if clean_title.is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Der Projekttitel darf nicht leer sein.".to_string(),
+        ));
+    }
+
+    let manifest_path = root_dir.join(PROJECT_MANIFEST_NAME);
+    if manifest_path.exists() {
+        return Err(CoreError::InvalidPath(format!(
+            "In '{}' existiert bereits eine '{PROJECT_MANIFEST_NAME}'.",
+            root_dir.display()
+        )));
+    }
+
+    for sub in ["", "kapitel", "bilder", "daten", "notizen"] {
+        let dir = if sub.is_empty() {
+            root_dir.to_path_buf()
+        } else {
+            root_dir.join(sub)
+        };
+        fs::create_dir_all(&dir).map_err(|source| CoreError::Io { path: dir, source })?;
+    }
+
+    let first_rel = "kapitel/01_kapitel.typ".to_string();
+    let first_abs = root_dir.join(&first_rel);
+    if !first_abs.exists() {
+        write_manuscript(&first_abs, "= Erstes Kapitel\n\n")?;
+    }
+
+    let preset = default_preset
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .or_else(|| Some("taschenbuch".to_string()));
+
+    let manifest = ProjectManifest {
+        project: ProjectMeta {
+            title: clean_title.to_string(),
+            subtitle: String::new(),
+            author: author.trim().to_string(),
+            lang: default_lang(),
+            default_preset: preset,
+        },
+        chapters: vec![ChapterEntry {
+            title: "Erstes Kapitel".to_string(),
+            file: first_rel,
+        }],
+    };
+
+    save_project_manifest(&manifest_path, &manifest)?;
+    load_project(&manifest_path)
+}
+
+/// Fügt dem Projekt ein neues Kapitel hinzu (kollisionsfrei unter `kapitel/`) und speichert `projekt.toml`.
+pub fn add_project_chapter(
+    manifest_path: &Path,
+    title: &str,
+) -> Result<(LoadedProject, ChapterEntry), CoreError> {
+    let clean_title = title.trim();
+    if clean_title.is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Der Kapiteltitel darf nicht leer sein.".to_string(),
+        ));
+    }
+
+    let mut loaded = load_project(manifest_path)?;
+    let chapters_dir = loaded.root_dir.join("kapitel");
+    if !chapters_dir.exists() {
+        fs::create_dir_all(&chapters_dir).map_err(|source| CoreError::Io {
+            path: chapters_dir.clone(),
+            source,
+        })?;
+    }
+
+    let slug = slugify_ascii(clean_title);
+    let mut num = loaded.manifest.chapters.len() + 1;
+    let rel_path = loop {
+        let candidate = format!("kapitel/{num:02}_{slug}.typ");
+        let abs = loaded.root_dir.join(&candidate);
+        let exists_in_manifest = loaded.manifest.chapters.iter().any(|c| c.file == candidate);
+        if !abs.exists() && !exists_in_manifest {
+            break candidate;
+        }
+        num += 1;
+    };
+
+    let abs_path = loaded.root_dir.join(&rel_path);
+    let initial = format!("= {clean_title}\n\n");
+    write_manuscript(&abs_path, &initial)?;
+
+    let entry = ChapterEntry {
+        title: clean_title.to_string(),
+        file: rel_path,
+    };
+    loaded.manifest.chapters.push(entry.clone());
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok((loaded, entry))
+}
+
+/// Benennt einen Kapitel-Eintrag im Projektmanifest um.
+pub fn rename_project_chapter(
+    manifest_path: &Path,
+    index: usize,
+    new_title: &str,
+) -> Result<LoadedProject, CoreError> {
+    let clean_title = new_title.trim();
+    if clean_title.is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Der neue Kapiteltitel darf nicht leer sein.".to_string(),
+        ));
+    }
+    let mut loaded = load_project(manifest_path)?;
+    let entry = loaded
+        .manifest
+        .chapters
+        .get_mut(index)
+        .ok_or_else(|| CoreError::InvalidPath(format!("Ungültiger Kapitel-Index: {index}")))?;
+    entry.title = clean_title.to_string();
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
+}
+
+/// Verschiebt ein Kapitel um eine Position nach oben (`direction < 0`) oder unten (`direction > 0`).
+pub fn move_project_chapter(
+    manifest_path: &Path,
+    index: usize,
+    direction: i32,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    let len = loaded.manifest.chapters.len();
+    if index >= len {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger Kapitel-Index: {index}"
+        )));
+    }
+    if direction < 0 && index > 0 {
+        loaded.manifest.chapters.swap(index, index - 1);
+    } else if direction > 0 && index + 1 < len {
+        loaded.manifest.chapters.swap(index, index + 1);
+    }
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
+}
+
+/// Entfernt ein Kapitel aus `projekt.toml`. Die eigentliche `.typ`-Datei bleibt erhalten (Plaintext-First).
+pub fn remove_project_chapter(
+    manifest_path: &Path,
+    index: usize,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    if index >= loaded.manifest.chapters.len() {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger Kapitel-Index: {index}"
+        )));
+    }
+    loaded.manifest.chapters.remove(index);
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
 }
 
 /// Lädt ein Projekt anhand eines Ordners (enthält `projekt.toml`) oder direkt über die `projekt.toml`.

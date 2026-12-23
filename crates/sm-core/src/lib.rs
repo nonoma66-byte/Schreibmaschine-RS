@@ -2,6 +2,7 @@ pub mod compiler;
 pub mod document;
 pub mod error;
 pub mod media;
+pub mod notes;
 pub mod plugin;
 pub mod preset;
 pub mod project;
@@ -19,6 +20,10 @@ pub use media::{
     resolve_project_relative, sanitize_filename, serialize_csv, write_csv_full, CsvData,
     CsvPreview, ALLOWED_CSV_EXTS, ALLOWED_IMAGE_EXTS, DATA_DIR_NAME, IMAGES_DIR_NAME,
 };
+pub use notes::{
+    delete_note, list_notes, read_note, rename_note, write_note, NoteEntry, ALLOWED_NOTE_EXTS,
+    NOTES_DIR_NAME,
+};
 pub use plugin::{
     resolve_plugin_asset, scan_plugins, DiscoveredPlugin, PluginManifest, PLUGIN_MANIFEST_NAME,
 };
@@ -27,11 +32,14 @@ pub use preset::{
     HeaderConfig, PageConfig, Preset, StructureConfig, TypographyConfig,
 };
 pub use project::{
-    load_project, ChapterEntry, LoadedProject, ProjectManifest, ProjectMeta, PROJECT_MANIFEST_NAME,
+    add_project_chapter, create_project, load_project, move_project_chapter,
+    remove_project_chapter, rename_project_chapter, save_project_manifest, ChapterEntry,
+    LoadedProject, ProjectManifest, ProjectMeta, PROJECT_MANIFEST_NAME,
 };
 pub use settings::{
-    load_settings, read_plugin_config, save_settings, validate_id, write_plugin_config,
-    AppSettings, AtmosphereSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    load_settings, push_recent_item, read_plugin_config, save_settings, validate_id,
+    write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings, RecentEntry,
+    PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use theme::{
     load_theme_css, scan_themes, DiscoveredTheme, ThemeAtmosphere, ThemeManifest, THEME_CSS_NAME,

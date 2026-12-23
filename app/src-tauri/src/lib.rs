@@ -4,10 +4,30 @@ mod protocol;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let typst_compiler = sm_typst::EmbeddedTypstCompiler::new();
+    typst_compiler.spawn_warmup();
+
     tauri::Builder::default()
         .manage(paths::ActiveRootState::default())
         .manage(audio_core::AudioEngine::new())
+        .manage(typst_compiler)
+        .manage(commands::SplashState::default())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Sicherheits-Watchdog: zeigt das Hauptfenster nach spätestens 10 s auch bei Ladefehlern.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                use std::sync::atomic::Ordering;
+                use tauri::Manager;
+                if let Some(state) = handle.try_state::<commands::SplashState>() {
+                    if !state.closed.swap(true, Ordering::SeqCst) {
+                        commands::reveal_main_and_close_splash(&handle);
+                    }
+                }
+            });
+            Ok(())
+        })
         .register_uri_scheme_protocol("sm-plugin", |ctx, request| {
             protocol::handle_plugin_protocol(ctx.app_handle(), request)
         })
@@ -18,6 +38,19 @@ pub fn run() {
             commands::open_file,
             commands::save_file,
             commands::open_project,
+            commands::create_project,
+            commands::add_chapter,
+            commands::rename_chapter,
+            commands::move_chapter,
+            commands::remove_chapter,
+            commands::get_editor_settings,
+            commands::save_editor_settings,
+            commands::record_recent_item,
+            commands::list_notes,
+            commands::read_note,
+            commands::write_note,
+            commands::rename_note,
+            commands::delete_note,
             commands::set_active_root,
             commands::get_asset_base_url,
             commands::import_image,
@@ -41,6 +74,11 @@ pub fn run() {
             commands::get_atmosphere_settings,
             commands::save_atmosphere_settings,
             commands::export_pdf,
+            commands::open_exported_pdf,
+            commands::get_splash_info,
+            commands::show_splashscreen,
+            commands::set_splash_status,
+            commands::close_splashscreen,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von Schreibmaschine RS");

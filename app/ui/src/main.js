@@ -1,36 +1,54 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import {
+  addChapter,
   audioListAmbiencePresets,
   audioListProfiles,
   audioTriggerKey,
+  closeSplashscreen,
+  createProjectFolder,
+  deleteNote,
   exportPdf,
   getAssetBaseUrl,
   getAtmosphereSettings,
   getDataDirInfo,
+  getEditorSettings,
   importCsv,
   importImage,
   isTauriRuntime,
+  listNotes,
   listPlugins,
   listPresets,
   listThemes,
   loadThemeCss,
+  moveChapter,
   openManuscriptFile,
+  openExportedPdf,
   openProjectFolder,
   pickCsvFile,
   pickImageFiles,
+  pickNewProjectDir,
   pickOpenFile,
   pickProjectDir,
   pickSaveFile,
   pickSavePdf,
   readCsvFull,
   readCsvPreview,
+  readNote,
   readPluginConfig,
   readProjectChapters,
+  recordRecentItem,
+  removeChapter,
+  renameChapter,
+  renameNote,
   saveAtmosphereSettings,
+  saveEditorSettings,
   saveManuscriptFile,
   setPluginEnabled,
+  setSplashStatus,
   writeCsvFull,
+  writeNote,
   writePluginConfig,
 } from "./api/tauri.js";
 import { createBlockWidgetRegistry } from "./editor/blockWidgets.js";
@@ -38,6 +56,7 @@ import {
   createEditorFacade,
   createProsaEditor,
   insertAtCursor,
+  jumpToEditorPos,
   refreshEditorBlockWidgets,
   refreshInteractiveCards,
   replaceEditorContent,
@@ -54,7 +73,16 @@ import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
 import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDrawers } from "./ui/drawers.js";
+import { setupFindBar } from "./ui/findBar.js";
+import { setupNotesDrawer } from "./ui/notesDrawer.js";
+import {
+  computeTextStats,
+  extractHeadings,
+  renderOutline,
+  renderStatsBar,
+} from "./ui/outlineAndStats.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
+import { setupPromptModal } from "./ui/promptModal.js";
 import { setupRuler } from "./ui/ruler.js";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
@@ -113,11 +141,19 @@ const state = {
   soundProfiles: [],
   ambiencePresets: [],
   atmosphere: { ...DEFAULT_ATMOSPHERE },
+  editorSettings: {
+    autosave_enabled: false,
+    autosave_delay_sec: 15,
+    open_pdf_after_export: true,
+    recent_items: [],
+  },
 };
 
 let toastTimer = null;
 let docChangedTimer = null;
 let saveAtmoTimer = null;
+let autoSaveTimer = null;
+let statsOutlineTimer = null;
 let editorView = null;
 let blockWidgetRegistry = null;
 let drawers = null;
@@ -126,7 +162,11 @@ let palette = null;
 let csvModal = null;
 let ruler = null;
 let mechanics = null;
+let promptModal = null;
+let findBar = null;
+let notesDrawer = null;
 let pendingPasteTable = null;
+let allowWindowClose = false;
 
 function getActiveProjectDir() {
   if (state.project?.root_dir) return state.project.root_dir;
@@ -443,23 +483,151 @@ async function loadInitialThemes() {
   }
 }
 
+function updateOutlineAndStats() {
+  if (!editorView) return;
+  const docText = editorView.state.doc.toString();
+  renderOutline(
+    document.getElementById("outline-list"),
+    extractHeadings(docText),
+    (pos) => {
+      jumpToEditorPos(editorView, pos, pos, { focus: true });
+      drawers?.closeUnpinned();
+    },
+  );
+  renderStatsBar(document.getElementById("stats-bar"), computeTextStats(docText));
+}
+
+function scheduleOutlineAndStats() {
+  if (statsOutlineTimer) clearTimeout(statsOutlineTimer);
+  statsOutlineTimer = setTimeout(updateOutlineAndStats, 180);
+}
+
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  if (!state.editorSettings.autosave_enabled || !state.dirty || !state.filePath || !isTauriRuntime()) {
+    return;
+  }
+  const delayMs = Math.max(5, Number(state.editorSettings.autosave_delay_sec) || 15) * 1000;
+  autoSaveTimer = setTimeout(() => {
+    if (state.dirty && state.filePath) {
+      handleSaveFile({ silent: true });
+    }
+  }, delayMs);
+}
+
+function syncEditorSettingsToUi() {
+  const autoSaveEl = document.getElementById("opt-autosave");
+  if (autoSaveEl) {
+    autoSaveEl.checked = Boolean(state.editorSettings.autosave_enabled);
+  }
+  const openAfterEl = document.getElementById("opt-open-after-export");
+  if (openAfterEl) {
+    openAfterEl.checked = state.editorSettings.open_pdf_after_export !== false;
+  }
+  renderRecentList();
+}
+
+function persistEditorSettings() {
+  if (!isTauriRuntime()) return;
+  saveEditorSettings({ ...state.editorSettings }).catch((err) => {
+    showToast(`Einstellungen nicht gespeichert: ${err}`, true);
+  });
+}
+
+function renderRecentList() {
+  const listEl = document.getElementById("recent-list");
+  if (!listEl) return;
+  listEl.innerHTML = "";
+  const items = state.editorSettings.recent_items || [];
+  if (items.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "field-hint";
+    empty.textContent = "Noch keine Einträge.";
+    listEl.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "recent-item";
+    btn.title = item.path;
+    const prefix = item.kind === "project" ? "Projekt: " : "";
+    btn.textContent = `${prefix}${item.label}`;
+    btn.addEventListener("click", () => {
+      if (item.kind === "project") {
+        handleOpenProjectByPath(item.path);
+      } else {
+        handleOpenSpecificFile(item.path, { checkDirty: true, clearProject: true });
+      }
+    });
+    li.append(btn);
+    listEl.append(li);
+  }
+}
+
+async function trackRecent(kind, path, label) {
+  if (!isTauriRuntime() || !path) return;
+  try {
+    const updated = await recordRecentItem(kind, path, label);
+    state.editorSettings.recent_items = updated || [];
+    renderRecentList();
+  } catch {
+    // non-fatal
+  }
+}
+
+async function loadInitialEditorSettings() {
+  if (!isTauriRuntime()) {
+    syncEditorSettingsToUi();
+    return;
+  }
+  try {
+    const loaded = await getEditorSettings();
+    state.editorSettings = {
+      autosave_enabled: Boolean(loaded?.autosave_enabled),
+      autosave_delay_sec: Number(loaded?.autosave_delay_sec) || 15,
+      open_pdf_after_export: loaded?.open_pdf_after_export !== false,
+      recent_items: Array.isArray(loaded?.recent_items) ? loaded.recent_items : [],
+    };
+    syncEditorSettingsToUi();
+  } catch (err) {
+    showToast(`Editor-Einstellungen nicht geladen: ${err}`, true);
+  }
+}
+
+async function confirmDiscardOrSave() {
+  if (!state.dirty || !isTauriRuntime()) return true;
+  const choice = await promptModal.confirmUnsavedChanges(state.fileName);
+  if (choice === "cancel") return false;
+  if (choice === "save") {
+    const saved = await handleSaveFile();
+    return Boolean(saved);
+  }
+  return true;
+}
+
 function renderChapterList() {
   const metaBox = document.getElementById("project-meta");
   const titleEl = document.getElementById("project-title");
   const authorEl = document.getElementById("project-author");
   const listEl = document.getElementById("chapter-list");
   const scopeSection = document.getElementById("export-scope-section");
+  const addChapterBtn = document.getElementById("btn-add-chapter");
 
   listEl.innerHTML = "";
 
   if (state.project) {
     metaBox.hidden = false;
     scopeSection.hidden = false;
+    if (addChapterBtn) addChapterBtn.hidden = false;
     titleEl.textContent = state.project.meta.title || "Projekt";
     authorEl.textContent = state.project.meta.author || "";
 
-    for (const ch of state.project.chapters) {
+    state.project.chapters.forEach((ch, idx) => {
       const li = document.createElement("li");
+      li.className = "chapter-row";
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "chapter-item";
@@ -472,13 +640,50 @@ function renderChapterList() {
       sub.textContent = ch.file;
 
       btn.append(main, sub);
-      btn.addEventListener("click", () => handleOpenSpecificFile(ch.path));
-      li.append(btn);
+      btn.addEventListener("click", () => handleOpenSpecificFile(ch.path, { checkDirty: true }));
+
+      const actions = document.createElement("div");
+      actions.className = "chapter-row-actions";
+
+      const mkBtn = (label, title, disabled, onClick) => {
+        const ab = document.createElement("button");
+        ab.type = "button";
+        ab.className = "chapter-mini-btn";
+        ab.textContent = label;
+        ab.title = title;
+        ab.disabled = disabled;
+        ab.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onClick();
+        });
+        return ab;
+      };
+
+      const moveRow = document.createElement("div");
+      moveRow.style.display = "flex";
+      moveRow.style.gap = "2px";
+      moveRow.append(
+        mkBtn("↑", "Nach oben", idx === 0, () => handleMoveChapter(idx, -1)),
+        mkBtn("↓", "Nach unten", idx === state.project.chapters.length - 1, () => handleMoveChapter(idx, 1)),
+      );
+      const editRow = document.createElement("div");
+      editRow.style.display = "flex";
+      editRow.style.gap = "2px";
+      editRow.append(
+        mkBtn("✎", "Umbenennen", false, () => handleRenameChapter(idx, ch.title)),
+        mkBtn("×", "Aus Projekt entfernen (Datei bleibt erhalten)", false, () =>
+          handleRemoveChapter(idx, ch.title),
+        ),
+      );
+      actions.append(moveRow, editRow);
+
+      li.append(btn, actions);
       listEl.append(li);
-    }
+    });
   } else {
     metaBox.hidden = true;
     scopeSection.hidden = true;
+    if (addChapterBtn) addChapterBtn.hidden = true;
 
     const li = document.createElement("li");
     const btn = document.createElement("button");
@@ -781,35 +986,51 @@ function hideLargeTablePrompt() {
   document.getElementById("paste-prompt").hidden = true;
 }
 
-function handleNewFile() {
+async function handleNewFile() {
+  if (!(await confirmDiscardOrSave())) return;
+  state.project = null;
   state.filePath = null;
   state.fileDir = null;
   state.fileName = "Unbenannt.typ";
   state.dirty = false;
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
   replaceEditorContent(editorView, "");
   refreshInteractiveCards(editorView);
   updateDocIndicator();
   renderChapterList();
+  updateOutlineAndStats();
+  notesDrawer?.refresh();
   editorView.focus();
   pluginHost.emit("document:opened", { path: null, name: state.fileName, content: "" });
   showToast("Neues Dokument angelegt.");
 }
 
-async function handleOpenSpecificFile(path) {
+async function handleOpenSpecificFile(path, { checkDirty = false, clearProject = false } = {}) {
   if (!isTauriRuntime()) {
     showToast("Dateizugriff ist nur in der Desktop-App (Tauri) verfügbar.", true);
     return;
   }
+  if (checkDirty && path !== state.filePath && !(await confirmDiscardOrSave())) {
+    return;
+  }
   try {
     const opened = await openManuscriptFile(path);
+    if (clearProject) state.project = null;
     state.filePath = opened.path;
     state.fileDir = opened.dir || state.fileDir;
     state.fileName = opened.name;
     state.dirty = false;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
     replaceEditorContent(editorView, opened.content);
     refreshInteractiveCards(editorView);
     updateDocIndicator();
     renderChapterList();
+    updateOutlineAndStats();
+    findBar?.refresh();
+    if (clearProject) notesDrawer?.refresh();
+    if (!state.project) {
+      trackRecent("file", opened.path, opened.name);
+    }
     editorView.focus();
     pluginHost.emit("document:opened", {
       path: opened.path,
@@ -823,17 +1044,16 @@ async function handleOpenSpecificFile(path) {
 }
 
 async function handleOpenFile() {
+  if (!(await confirmDiscardOrSave())) return;
   const path = await pickOpenFile();
   if (!path) return;
-  state.project = null;
-  await handleOpenSpecificFile(path);
+  await handleOpenSpecificFile(path, { checkDirty: false, clearProject: true });
 }
 
-async function handleOpenProject() {
-  const dir = await pickProjectDir();
-  if (!dir) return;
+async function handleOpenProjectByPath(dirOrManifest) {
+  if (!(await confirmDiscardOrSave())) return;
   try {
-    const project = await openProjectFolder(dir);
+    const project = await openProjectFolder(dirOrManifest);
     state.project = project;
 
     if (
@@ -846,27 +1066,133 @@ async function handleOpenProject() {
     }
 
     if (project.chapters.length > 0) {
-      await handleOpenSpecificFile(project.chapters[0].path);
+      await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
     } else {
       renderChapterList();
       refreshInteractiveCards(editorView);
     }
+    notesDrawer?.refresh();
+    trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
     showToast(`Projekt geöffnet: ${project.meta.title}`);
   } catch (err) {
     showToast(`Projekt konnte nicht geöffnet werden: ${err}`, true);
   }
 }
 
-async function handleSaveFile() {
+async function handleOpenProject() {
+  if (!(await confirmDiscardOrSave())) return;
+  const dir = await pickProjectDir();
+  if (!dir) return;
+  await handleOpenProjectByPath(dir);
+}
+
+async function handleNewProject() {
   if (!isTauriRuntime()) {
-    showToast("Speichern ist nur in der Desktop-App (Tauri) verfügbar.", true);
+    showToast("Projekte anlegen ist nur in der Desktop-App (Tauri) verfügbar.", true);
     return;
+  }
+  if (!(await confirmDiscardOrSave())) return;
+  const info = await promptModal.promptNewProject({
+    presets: state.presets,
+    defaultPresetId: state.selectedPresetId || "taschenbuch",
+  });
+  if (!info) return;
+  const dir = await pickNewProjectDir();
+  if (!dir) return;
+  try {
+    const project = await createProjectFolder(dir, info.title, info.author, info.defaultPreset);
+    state.project = project;
+    if (project.chapters.length > 0) {
+      await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
+    } else {
+      renderChapterList();
+    }
+    notesDrawer?.refresh();
+    trackRecent("project", project.root_dir, project.meta.title);
+    showToast(`Projekt angelegt: ${project.meta.title}`);
+  } catch (err) {
+    showToast(`Projekt konnte nicht angelegt werden: ${err}`, true);
+  }
+}
+
+async function handleAddChapter() {
+  if (!state.project?.manifest_path) return;
+  const title = await promptModal.promptInput({
+    title: "Neues Kapitel",
+    label: "Kapiteltitel",
+    placeholder: "z. B. Zweites Kapitel",
+    confirmLabel: "Anlegen",
+  });
+  if (!title) return;
+  try {
+    const updated = await addChapter(state.project.manifest_path, title);
+    state.project = updated;
+    renderChapterList();
+    const last = updated.chapters[updated.chapters.length - 1];
+    if (last) {
+      await handleOpenSpecificFile(last.path, { checkDirty: true });
+    }
+  } catch (err) {
+    showToast(`Kapitel konnte nicht angelegt werden: ${err}`, true);
+  }
+}
+
+async function handleRenameChapter(index, currentTitle) {
+  if (!state.project?.manifest_path) return;
+  const next = await promptModal.promptInput({
+    title: "Kapitel umbenennen",
+    label: "Neuer Titel",
+    initialValue: currentTitle,
+    confirmLabel: "Umbenennen",
+  });
+  if (!next || next === currentTitle) return;
+  try {
+    state.project = await renameChapter(state.project.manifest_path, index, next);
+    renderChapterList();
+  } catch (err) {
+    showToast(`Kapitel konnte nicht umbenannt werden: ${err}`, true);
+  }
+}
+
+async function handleMoveChapter(index, direction) {
+  if (!state.project?.manifest_path) return;
+  try {
+    state.project = await moveChapter(state.project.manifest_path, index, direction);
+    renderChapterList();
+  } catch (err) {
+    showToast(`Reihenfolge nicht geändert: ${err}`, true);
+  }
+}
+
+async function handleRemoveChapter(index, title) {
+  if (!state.project?.manifest_path) return;
+  const ok = await promptModal.confirmAction({
+    title: "Kapitel entfernen",
+    message: `„${title}“ aus projekt.toml entfernen? Die .typ-Datei bleibt auf dem Datenträger erhalten.`,
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    state.project = await removeChapter(state.project.manifest_path, index);
+    renderChapterList();
+    showToast(`Aus projekt.toml entfernt: ${title}`);
+  } catch (err) {
+    showToast(`Kapitel konnte nicht entfernt werden: ${err}`, true);
+  }
+}
+
+async function handleSaveFile({ silent = false } = {}) {
+  if (!isTauriRuntime()) {
+    if (!silent) showToast("Speichern ist nur in der Desktop-App (Tauri) verfügbar.", true);
+    return false;
   }
 
   let targetPath = state.filePath;
   if (!targetPath) {
+    if (silent) return false;
     targetPath = await pickSaveFile(state.fileName);
-    if (!targetPath) return;
+    if (!targetPath) return false;
   }
 
   try {
@@ -877,17 +1203,23 @@ async function handleSaveFile() {
     state.fileDir = idx > 0 ? targetPath.slice(0, idx) : null;
     state.fileName = targetPath.split(/[\\/]/).pop() || targetPath;
     state.dirty = false;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
     updateDocIndicator();
     renderChapterList();
     refreshInteractiveCards(editorView);
+    if (!state.project) {
+      trackRecent("file", targetPath, state.fileName);
+    }
     pluginHost.emit("document:saved", {
       path: targetPath,
       name: state.fileName,
       content,
     });
-    showToast(`Gespeichert: ${state.fileName}`);
+    if (!silent) showToast(`Gespeichert: ${state.fileName}`);
+    return true;
   } catch (err) {
     showToast(`Fehler beim Speichern: ${err}`, true);
+    return false;
   }
 }
 
@@ -975,6 +1307,10 @@ async function handleExportPdf() {
     } else {
       showToast(`PDF erstellt: ${outName}`);
     }
+    const openAfter = document.getElementById("opt-open-after-export")?.checked;
+    if (openAfter && res.output_pdf) {
+      openExportedPdf(res.output_pdf).catch(() => {});
+    }
   } catch (err) {
     showToast(`Export fehlgeschlagen: ${err}`, true);
   } finally {
@@ -1019,9 +1355,14 @@ async function loadInitialPresets() {
 
 function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.newFile", title: "Neues Dokument", run: handleNewFile });
+  pluginHost.registerCoreCommand({ id: "core.newProject", title: "Neues Projekt anlegen…", run: handleNewProject });
   pluginHost.registerCoreCommand({ id: "core.openFile", title: "Datei öffnen…", shortcut: "Mod-O", run: handleOpenFile });
   pluginHost.registerCoreCommand({ id: "core.openProject", title: "Projekt öffnen…", run: handleOpenProject });
+  pluginHost.registerCoreCommand({ id: "core.addChapter", title: "Kapitel hinzufügen…", run: handleAddChapter });
   pluginHost.registerCoreCommand({ id: "core.saveFile", title: "Speichern", shortcut: "Mod-S", run: handleSaveFile });
+  pluginHost.registerCoreCommand({ id: "core.find", title: "Suchen", shortcut: "Mod-F", run: () => findBar?.open({ withReplace: false }) });
+  pluginHost.registerCoreCommand({ id: "core.replace", title: "Suchen & Ersetzen", shortcut: "Mod-H", run: () => findBar?.open({ withReplace: true }) });
+  pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizen öffnen", run: () => drawers.open("notes") });
   pluginHost.registerCoreCommand({ id: "core.insertImage", title: "Bild einfügen…", shortcut: "Mod-Alt-B", run: handleInsertImage });
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
   pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
@@ -1154,6 +1495,8 @@ async function init() {
     }
   }
 
+  promptModal = setupPromptModal();
+
   mechanics = createMechanicsEngine(
     document.getElementById("mechanics-canvas"),
     document.getElementById("paper"),
@@ -1196,6 +1539,9 @@ async function init() {
         state.dirty = true;
         updateDocIndicator();
       }
+      scheduleAutoSave();
+      scheduleOutlineAndStats();
+      if (findBar?.isOpen()) findBar.refresh();
       if (docChangedTimer) clearTimeout(docChangedTimer);
       docChangedTimer = setTimeout(() => {
         pluginHost?.emit("document:changed", {
@@ -1225,6 +1571,23 @@ async function init() {
 
   drawers = setupDrawers({
     onCloseFocus: () => editorView.focus(),
+  });
+
+  findBar = setupFindBar({
+    getView: () => editorView,
+    notify: showToast,
+  });
+
+  notesDrawer = setupNotesDrawer({
+    isTauriRuntime,
+    getProjectDir: () => state.project?.root_dir || null,
+    listNotes,
+    readNote,
+    writeNote,
+    renameNote,
+    deleteNote,
+    promptModal,
+    notify: showToast,
   });
 
   pluginHost = createPluginHost({
@@ -1258,6 +1621,14 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         palette.toggle();
+      } else if (mod && !event.altKey && key === "f") {
+        event.preventDefault();
+        event.stopPropagation();
+        findBar?.open({ withReplace: false });
+      } else if (mod && !event.altKey && key === "h") {
+        event.preventDefault();
+        event.stopPropagation();
+        findBar?.open({ withReplace: true });
       } else if (event.key === "F8") {
         event.preventDefault();
         event.stopPropagation();
@@ -1307,9 +1678,20 @@ async function init() {
   document.getElementById("paste-btn-cancel").addEventListener("click", hideLargeTablePrompt);
 
   document.getElementById("btn-new-file").addEventListener("click", handleNewFile);
-  document.getElementById("btn-save-file").addEventListener("click", handleSaveFile);
+  document.getElementById("btn-new-project").addEventListener("click", handleNewProject);
+  document.getElementById("btn-add-chapter").addEventListener("click", handleAddChapter);
+  document.getElementById("btn-save-file").addEventListener("click", () => handleSaveFile());
   document.getElementById("btn-open-file").addEventListener("click", handleOpenFile);
   document.getElementById("btn-open-project").addEventListener("click", handleOpenProject);
+  document.getElementById("opt-autosave").addEventListener("change", (e) => {
+    state.editorSettings.autosave_enabled = e.target.checked;
+    persistEditorSettings();
+    if (e.target.checked) scheduleAutoSave();
+  });
+  document.getElementById("opt-open-after-export").addEventListener("change", (e) => {
+    state.editorSettings.open_pdf_after_export = e.target.checked;
+    persistEditorSettings();
+  });
   document.getElementById("btn-export-pdf").addEventListener("click", handleExportPdf);
   document.getElementById("btn-open-palette").addEventListener("click", () => palette.open());
   document.getElementById("btn-reload-plugins").addEventListener("click", async () => {
@@ -1329,20 +1711,57 @@ async function init() {
   bindAtmosphereControls();
   updateDocIndicator();
   renderChapterList();
+  updateOutlineAndStats();
   setupPageGuides(
     document.getElementById("paper"),
     document.getElementById("page-guides"),
   );
   setupNativeDragDrop();
 
-  await Promise.all([
-    loadInitialPresets(),
-    loadInitialThemes(),
-    loadDataDirInfo(),
-    loadInitialAtmosphere(),
-  ]);
-  registerThemeCommands();
-  await reloadPlugins();
+  if (isTauriRuntime()) {
+    try {
+      const appWin = getCurrentWebviewWindow();
+      await appWin.onCloseRequested(async (event) => {
+        if (allowWindowClose) return;
+        event.preventDefault();
+        await notesDrawer?.flushSave();
+        const ok = await confirmDiscardOrSave();
+        if (ok) {
+          allowWindowClose = true;
+          await appWin.destroy();
+        }
+      });
+    } catch {
+      // optional
+    }
+  }
+
+  try {
+    const report = (msg, pct) => {
+      if (isTauriRuntime()) setSplashStatus(msg, pct).catch(() => {});
+    };
+
+    report("Lade Presets & Themes…", 0.25);
+    await Promise.all([
+      loadInitialPresets(),
+      loadInitialThemes(),
+      loadDataDirInfo(),
+      loadInitialEditorSettings(),
+    ]);
+
+    report("Lade Audio & Atmosphäre…", 0.60);
+    await loadInitialAtmosphere();
+
+    report("Initialisiere Plugins & Notizen…", 0.85);
+    registerThemeCommands();
+    await Promise.all([reloadPlugins(), notesDrawer.refresh()]);
+
+    report("Bereit zum Schreiben", 1.0);
+  } finally {
+    if (isTauriRuntime()) {
+      closeSplashscreen().catch(() => {});
+    }
+  }
 }
 
 init();

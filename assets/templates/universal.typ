@@ -55,6 +55,8 @@
   ("Libertinus Sans", "Calibri", "Arial", "Segoe UI Symbol")
 } else if font_family == "cmr" {
   ("New Computer Modern", "Libertinus Serif", "Georgia", "Segoe UI Symbol")
+} else if font_family == "mono" {
+  ("DejaVu Sans Mono", "Courier Prime", "Courier New", "Segoe UI Symbol")
 } else {
   ("Libertinus Serif", "Georgia", "Times New Roman", "Segoe UI Symbol")
 }

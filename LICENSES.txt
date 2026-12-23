@@ -63,11 +63,13 @@ Zweck:   WAV-Dekodierung in crates/audio-core
 Quelle:  https://github.com/ruuda/hound
 
 ------------------------------------------------------------------------
-## Externe Satz-Engine (separat installiert)
+## Eingebettete Satz-Engine (crates/sm-typst)
 ------------------------------------------------------------------------
 
-Typst CLI — Apache-2.0 License
-Zweck:   Professioneller PDF-Satz auf Basis von assets/templates/universal.typ
+typst, typst-pdf, typst-kit, typst-assets (v0.15.1) — Apache-2.0 License
+Zweck:   Professioneller Offline-PDF-Satz auf Basis von assets/templates/universal.typ
+         (inkl. eingebetteter Standardschriften: Libertinus Serif, New Computer Modern,
+         DejaVu Sans Mono)
 Quelle:  https://github.com/typst/typst
 
 Eine vollständige Liste aller transitiven Rust- und npm-Abhängigkeiten ist

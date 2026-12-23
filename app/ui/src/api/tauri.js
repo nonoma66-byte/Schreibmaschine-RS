@@ -17,6 +17,58 @@ export async function openProjectFolder(path) {
   return invoke("open_project", { path });
 }
 
+export async function createProjectFolder(dirPath, title, author, defaultPreset) {
+  return invoke("create_project", { dirPath, title, author, defaultPreset });
+}
+
+export async function addChapter(manifestPath, title) {
+  return invoke("add_chapter", { manifestPath, title });
+}
+
+export async function renameChapter(manifestPath, index, newTitle) {
+  return invoke("rename_chapter", { manifestPath, index, newTitle });
+}
+
+export async function moveChapter(manifestPath, index, direction) {
+  return invoke("move_chapter", { manifestPath, index, direction });
+}
+
+export async function removeChapter(manifestPath, index) {
+  return invoke("remove_chapter", { manifestPath, index });
+}
+
+export async function getEditorSettings() {
+  return invoke("get_editor_settings");
+}
+
+export async function saveEditorSettings(editor) {
+  return invoke("save_editor_settings", { editor });
+}
+
+export async function recordRecentItem(kind, path, label) {
+  return invoke("record_recent_item", { kind, path, label });
+}
+
+export async function listNotes(projectDir) {
+  return invoke("list_notes", { projectDir: projectDir || null });
+}
+
+export async function readNote(projectDir, name) {
+  return invoke("read_note", { projectDir: projectDir || null, name });
+}
+
+export async function writeNote(projectDir, name, content) {
+  return invoke("write_note", { projectDir: projectDir || null, name, content });
+}
+
+export async function renameNote(projectDir, oldName, newName) {
+  return invoke("rename_note", { projectDir: projectDir || null, oldName, newName });
+}
+
+export async function deleteNote(projectDir, name) {
+  return invoke("delete_note", { projectDir: projectDir || null, name });
+}
+
 export async function setActiveRoot(path) {
   return invoke("set_active_root", { path });
 }
@@ -109,6 +161,18 @@ export async function exportPdf(request) {
   return invoke("export_pdf", { request });
 }
 
+export async function openExportedPdf(path) {
+  return invoke("open_exported_pdf", { path });
+}
+
+export async function setSplashStatus(message, progress) {
+  return invoke("set_splash_status", { message, progress });
+}
+
+export async function closeSplashscreen() {
+  return invoke("close_splashscreen");
+}
+
 export async function pickOpenFile() {
   if (!isTauriRuntime()) return null;
   const selected = await openDialog({
@@ -125,6 +189,16 @@ export async function pickProjectDir() {
     multiple: false,
     directory: true,
     title: "Projektordner wählen (mit projekt.toml)",
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickNewProjectDir() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: true,
+    title: "Zielordner für neues Projekt wählen",
   });
   return typeof selected === "string" ? selected : null;
 }
