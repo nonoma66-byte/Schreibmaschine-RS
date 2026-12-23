@@ -1,0 +1,83 @@
+/* Theme-System für Schreibmaschine RS über reine CSS-Variablen */
+
+:root,
+[data-theme="papier-hell"] {
+  --desk-bg: #2f2b27;
+  --desk-bg-vignette: radial-gradient(circle at 50% 35%, #3d3731 0%, #24201c 100%);
+
+  --paper-bg: #fbf8f1;
+  --paper-text: #23201c;
+  --paper-muted: #766e64;
+  --paper-border: rgba(35, 32, 28, 0.08);
+  --paper-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.36),
+    0 4px 14px rgba(0, 0, 0, 0.18);
+  --paper-selection: rgba(168, 121, 61, 0.22);
+  --paper-cursor: #3b3026;
+  --paper-accent: #8a5a2b;
+  --paper-accent-hover: #704720;
+  --paper-syntax: #9f968a;
+
+  --drawer-bg: rgba(246, 241, 232, 0.84);
+  --drawer-border: rgba(35, 32, 28, 0.14);
+  --drawer-text: #24201c;
+  --drawer-muted: #6c645a;
+  --drawer-hover: rgba(35, 32, 28, 0.07);
+  --drawer-active: rgba(138, 90, 43, 0.14);
+  --drawer-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+
+  --tab-bg: rgba(246, 241, 232, 0.82);
+  --tab-text: #24201c;
+  --tab-border: rgba(35, 32, 28, 0.18);
+
+  --control-bg: rgba(255, 255, 255, 0.72);
+  --control-border: rgba(35, 32, 28, 0.18);
+  --control-text: #24201c;
+
+  --indicator-text: rgba(246, 241, 232, 0.72);
+  --toast-bg: rgba(36, 32, 28, 0.92);
+  --toast-text: #f7f3eb;
+  --toast-error-bg: rgba(140, 38, 30, 0.94);
+
+  --font-prose: "Georgia", "Libertinus Serif", "Palatino Linotype", "Times New Roman", serif;
+  --font-ui: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="nacht"] {
+  --desk-bg: #111317;
+  --desk-bg-vignette: radial-gradient(circle at 50% 35%, #1a1e26 0%, #0d0f13 100%);
+
+  --paper-bg: #1c1f26;
+  --paper-text: #ddd8ce;
+  --paper-muted: #8b8f99;
+  --paper-border: rgba(255, 255, 255, 0.06);
+  --paper-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.62),
+    0 2px 10px rgba(0, 0, 0, 0.42);
+  --paper-selection: rgba(201, 155, 92, 0.28);
+  --paper-cursor: #e6c08a;
+  --paper-accent: #c99b5c;
+  --paper-accent-hover: #d8ae74;
+  --paper-syntax: #6c727f;
+
+  --drawer-bg: rgba(26, 30, 38, 0.84);
+  --drawer-border: rgba(255, 255, 255, 0.1);
+  --drawer-text: #e2ddd3;
+  --drawer-muted: #989ea9;
+  --drawer-hover: rgba(255, 255, 255, 0.07);
+  --drawer-active: rgba(201, 155, 92, 0.2);
+  --drawer-shadow: 0 20px 54px rgba(0, 0, 0, 0.56);
+
+  --tab-bg: rgba(34, 39, 49, 0.84);
+  --tab-text: #e2ddd3;
+  --tab-border: rgba(255, 255, 255, 0.14);
+
+  --control-bg: rgba(16, 19, 25, 0.72);
+  --control-border: rgba(255, 255, 255, 0.14);
+  --control-text: #e2ddd3;
+
+  --indicator-text: rgba(221, 216, 206, 0.55);
+  --toast-bg: rgba(235, 229, 217, 0.94);
+  --toast-text: #1c1f26;
+  --toast-error-bg: rgba(186, 60, 50, 0.95);
+}

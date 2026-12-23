@@ -1,0 +1,14 @@
+[project]
+title = "Notizen aus der Werkstatt"
+subtitle = "Ein Beispielprojekt für Schreibmaschine RS"
+author = "Anna Beispiel"
+lang = "de"
+default_preset = "taschenbuch"
+
+[[chapters]]
+title = "1. Der erste Morgen"
+file = "kapitel_01.typ"
+
+[[chapters]]
+title = "2. Satz und Papier"
+file = "kapitel_02.typ"

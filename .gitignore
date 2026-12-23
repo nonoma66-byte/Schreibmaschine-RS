@@ -1,0 +1,24 @@
+# Rust & Tauri build artifacts
+/target
+app/src-tauri/target
+app/src-tauri/gen/schemas/
+
+# Frontend dependencies & build output
+app/ui/node_modules
+app/ui/dist
+
+# Runtime & portable data
+data/
+*.log
+
+# Temporary export / test files
+*.tmp.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor local state
+.vscode/
+.idea/

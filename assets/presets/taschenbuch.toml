@@ -1,0 +1,32 @@
+id = "taschenbuch"
+name = "Taschenbuch (120×190 mm)"
+description = "Doppelseitiger Buchsatz mit Bundsteg, Einzug und Kapitelstart auf rechter Seite."
+
+[page]
+paper = "custom"
+width_mm = 120.0
+height_mm = 190.0
+two_sided = true
+margin_inside_mm = 18.0
+margin_outside_mm = 14.0
+margin_top_mm = 16.0
+margin_bottom_mm = 18.0
+
+[typography]
+font_family = "serif"
+font_size_pt = 10.5
+line_leading_em = 0.68
+justify = true
+par_style = "indent"
+lang = "de"
+
+[structure]
+chapter_start = "right"
+heading_numbering = "none"
+show_frontmatter = true
+
+[headers]
+header_mode = "section"
+header_rule = true
+page_num_pos = "bottom-outer"
+page_num_first = false

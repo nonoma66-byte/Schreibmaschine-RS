@@ -1,0 +1,30 @@
+id = "artikel_a4"
+name = "Artikel (DIN A4)"
+description = "Schlichter, einseitiger A4-Satz mit Absatzabstand und zentrierter Seitenzahl."
+
+[page]
+paper = "a4"
+two_sided = false
+margin_inside_mm = 25.0
+margin_outside_mm = 25.0
+margin_top_mm = 25.0
+margin_bottom_mm = 25.0
+
+[typography]
+font_family = "serif"
+font_size_pt = 11.0
+line_leading_em = 0.65
+justify = true
+par_style = "halfskip"
+lang = "de"
+
+[structure]
+chapter_start = "flow"
+heading_numbering = "none"
+show_frontmatter = false
+
+[headers]
+header_mode = "none"
+header_rule = true
+page_num_pos = "bottom-center"
+page_num_first = true

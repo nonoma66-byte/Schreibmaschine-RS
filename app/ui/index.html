@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="de" data-theme="papier-hell">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Schreibmaschine RS</title>
+    <link rel="stylesheet" href="/src/styles/themes.css" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="desk" class="desk">
+      <div id="doc-indicator" class="doc-indicator" aria-live="polite">
+        <span id="doc-name">Unbenannt.typ</span>
+        <span id="doc-dirty" class="dirty-dot" hidden title="Ungespeicherte Änderungen"></span>
+      </div>
+
+      <main id="paper" class="paper" role="main" aria-label="Schreibfläche">
+        <div id="editor-host" class="editor-host"></div>
+      </main>
+    </div>
+
+    <!-- Linker Rand-Reiter & Overlay-Drawer: Projekt -->
+    <button
+      id="tab-left"
+      class="edge-tab edge-tab-left"
+      type="button"
+      aria-controls="drawer-left"
+      aria-expanded="false"
+      title="Projekt öffnen (Links)"
+    >
+      Projekt
+    </button>
+
+    <aside
+      id="drawer-left"
+      class="drawer drawer-left"
+      aria-label="Projekt und Dateien"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Projekt</h2>
+        <button
+          id="pin-left"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section class="drawer-section">
+        <div class="action-grid">
+          <button id="btn-new-file" class="btn" type="button">Neu</button>
+          <button id="btn-save-file" class="btn btn-primary" type="button">Speichern</button>
+          <button id="btn-open-file" class="btn" type="button">Datei öffnen…</button>
+          <button id="btn-open-project" class="btn" type="button">Projekt öffnen…</button>
+        </div>
+      </section>
+
+      <section class="drawer-section drawer-grow">
+        <div class="section-label">Kapitel &amp; Datei</div>
+        <div id="project-meta" class="project-meta" hidden>
+          <div id="project-title" class="project-title"></div>
+          <div id="project-author" class="project-author"></div>
+        </div>
+        <ul id="chapter-list" class="chapter-list"></ul>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Erscheinungsbild</div>
+        <div class="theme-switch" role="group" aria-label="Theme wählen">
+          <button class="theme-btn" type="button" data-theme-choice="papier-hell">
+            Papier Hell
+          </button>
+          <button class="theme-btn" type="button" data-theme-choice="nacht">
+            Nacht
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Rechter Rand-Reiter & Overlay-Drawer: Export -->
+    <button
+      id="tab-right"
+      class="edge-tab edge-tab-right"
+      type="button"
+      aria-controls="drawer-right"
+      aria-expanded="false"
+      title="Export öffnen (Rechts)"
+    >
+      Export
+    </button>
+
+    <aside
+      id="drawer-right"
+      class="drawer drawer-right"
+      aria-label="Typst-Export und Presets"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Export</h2>
+        <button
+          id="pin-right"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section id="export-scope-section" class="drawer-section" hidden>
+        <label class="field-label" for="export-scope">Umfang</label>
+        <select id="export-scope" class="field-control">
+          <option value="project">Gesamtes Projekt</option>
+          <option value="current">Aktuelles Dokument</option>
+        </select>
+      </section>
+
+      <section class="drawer-section">
+        <label class="field-label" for="preset-select">Layout-Preset (.toml)</label>
+        <select id="preset-select" class="field-control"></select>
+        <p id="preset-description" class="field-hint"></p>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Anpassungen</div>
+
+        <label class="field-row" for="opt-font-size">
+          <span>Schriftgröße (pt)</span>
+          <input
+            id="opt-font-size"
+            class="field-control field-number"
+            type="number"
+            min="7"
+            max="24"
+            step="0.5"
+          />
+        </label>
+
+        <label class="field-label" for="opt-chapter-start">Kapitelstart</label>
+        <select id="opt-chapter-start" class="field-control">
+          <option value="flow">Fließend</option>
+          <option value="any">Neue Seite</option>
+          <option value="right">Rechte Seite (ungerade)</option>
+        </select>
+
+        <label class="field-label" for="opt-header-mode">Kopfzeile</label>
+        <select id="opt-header-mode" class="field-control">
+          <option value="none">Keine</option>
+          <option value="title">Dokumenttitel</option>
+          <option value="section">Kapiteltitel</option>
+        </select>
+
+        <label class="check-row">
+          <input id="opt-justify" type="checkbox" />
+          <span>Blocksatz</span>
+        </label>
+
+        <label class="check-row">
+          <input id="opt-two-sided" type="checkbox" />
+          <span>Doppelseitiger Satz</span>
+        </label>
+      </section>
+
+      <section class="drawer-section drawer-footer">
+        <button id="btn-export-pdf" class="btn btn-primary btn-full" type="button">
+          Als PDF exportieren…
+        </button>
+      </section>
+    </aside>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
