@@ -1,8 +1,8 @@
 # Spec 018 — Offline-Diktat (`Whisper.cpp`), Rust-VAD & Projekt-Kontext-Prompt
 
 **Status:** Entwurf / Bereit zur Umsetzung  
-**Baut auf:** Spec 001–017 (`sm-core`, `audio-core` / `cpal`, SHA-256-Ressourcen-Downloader aus Spec 011, TaxoLang-Notizkasten aus Spec 012, Anführungszeichen-Kaskade aus Spec 015)  
-**Ziel:** Schnelles, zu 100 % offline laufendes Diktat über `whisper.cpp` (Sidecar) mit nativer Rust-Mikrofonaufnahme, Pre-Roll-Ringpuffer, echtem Sprachdetektor (VAD), 60-FPS-Pegelkurve, automatischem Ambience-Ducking, Projekt-Kontext-Prompt (`woerterbuch.txt` + TaxoLang) sowie lizenzsauberer Audio-Datei-Transkription.
+**Baut auf:** Spec 001–017 (`sm-core`, `audio-core` / `cpal`, SHA-256-Ressourcen-Downloader aus Spec 011, TaxoLang-Notizkasten aus Spec 012, Anführungszeichen-Kaskade aus Spec 015, gemeinsame Hardware-Erkennung aus Spec 019)  
+**Ziel:** Schnelles, zu 100 % offline laufendes Diktat über `whisper.cpp` (Sidecar) mit nativer Rust-Mikrofonaufnahme, Pre-Roll-Ringpuffer, echtem Sprachdetektor (VAD), 60-FPS-Pegelkurve, automatischem Ambience-Ducking, GPU-gestützter Paket-Empfehlung, Projekt-Kontext-Prompt (`woerterbuch.txt` + TaxoLang) sowie lizenzsauberer Audio-Datei-Transkription.
 
 ---
 
@@ -20,14 +20,19 @@ Die gesamte Mikrofon- und Signalverarbeitung läuft direkt in einem dedizierten 
 
 ---
 
-## 2. Persistenter `whisper.cpp`-Sidecar (Warmes Modell)
+## 2. Persistenter `whisper.cpp`-Sidecar & GPU-Paket-Empfehlung
 
 Um die Haupt-Binary schlank und frei von C++/CMake-Build-Abhängigkeiten zu halten, wird `whisper.cpp` als externer Sidecar angebunden:
 
-* **Primär-Modus (`whisper-server`):** Beim Aktivieren des Diktats startet Rust einmalig `whisper-server` auf einem freien lokalen Loopback-Port (`127.0.0.1`). Das Sprachmodell bleibt warm im RAM (inkl. optionaler GPU-Beschleunigung via Vulkan/CUDA), sodass einzelne Sätze nach einer Sprechpause in der Regel in unter einer Sekunde im Editor erscheinen.
-* **RAM-Schutz:** Beim Deaktivieren des Diktats oder nach konfigurierbarer Inaktivität (Standard: 5 Minuten) beendet Rust den Sidecar sauber und gibt den Arbeitsspeicher frei.
+* **Primär-Modus (`whisper-server`):** Beim Aktivieren des Diktats startet Rust einmalig `whisper-server` auf einem freien lokalen Loopback-Port (`127.0.0.1`). Das Sprachmodell bleibt warm im RAM/VRAM (inkl. optionaler GPU-Beschleunigung via Vulkan/CUDA), sodass einzelne Sätze nach einer Sprechpause in der Regel in unter einer Sekunde im Editor erscheinen.
+* **RAM-/VRAM-Schutz:** Beim Deaktivieren des Diktats oder nach konfigurierbarer Inaktivität (Standard: 5 Minuten) beendet Rust den Sidecar sauber und gibt den Speicher frei (koordiniert sich optional mit `text_core` aus Spec 019).
 * **CLI-Fallback (`whisper-cli`):** Ist nur `whisper-cli` vorhanden, wechselt das Backend automatisch und transparent in den Einzelaufruf-Modus.
-* **Modell- & Binary-Nachladen (Spec 011):** Whisper-Modelle (z. B. `ggml-small.bin`, `ggml-medium.bin`, `ggml-large-v3-turbo-q5_0.bin`) sowie die passende `whisper.cpp`-Binary lassen sich optional über den bestehenden **SHA-256-Ressourcen-Downloader** nach `<data_dir>/models/whisper/` bzw. `<data_dir>/bin/` herunterladen.
+* **GPU-Erkennung & automatischer Paket-Vorschlag (Nachtrag):**
+  * Nutzt die gemeinsame Hardware-Erkennung (`sm-core::hardware`, Spec 019), um im **SHA-256-Ressourcen-Downloader (Spec 011)** direkt die passende `whisper.cpp`-Variante und Modellgröße als **★ Empfohlen** hervorzuheben:
+    * **NVIDIA + CUDA (≥ 4 GB VRAM):** `whisper-cuda` + `ggml-large-v3-turbo-q5_0.bin`
+    * **AMD / Intel / GPU mit Vulkan:** `whisper-vulkan` + `ggml-medium.bin` bzw. `ggml-large-v3-turbo-q5_0.bin`
+    * **Nur CPU / wenig VRAM:** `whisper-cpu` (AVX2) + `ggml-small.bin`
+  * Ablage sauber unter `<data_dir>/bin/` (Binary) bzw. `<data_dir>/models/whisper/` (Modelle).
 
 ---
 
@@ -71,7 +76,7 @@ Im selben Diktat-Panel lassen sich fertige Audio-Dateien per Drag & Drop oder Da
 ## 6. Akzeptanzkriterien (Definition of Done)
 
 - [ ] **Rust-Audio & VAD:** Mikrofonaufnahme (16 kHz Mono), ~400 ms Pre-Roll-Ringpuffer, VAD + Pausen-Erkennung, 60-FPS-Pegelkurve und automatisches `audio-core`-Ambience-Ducking funktionieren stabil.
-- [ ] **Whisper-Sidecar:** `whisper-server` hält das Modell warm im RAM, beendet sich nach Inaktivität/Stopp sauber und fällt bei Bedarf automatisch auf `whisper-cli` zurück; Modelle sind über den SHA-256-Downloader (Spec 011) nachladbar.
+- [ ] **Whisper-Sidecar & GPU-Empfehlung:** `whisper-server` hält das Modell warm im RAM/VRAM, beendet sich nach Inaktivität/Stopp sauber und fällt bei Bedarf auf `whisper-cli` zurück; der Ressourcen-Downloader (Spec 011) empfiehlt anhand `sm-core::hardware` automatisch die passende Binary/Modellgröße.
 - [ ] **Kontext & Kommandos:** `initial_prompt` speist sich aus `woerterbuch.txt`, TaxoLang und den letzten Sätzen; Diktier-Kommandos (inkl. Zitat-Stil aus Spec 015) lassen sich ein-/ausschalten.
 - [ ] **Datei-Transkription:** `.wav`, `.ogg`, `.flac` und `.mp3` werden offline mit Fortschrittsbalken transkribiert; AAC/`.m4a` ist in `symphonia` explizit deaktiviert.
 - [ ] **Editor-Integration:** Diktierter Text landet sauber am Cursor und lässt sich satzweise per `Strg+Z` rückgängig machen.
