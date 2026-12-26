@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="g" cx="45%" cy="40%" r="58%">
+      <stop offset="0%" stop-color="#f4df95"/>
+      <stop offset="65%" stop-color="#bd8e2d"/>
+      <stop offset="100%" stop-color="#765211"/>
+    </radialGradient>
+    <mask id="holes">
+      <rect width="256" height="256" fill="white"/>
+      <circle cx="128" cy="128" r="22" fill="black"/>
+      <circle cx="128" cy="70" r="24" fill="black"/>
+      <circle cx="178" cy="99" r="24" fill="black"/>
+      <circle cx="178" cy="157" r="24" fill="black"/>
+      <circle cx="128" cy="186" r="24" fill="black"/>
+      <circle cx="78" cy="157" r="24" fill="black"/>
+      <circle cx="78" cy="99" r="24" fill="black"/>
+    </mask>
+  </defs>
+  <g transform="translate(128,128)" mask="url(#holes)">
+    <g transform="translate(-128,-128)" fill="url(#g)" stroke="#4c3307" stroke-width="2">
+      <circle cx="128" cy="128" r="102"/>
+      <g transform="translate(128,128)">
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(0)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(15)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(30)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(45)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(60)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(75)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(90)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(105)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(120)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(135)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(150)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(165)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(180)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(195)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(210)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(225)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(240)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(255)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(270)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(285)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(300)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(315)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(330)"/>
+        <rect x="-7" y="-122" width="14" height="26" rx="2" transform="rotate(345)"/>
+      </g>
+    </g>
+  </g>
+  <circle cx="128" cy="128" r="34" fill="none" stroke="#4c3307" stroke-width="3"/>
+</svg>

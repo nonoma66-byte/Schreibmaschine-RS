@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#123a5a" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#061426" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <polygon points="18,8 78,8 88,18 88,78 78,88 18,88 8,78 8,18" fill="url(#glass)" stroke="#00e5ff" stroke-width="3"/>
+  <polygon points="22,16 74,16 80,22 80,74 74,80 22,80 16,74 16,22" fill="none" stroke="#00e5ff" stroke-width="1" opacity="0.45"/>
+</svg>

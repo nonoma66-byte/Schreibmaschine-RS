@@ -1,0 +1,101 @@
+:root {
+  --desk-bg: #050b14;
+  --desk-bg-vignette:
+    radial-gradient(ellipse at 50% 25%, #0c223b 0%, #06101e 58%, #02060c 100%);
+
+  /* Halbtransparentes Datenpad-Papier */
+  --paper-bg: rgba(8, 18, 30, 0.74);
+  --paper-text: #d8f3f8;
+  --paper-muted: #70a7b5;
+  --paper-border: rgba(0, 229, 255, 0.28);
+  --paper-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.68),
+    0 0 28px rgba(0, 229, 255, 0.14),
+    inset 0 1px 0 rgba(0, 229, 255, 0.32);
+  --paper-selection: rgba(0, 229, 255, 0.28);
+  --paper-cursor: #00f0ff;
+  --paper-accent: #00e5ff;
+  --paper-accent-hover: #53f2ff;
+  --paper-syntax: #4a8b99;
+
+  --drawer-bg: rgba(8, 22, 40, 0.78);
+  --drawer-border: rgba(0, 229, 255, 0.34);
+  --drawer-text: #e0f7fa;
+  --drawer-muted: #7bb4c2;
+  --drawer-hover: rgba(0, 229, 255, 0.12);
+  --drawer-active: rgba(0, 229, 255, 0.22);
+  --drawer-shadow: 0 20px 56px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 229, 255, 0.15);
+
+  --tab-bg: rgba(10, 28, 52, 0.8);
+  --tab-text: #b8f5ff;
+  --tab-border: rgba(0, 229, 255, 0.42);
+
+  --control-bg: rgba(6, 18, 34, 0.76);
+  --control-border: rgba(0, 229, 255, 0.38);
+  --control-text: #e0f7fa;
+
+  --indicator-text: rgba(0, 229, 255, 0.72);
+  --toast-bg: rgba(8, 24, 44, 0.94);
+  --toast-text: #d8f8ff;
+  --toast-error-bg: rgba(168, 32, 62, 0.95);
+
+  --font-prose: "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-ui: "Orbitron", "Segoe UI", system-ui, sans-serif;
+
+  /* Spec 009 Referenz-Material-CSS */
+  --ui-text-color: #e0f7fa;
+  --ui-text-shadow: 0 0 8px rgba(0, 229, 255, 0.55);
+  --material-bg: rgba(10, 25, 47, 0.68);
+  --material-panel-bg: rgba(8, 22, 42, 0.76);
+  --material-panel-bg-solid: #0a1b30;
+  --material-backdrop: blur(12px);
+  --border-top: 1px solid rgba(0, 229, 255, 0.6);
+  --border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+  --border-side: 1px solid rgba(0, 229, 255, 0.3);
+  --element-shadow: 0 0 14px rgba(0, 229, 255, 0.2);
+  --radius: 2px;
+  --accent: #00e5ff;
+  --accent-glow: 0 0 10px rgba(0, 229, 255, 0.45);
+  --motion-duration: 150ms;
+  --motion-easing: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --selection-bg: rgba(0, 229, 255, 0.28);
+  --selection-color: #ffffff;
+  --caret-color: #00f0ff;
+  --desk-vignette: radial-gradient(ellipse at 50% 45%, rgba(0, 229, 255, 0.08) 0%, rgba(1, 5, 12, 0.56) 100%);
+
+  --indicator-style: "led";
+  --indicator-caps-color: #ffab00;
+  --indicator-num-color: #00f0ff;
+  --save-lamp-color: #00ff9d;
+}
+
+.paper {
+  background:
+    linear-gradient(135deg, rgba(0, 229, 255, 0.07) 0%, transparent 32%, transparent 68%, rgba(0, 229, 255, 0.04) 100%),
+    var(--paper-bg);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+}
+
+body.reduced-effects .paper {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #08121e !important;
+}
+
+.edge-tab:hover,
+.ruler-btn:hover {
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+}
+
+.sm-titlebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.8), transparent);
+  pointer-events: none;
+}

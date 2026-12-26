@@ -7,7 +7,7 @@ use tauri::{Emitter, Manager};
 
 use audio_core::{
     list_ambience_presets, normalize_ambience_preset, scan_sound_profiles, AmbiencePresetInfo,
-    AudioConfig, AudioEngine, DiscoveredSoundProfile, KeySoundKind,
+    AudioConfig, AudioEngine, DiscoveredSoundProfile, KeySoundKind, UiClickStyle,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
@@ -24,8 +24,9 @@ use sm_core::{
     write_csv_full as core_write_csv_full, write_manuscript, write_note as core_write_note,
     write_plugin_config as core_write_plugin_config, AtmosphereSettings, CompileRequest, CsvData,
     CsvPreview, DiscoveredTheme, EditorSettings, ExportOverrides, LoadedProject, NoteEntry, Preset,
-    ProjectMeta, RecentEntry, StagedCompileRequest, ThemeAtmosphere, ThemePreview, ThemeSettings,
-    TypstCompiler, UiSettings, NOTES_DIR_NAME,
+    ProjectMeta, RecentEntry, RulerButtonsSettings, StagedCompileRequest, ThemeAtmosphere,
+    ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, TypstCompiler, UiSettings,
+    NOTES_DIR_NAME,
 };
 
 use crate::paths::{
@@ -76,6 +77,9 @@ pub struct ThemeDto {
     pub preview: ThemePreview,
     pub preview_image_url: Option<String>,
     pub atmosphere: ThemeAtmosphere,
+    pub desk: ThemeDesk,
+    pub ruler: ThemeRuler,
+    pub mechanics: ThemeMechanics,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -501,6 +505,9 @@ pub fn list_themes(app: tauri::AppHandle) -> Result<ThemeListDto, String> {
                 preview: t.preview,
                 preview_image_url,
                 atmosphere: t.atmosphere,
+                desk: t.desk,
+                ruler: t.ruler,
+                mechanics: t.mechanics,
             }
         })
         .collect();
@@ -669,6 +676,7 @@ fn sync_audio_engine(
         ambience_enabled: atmo.master_enabled && atmo.ambience_enabled,
         ambience_volume: atmo.ambience_volume,
         ambience_preset,
+        ui_clicks_enabled: atmo.master_enabled && atmo.ui_clicks_enabled,
     };
     engine.set_config(cfg, assets_dir.join("sounds"), data_dir.path.join("sounds"));
     Ok(())
@@ -681,6 +689,33 @@ pub fn audio_trigger_key(
 ) -> Result<(), String> {
     engine.trigger_key(kind);
     Ok(())
+}
+
+#[tauri::command]
+pub fn audio_trigger_ui_click(
+    engine: tauri::State<'_, AudioEngine>,
+    style: UiClickStyle,
+) -> Result<(), String> {
+    engine.trigger_ui_click(style);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_ruler_buttons(app: tauri::AppHandle) -> Result<RulerButtonsSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.ruler.buttons)
+}
+
+#[tauri::command]
+pub fn save_ruler_buttons(
+    app: tauri::AppHandle,
+    buttons: RulerButtonsSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    settings.ruler.buttons = buttons;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

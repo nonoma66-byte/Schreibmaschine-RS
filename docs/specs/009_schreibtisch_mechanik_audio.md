@@ -1,6 +1,6 @@
 # Spec 009: Schreibtisch-Deko, Lineal-Knöpfe, Mechanik 2.0 & Neue Ambience-Sounds
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 004 (`audio-core`, `mechanics.js`, `ruler.js`), Spec 008 (`sm-theme://`, Material-CSS-Variablen, Titelleiste & Themengalerie)  
 **Ziel:** Die Schreibmaschinen-Atmosphäre wird zur vollwertigen, deklarativen **Theme- & Mechanik-Engine** ausgebaut: Schreibtisch-Hintergründe, 1–2-Grafik-Eckenrahmen, Requisiten, 3+3 frei belegbare Lineal-Knöpfe, Chassis-Blenden, tipp-gekoppelte Zahnräder, fotorealistische **WebP-Sprite-Sheet-Typenhebel**, einen **Sci-Fi-Laser-Modus**, drei neue prozedurale Ambientesounds sowie die beiden fertigen Showcase-Themes (*Steampunk*, *Sci-Fi*) in einem Guss. Im Ruhezustand bleibt die CPU-Last bei 0 %.
 

@@ -29,6 +29,8 @@ pub struct AtmosphereSettings {
     pub recoil_enabled: bool,
     pub typewriter_mode: bool,
     pub focus_mode: bool,
+    pub desk_decor_enabled: bool,
+    pub ui_clicks_enabled: bool,
 }
 
 impl Default for AtmosphereSettings {
@@ -49,8 +51,65 @@ impl Default for AtmosphereSettings {
             recoil_enabled: true,
             typewriter_mode: false,
             focus_mode: false,
+            desk_decor_enabled: true,
+            ui_clicks_enabled: false,
         }
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RulerButtonSlot {
+    pub command: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RulerButtonsSettings {
+    pub left: Vec<RulerButtonSlot>,
+    pub right: Vec<RulerButtonSlot>,
+}
+
+impl Default for RulerButtonsSettings {
+    fn default() -> Self {
+        Self {
+            left: vec![
+                RulerButtonSlot {
+                    command: "format.heading1".to_string(),
+                    label: "H1".to_string(),
+                },
+                RulerButtonSlot {
+                    command: "format.bold".to_string(),
+                    label: "B".to_string(),
+                },
+                RulerButtonSlot {
+                    command: "format.italic".to_string(),
+                    label: "I".to_string(),
+                },
+            ],
+            right: vec![
+                RulerButtonSlot {
+                    command: "glyphen.open".to_string(),
+                    label: "Ↄ".to_string(),
+                },
+                RulerButtonSlot {
+                    command: "core.insertImage".to_string(),
+                    label: "IMG".to_string(),
+                },
+                RulerButtonSlot {
+                    command: "core.exportPdf".to_string(),
+                    label: "PDF".to_string(),
+                },
+            ],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RulerSettings {
+    pub buttons: RulerButtonsSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +212,7 @@ pub struct AppSettings {
     pub editor: EditorSettings,
     pub ui: UiSettings,
     pub theme: ThemeSettings,
+    pub ruler: RulerSettings,
 }
 
 impl Default for AppSettings {
@@ -164,6 +224,7 @@ impl Default for AppSettings {
             editor: EditorSettings::default(),
             ui: UiSettings::default(),
             theme: ThemeSettings::default(),
+            ruler: RulerSettings::default(),
         }
     }
 }
@@ -320,5 +381,28 @@ active_theme = "nacht"
         assert_eq!(decoded.theme.auto_mode, "schedule");
         assert_eq!(decoded.theme.day_start_hour, 6);
         assert_eq!(decoded.theme.night_start_hour, 21);
+    }
+
+    #[test]
+    fn app_settings_roundtrips_spec009_ruler_buttons_and_atmosphere_flags() {
+        let mut settings = AppSettings::default();
+        assert!(settings.atmosphere.desk_decor_enabled);
+        assert!(!settings.atmosphere.ui_clicks_enabled);
+        assert_eq!(settings.ruler.buttons.left.len(), 3);
+        assert_eq!(settings.ruler.buttons.right.len(), 3);
+
+        settings.atmosphere.desk_decor_enabled = false;
+        settings.atmosphere.ui_clicks_enabled = true;
+        settings.ruler.buttons.left[0] = RulerButtonSlot {
+            command: "core.saveFile".to_string(),
+            label: "S".to_string(),
+        };
+
+        let encoded = toml::to_string_pretty(&settings).unwrap();
+        let decoded: AppSettings = toml::from_str(&encoded).unwrap();
+        assert!(!decoded.atmosphere.desk_decor_enabled);
+        assert!(decoded.atmosphere.ui_clicks_enabled);
+        assert_eq!(decoded.ruler.buttons.left[0].command, "core.saveFile");
+        assert_eq!(decoded.ruler.buttons.left[0].label, "S");
     }
 }

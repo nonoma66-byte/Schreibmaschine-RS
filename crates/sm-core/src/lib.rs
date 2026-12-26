@@ -43,9 +43,11 @@ pub use resolver::{ResolvedResource, ResourceLayer, ResourceResolver};
 pub use settings::{
     load_settings, push_recent_item, read_plugin_config, save_settings, validate_id,
     write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings, RecentEntry,
-    ThemeSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    RulerButtonSlot, RulerButtonsSettings, RulerSettings, ThemeSettings, UiSettings,
+    PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use theme::{
     load_theme_css, resolve_theme_asset, rewrite_theme_css_urls, scan_themes, DiscoveredTheme,
-    ThemeAtmosphere, ThemeManifest, ThemePreview, THEME_CSS_NAME, THEME_MANIFEST_NAME,
+    ThemeAtmosphere, ThemeDesk, ThemeDeskCorners, ThemeDeskProp, ThemeGear, ThemeManifest,
+    ThemeMechanics, ThemePreview, ThemeRuler, THEME_CSS_NAME, THEME_MANIFEST_NAME,
 };

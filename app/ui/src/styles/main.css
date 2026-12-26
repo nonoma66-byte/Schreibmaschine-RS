@@ -1407,7 +1407,7 @@ body {
   right: 0;
   bottom: 0;
   width: 100vw;
-  height: 150px;
+  height: 180px;
   pointer-events: none;
   z-index: 30;
 }
@@ -2266,6 +2266,143 @@ body.is-focus-mode .stats-bar {
   margin: 2px 0;
   font-size: 0.9em;
   border: 1px solid var(--paper-border);
+}
+
+/* Spec 009: Schreibtisch-Deko (4-Ecken-Rahmen & Requisiten), 3+3 Lineal-Knöpfe & Mechanik 2.0 */
+.desk-decor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+
+body.has-custom-titlebar .desk-decor-layer {
+  top: 34px;
+}
+
+.desk-decor-layer[hidden] {
+  display: none !important;
+}
+
+.desk-corner {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  object-fit: contain;
+}
+
+.desk-corner-tl { top: 0; left: 0; }
+.desk-corner-tr { top: 0; right: 0; }
+.desk-corner-br { bottom: 0; right: 0; }
+.desk-corner-bl { bottom: 0; left: 0; }
+
+.desk-corner.mode-mirror.desk-corner-tr { transform: scaleX(-1); }
+.desk-corner.mode-mirror.desk-corner-br { transform: scale(-1, -1); }
+.desk-corner.mode-mirror.desk-corner-bl { transform: scaleY(-1); }
+
+.desk-corner.mode-rotate.desk-corner-tr { transform: rotate(90deg); }
+.desk-corner.mode-rotate.desk-corner-br { transform: rotate(180deg); }
+.desk-corner.mode-rotate.desk-corner-bl { transform: rotate(270deg); }
+
+.desk-prop {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  height: auto;
+}
+
+/* 3+3 frei belegbare Lineal-Knöpfe (nur Buttons fangen Klicks) */
+.ruler-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+.ruler-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--ruler-btn-text, currentColor);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 90ms ease, filter 120ms ease, opacity 160ms ease, box-shadow 140ms ease;
+}
+
+.paper-ruler.has-btn-image .ruler-btn {
+  border: none;
+  background-color: transparent;
+  background-image: var(--ruler-btn-img);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.paper-ruler.has-btn-image .ruler-btn:active {
+  background-image: var(--ruler-btn-pressed-img, var(--ruler-btn-img));
+}
+
+.paper-ruler.is-btn-engraved .ruler-btn:not(.is-empty) {
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.ruler-btn:hover {
+  filter: brightness(1.08);
+}
+
+.ruler-btn:active {
+  transform: translateY(1px) scale(0.96);
+  filter: brightness(0.92);
+}
+
+.ruler-btn.is-empty {
+  opacity: 0;
+  pointer-events: auto;
+}
+
+.paper-ruler:hover .ruler-btn.is-empty,
+.ruler-btn.is-empty:focus-visible {
+  opacity: 0.42;
+}
+
+.ruler-slot-menu {
+  position: fixed;
+  z-index: 95;
+  width: 240px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--radius, 8px);
+  background: var(--material-panel-bg, var(--drawer-bg));
+  color: var(--ui-text-color, var(--drawer-text));
+  border: 1px solid var(--drawer-border);
+  box-shadow: var(--drawer-shadow);
+  backdrop-filter: var(--material-backdrop, blur(14px));
+  -webkit-backdrop-filter: var(--material-backdrop, blur(14px));
+}
+
+.ruler-slot-menu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 /* Spec 008: Einheitliche Theme-fähige Titelleiste, Material-Steuerelemente, Lock-Keys & Themengalerie.

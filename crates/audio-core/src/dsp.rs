@@ -3,7 +3,16 @@
 
 use std::f32::consts::PI;
 
+use serde::{Deserialize, Serialize};
+
 use crate::engine::KeySoundKind;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiClickStyle {
+    Mechanical,
+    SciFi,
+}
 
 /// Schneller, deterministischer PRNG (Xorshift64*).
 #[derive(Clone, Debug)]
@@ -385,4 +394,53 @@ pub fn synthesize_ambience_loop(sample_rate: u32, seconds: f32) -> Vec<f32> {
         out[i] = out[i] * alpha + tail * (1.0 - alpha);
     }
     out
+}
+
+/// Erzeugt einen winzigen, gedämpften UI-Mikro-Klick für Drawer und Kippschalter.
+pub fn synthesize_ui_click(style: UiClickStyle, sample_rate: u32) -> Vec<f32> {
+    let sr = sample_rate.max(8000) as f32;
+    match style {
+        UiClickStyle::Mechanical => {
+            let len = (sr * 0.028) as usize;
+            let mut rng = Rng64::new(0xC11C_0001);
+            let mut bp = Biquad::bandpass(sr, 1850.0, 2.4);
+            let mut out = Vec::with_capacity(len);
+            for i in 0..len {
+                let t = (i as f32) / sr;
+                let env = (-t * 240.0).exp();
+                let click = bp.process(rng.next_bipolar()) * 0.65;
+                let thock = (2.0 * PI * 310.0 * t).sin() * (-t * 170.0).exp() * 0.35;
+                out.push(soft_limit((click * env + thock) * 0.42));
+            }
+            out
+        }
+        UiClickStyle::SciFi => {
+            let len = (sr * 0.036) as usize;
+            let mut out = Vec::with_capacity(len);
+            for i in 0..len {
+                let t = (i as f32) / sr;
+                let env = (1.0 - (-t * 1400.0).exp()) * (-t * 135.0).exp();
+                let f = 1480.0 - 520.0 * (t / 0.036).min(1.0);
+                let s = (2.0 * PI * f * t).sin() * 0.72 + (2.0 * PI * f * 2.0 * t).sin() * 0.16;
+                out.push(soft_limit(s * env * 0.24));
+            }
+            out
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn synthesizes_ui_clicks() {
+        for style in [UiClickStyle::Mechanical, UiClickStyle::SciFi] {
+            let buf = synthesize_ui_click(style, 44_100);
+            assert!(!buf.is_empty());
+            assert!(buf.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+            let peak = buf.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
+            assert!(peak > 0.01);
+        }
+    }
 }

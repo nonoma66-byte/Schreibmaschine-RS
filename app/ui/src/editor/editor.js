@@ -143,7 +143,7 @@ function classifyKeyStroke(event) {
   return null;
 }
 
-function toggleInlineWrap(view, marker) {
+export function toggleInlineWrap(view, marker) {
   const { state } = view;
   const tr = state.changeByRange((range) => {
     const selected = state.sliceDoc(range.from, range.to);

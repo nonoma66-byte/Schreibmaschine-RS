@@ -1,0 +1,91 @@
+:root {
+  --desk-bg: #1c140e;
+  --desk-bg-vignette:
+    radial-gradient(ellipse at 50% 38%, #3c2a1b 0%, #1d140d 62%, #0e0905 100%);
+
+  /* Ruhiges, warmes Pergament-Papier */
+  --paper-bg: #f6efe2;
+  --paper-text: #2b1d04;
+  --paper-muted: #705834;
+  --paper-border: rgba(74, 51, 6, 0.2);
+  --paper-shadow:
+    0 26px 68px rgba(0, 0, 0, 0.62),
+    0 4px 18px rgba(0, 0, 0, 0.35);
+  --paper-selection: rgba(197, 155, 56, 0.28);
+  --paper-cursor: #6b450c;
+  --paper-accent: #b8821c;
+  --paper-accent-hover: #966812;
+  --paper-syntax: #9a8058;
+
+  /* Messing-Werkzeuge & Panels */
+  --drawer-bg: rgba(226, 198, 130, 0.9);
+  --drawer-border: #6e4e10;
+  --drawer-text: #2b1d04;
+  --drawer-muted: #5c4316;
+  --drawer-hover: rgba(74, 51, 6, 0.12);
+  --drawer-active: rgba(197, 125, 18, 0.28);
+  --drawer-shadow: 0 18px 48px rgba(0, 0, 0, 0.62);
+
+  --tab-bg: rgba(208, 174, 96, 0.9);
+  --tab-text: #2b1d04;
+  --tab-border: #6e4e10;
+
+  --control-bg: rgba(247, 232, 186, 0.85);
+  --control-border: #7a5816;
+  --control-text: #2b1d04;
+
+  --indicator-text: rgba(243, 224, 152, 0.78);
+  --toast-bg: rgba(38, 25, 10, 0.94);
+  --toast-text: #f3e098;
+  --toast-error-bg: rgba(145, 36, 22, 0.95);
+
+  --font-prose: "Georgia", "Libertinus Serif", "Palatino Linotype", serif;
+  --font-ui: "Georgia", serif;
+
+  /* Spec 009 Referenz-Material-CSS */
+  --ui-text-color: #2b1d04;
+  --ui-text-shadow: 0 1px 0 rgba(255, 240, 170, 0.5);
+  --material-bg:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.04) 0px, rgba(0, 0, 0, 0.04) 1px, transparent 1px, transparent 3px),
+    linear-gradient(135deg, #f3e098 0%, #c59b38 35%, #8f6819 100%);
+  --material-panel-bg:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.03) 0px, rgba(0, 0, 0, 0.03) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, rgba(235, 206, 128, 0.94) 0%, rgba(182, 138, 48, 0.94) 100%);
+  --material-panel-bg-solid: #cfa54a;
+  --material-backdrop: none;
+  --border-top: 2px solid #fff3bd;
+  --border-bottom: 2px solid #4a3306;
+  --border-side: 1px solid #6e4e10;
+  --element-shadow: 2px 4px 10px rgba(0, 0, 0, 0.55);
+  --radius: 8px;
+  --accent: #d97706;
+  --accent-glow: 0 0 8px rgba(217, 119, 6, 0.45);
+  --motion-duration: 240ms;
+  --motion-easing: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --selection-bg: rgba(197, 155, 56, 0.28);
+  --selection-color: inherit;
+  --caret-color: #6b450c;
+  --desk-vignette: radial-gradient(circle at 50% 45%, rgba(255, 220, 150, 0.12) 0%, rgba(10, 6, 2, 0.65) 100%);
+
+  --indicator-style: "glow";
+  --indicator-caps-color: #d97706;
+  --indicator-num-color: #4d8b31;
+  --save-lamp-color: #e09c3e;
+}
+
+.sm-drawer::before,
+.sm-drawer::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3bd, #6e4e10 78%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  top: 8px;
+}
+
+.sm-drawer::before { left: 8px; }
+.sm-drawer::after { right: 8px; }

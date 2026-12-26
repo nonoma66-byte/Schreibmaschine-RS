@@ -1,0 +1,71 @@
+id = "steampunk"
+name = "Steampunk"
+description = "Antik-Messing, sichtbares Uhrwerk mit tipp-gekoppelten Zahnrädern und warmes Pergament."
+mode = "dark"
+author = "Schreibmaschine RS"
+version = "1.0.0"
+tags = ["Dunkel", "Messing", "Uhrwerk"]
+
+[preview]
+desk_color = "#1f1812"
+paper_color = "#f6efe2"
+accent_color = "#c59b38"
+text_color = "#2b1d04"
+
+[atmosphere]
+sound_profile = "mechanisch_klassisch"
+ruler_style = "brass"
+ambience_preset = "clockwork_steam"
+ui_click_style = "mechanical"
+
+[desk.corners]
+image = "corner.svg"
+mode = "mirror"
+size = "140px"
+opacity = 0.85
+
+[ruler]
+style = "brass"
+button_image = "ruler_button.svg"
+button_text_color = "#2b1d0e"
+button_engraved = true
+
+[mechanics]
+mode = "typebar"
+chassis_image = "chassis.svg"
+typebar_sprite = "typebar_sprite.svg"
+frames = 8
+pivot_x = 0.5
+pivot_y = 0.92
+strike_ms = 35
+return_ms = 95
+
+[[mechanics.gears]]
+image = "gear_big.svg"
+x = 0.08
+y = 0.86
+scale = 1.05
+teeth = 24
+direction = 1
+layer = "behind"
+idle_rpm = 0.0
+
+[[mechanics.gears]]
+image = "gear_small.svg"
+x = 0.145
+y = 0.78
+scale = 0.65
+teeth = 12
+direction = -1
+layer = "behind"
+idle_rpm = 0.0
+
+[[mechanics.gears]]
+image = "gear_big.svg"
+x = 0.92
+y = 0.86
+scale = 0.95
+teeth = 24
+direction = -1
+layer = "front"
+idle_rpm = 0.0

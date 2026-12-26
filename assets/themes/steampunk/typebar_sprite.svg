@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 640" width="2048" height="640">
+  <defs>
+    <linearGradient id="arm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#694810"/>
+      <stop offset="50%" stop-color="#f2dc8d"/>
+      <stop offset="100%" stop-color="#7c5714"/>
+    </linearGradient>
+    <radialGradient id="head" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#6e655c"/>
+      <stop offset="70%" stop-color="#2e2924"/>
+      <stop offset="100%" stop-color="#171411"/>
+    </radialGradient>
+  </defs>
+  <!-- 8 horizontale Frames à 256×640, Drehpunkt unten mittig (x=128, y=589) -->
+  <g transform="translate(0,0)"><path d="M114 589 L122 440 L134 440 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="116" y="424" width="24" height="22" rx="4" fill="url(#head)"/></g>
+  <g transform="translate(256,0)"><path d="M114 589 L122 390 L134 390 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="116" y="372" width="24" height="24" rx="4" fill="url(#head)"/></g>
+  <g transform="translate(512,0)"><path d="M114 589 L122 330 L134 330 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="115" y="310" width="26" height="26" rx="4" fill="url(#head)"/></g>
+  <g transform="translate(768,0)"><path d="M114 589 L122 265 L134 265 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="114" y="242" width="28" height="28" rx="5" fill="url(#head)"/></g>
+  <g transform="translate(1024,0)"><path d="M114 589 L122 198 L134 198 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="113" y="172" width="30" height="30" rx="5" fill="url(#head)"/></g>
+  <g transform="translate(1280,0)"><path d="M114 589 L122 135 L134 135 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="112" y="106" width="32" height="32" rx="5" fill="url(#head)"/></g>
+  <g transform="translate(1536,0)"><path d="M114 589 L122 86 L134 86 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="110" y="54" width="36" height="36" rx="6" fill="url(#head)"/></g>
+  <g transform="translate(1792,0)"><path d="M114 589 L122 60 L134 60 L142 589 Z" fill="url(#arm)" stroke="#3c2604" stroke-width="2"/><rect x="108" y="26" width="40" height="38" rx="6" fill="url(#head)" stroke="#f6e49e" stroke-width="2"/></g>
+</svg>

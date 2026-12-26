@@ -20,7 +20,7 @@ function savePinned(id, pinned) {
  * Steuert statische und dynamische (Plugin-)Overlay-Drawer mit vertikalen Rand-Reiter-Gruppen.
  * Öffnen verschiebt niemals das zentrierte Papierblatt.
  */
-export function setupDrawers({ onCloseFocus } = {}) {
+export function setupDrawers({ onCloseFocus, onDrawerToggle } = {}) {
   const stacks = {
     left: document.getElementById("tabs-left"),
     right: document.getElementById("tabs-right"),
@@ -54,6 +54,7 @@ export function setupDrawers({ onCloseFocus } = {}) {
 
     panel.open = open;
     renderPanel(panel);
+    onDrawerToggle?.(id, open);
   }
 
   function togglePin(id) {

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="cu" cx="42%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#f2c494"/>
+      <stop offset="65%" stop-color="#b46b2f"/>
+      <stop offset="100%" stop-color="#69340e"/>
+    </radialGradient>
+    <mask id="cut">
+      <rect width="256" height="256" fill="white"/>
+      <circle cx="128" cy="128" r="24" fill="black"/>
+      <circle cx="128" cy="76" r="18" fill="black"/>
+      <circle cx="173" cy="154" r="18" fill="black"/>
+      <circle cx="83" cy="154" r="18" fill="black"/>
+    </mask>
+  </defs>
+  <g mask="url(#cut)" fill="url(#cu)" stroke="#472108" stroke-width="2">
+    <circle cx="128" cy="128" r="96"/>
+    <g transform="translate(128,128)">
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(0)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(30)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(60)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(90)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(120)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(150)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(180)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(210)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(240)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(270)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(300)"/>
+      <rect x="-11" y="-120" width="22" height="32" rx="3" transform="rotate(330)"/>
+    </g>
+  </g>
+</svg>

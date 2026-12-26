@@ -1,0 +1,38 @@
+id = "scifi"
+name = "Sci-Fi 2300"
+description = "Halbtransparentes Datenpad-Glas, Cyan-HUD und additiver Laser-Schreibstrahl."
+mode = "dark"
+author = "Schreibmaschine RS"
+version = "1.0.0"
+tags = ["Dunkel", "Sci-Fi", "Laser", "HUD"]
+
+[preview]
+desk_color = "#050b14"
+paper_color = "#0b1a2d"
+accent_color = "#00e5ff"
+text_color = "#e0f7fa"
+
+[atmosphere]
+sound_profile = "historiker"
+ruler_style = "steel"
+ambience_preset = "scifi_hum"
+ui_click_style = "scifi"
+
+[desk.corners]
+image = "corner.svg"
+mode = "mirror"
+size = "132px"
+opacity = 0.82
+
+[ruler]
+style = "steel"
+button_image = "ruler_button.svg"
+button_text_color = "#e0f7fa"
+button_engraved = false
+
+[mechanics]
+mode = "laser"
+color = "#00f0ff"
+core_color = "#ffffff"
+glow = 14.0
+afterglow_ms = 220

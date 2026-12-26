@@ -6,6 +6,7 @@ import {
   audioListAmbiencePresets,
   audioListProfiles,
   audioTriggerKey,
+  audioTriggerUiClick,
   closeSplashscreen,
   createProjectFolder,
   deleteNote,
@@ -14,6 +15,8 @@ import {
   getAtmosphereSettings,
   getDataDirInfo,
   getEditorSettings,
+  getRulerButtons,
+  getThemeBaseUrl,
   getThemeScheduleSettings,
   getUiSettings,
   importCsv,
@@ -48,6 +51,7 @@ import {
   saveAtmosphereSettings,
   saveEditorSettings,
   saveManuscriptFile,
+  saveRulerButtons,
   saveThemeScheduleSettings,
   saveUiSettings,
   setPluginEnabled,
@@ -68,6 +72,7 @@ import {
   replaceEditorContent,
   setEditorFocusDimming,
   setShowInvisibleChars,
+  toggleInlineWrap,
 } from "./editor/editor.js";
 import {
   serializeBild,
@@ -75,6 +80,7 @@ import {
   serializeCsvTabelle,
   serializeTable,
 } from "./editor/prosaBlocks.js";
+import { setupDeskDecor } from "./desk.js";
 import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
@@ -118,6 +124,8 @@ const DEFAULT_ATMOSPHERE = {
   recoil_enabled: true,
   typewriter_mode: false,
   focus_mode: false,
+  desk_decor_enabled: true,
+  ui_clicks_enabled: false,
 };
 
 const FALLBACK_AMBIENCE_PRESETS = [
@@ -127,6 +135,9 @@ const FALLBACK_AMBIENCE_PRESETS = [
   { id: "clock_room", name: "Standuhr & Archiv (Historiker)", description: "Stiller Lesesaal mit tiefem, gemächlichem 2-Sekunden-Pendel." },
   { id: "clockwork_steam", name: "Uhrwerk & Dampf (Steampunk)", description: "Metallisches Pendel-Ticken mit sporadischem, weichem Dampfzischen." },
   { id: "scifi_hum", name: "Orbital-Brummen (Sci-Fi)", description: "Tiefer Raumschiff-Bordton mit sanfter Luftzirkulation." },
+  { id: "ocean", name: "Meeresrauschen", description: "Organisch an- und abschwellende Brandung durch zwei verschobene Wellen." },
+  { id: "night_train", name: "Nachtzug", description: "Tiefes, weiches Rollgeräusch mit dezentem Schienenstoß-Rhythmus." },
+  { id: "window_wind", name: "Wind am Fenster", description: "Sanfte, unregelmäßige Böen vor der geschlossenen Fensterscheibe." },
 ];
 
 const WELCOME_TEXT = `= Willkommen in Schreibmaschine RS
@@ -152,6 +163,7 @@ const state = {
   themes: [],
   activeThemeId: "papier-hell",
   assetBaseUrl: "",
+  themeBaseUrl: "",
   soundProfiles: [],
   ambiencePresets: [],
   atmosphere: { ...DEFAULT_ATMOSPHERE },
@@ -195,6 +207,7 @@ let pluginHost = null;
 let palette = null;
 let csvModal = null;
 let ruler = null;
+let deskDecor = null;
 let mechanics = null;
 let promptModal = null;
 let findBar = null;
@@ -300,6 +313,38 @@ function renderAmbiencePresetSelect() {
   updateAmbienceDescription();
 }
 
+function resolveUiClickStyle() {
+  const fromTheme = getActiveThemeMeta()?.atmosphere?.ui_click_style;
+  return fromTheme === "scifi" ? "scifi" : "mechanical";
+}
+
+function playUiClick() {
+  if (!isTauriRuntime()) return;
+  if (!state.atmosphere.master_enabled || !state.atmosphere.ui_clicks_enabled) return;
+  audioTriggerUiClick(resolveUiClickStyle()).catch(() => {});
+}
+
+function syncThemeAssetsToEngines() {
+  const meta = getActiveThemeMeta();
+  const themeId = state.activeThemeId;
+  const themeBaseUrl = state.themeBaseUrl;
+  deskDecor?.setThemeDesk({
+    themeId,
+    themeBaseUrl,
+    deskConfig: meta?.desk || null,
+  });
+  ruler?.setThemeRuler({
+    themeId,
+    themeBaseUrl,
+    rulerConfig: meta?.ruler || null,
+  });
+  mechanics?.setThemeMechanics({
+    themeId,
+    themeBaseUrl,
+    mechanicsConfig: meta?.mechanics || null,
+  });
+}
+
 function syncAtmosphereToUiAndEngines() {
   const a = state.atmosphere;
   const active = Boolean(a.master_enabled);
@@ -319,6 +364,10 @@ function syncAtmosphereToUiAndEngines() {
     capsInFocusMode: Boolean(state.ui.caps_in_focus_mode),
   });
 
+  deskDecor?.setEnabled(active && a.desk_decor_enabled !== false);
+  deskDecor?.setFocusMode(Boolean(a.focus_mode));
+  deskDecor?.setReducedEffects(Boolean(state.ui.reduced_effects));
+
   ruler?.setVisible(Boolean(a.ruler_visible));
   ruler?.setStyle(resolveEffectiveRulerStyle());
   ruler?.setBellConfig({
@@ -329,6 +378,7 @@ function syncAtmosphereToUiAndEngines() {
   mechanics?.setConfig({
     enabled: active && Boolean(a.mechanics_enabled),
     recoilEnabled: active && Boolean(a.recoil_enabled),
+    reducedEffects: Boolean(state.ui.reduced_effects),
   });
 
   // Formularfelder im Atmosphäre-Drawer synchronisieren
@@ -353,6 +403,10 @@ function syncAtmosphereToUiAndEngines() {
   document.getElementById("atmo-bell-col").value = String(a.bell_column || 72);
   document.getElementById("atmo-mechanics").checked = Boolean(a.mechanics_enabled);
   document.getElementById("atmo-recoil").checked = Boolean(a.recoil_enabled);
+  const decorEl = document.getElementById("atmo-desk-decor");
+  if (decorEl) decorEl.checked = a.desk_decor_enabled !== false;
+  const clicksEl = document.getElementById("atmo-ui-clicks");
+  if (clicksEl) clicksEl.checked = Boolean(a.ui_clicks_enabled);
   document.getElementById("atmo-focus-mode").checked = Boolean(a.focus_mode);
   document.getElementById("atmo-typewriter-mode").checked = Boolean(a.typewriter_mode);
 
@@ -513,6 +567,8 @@ function syncUiSettingsToUi() {
   const u = state.ui;
   const sysReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   document.body.classList.toggle("reduced-effects", Boolean(u.reduced_effects));
+  deskDecor?.setReducedEffects(Boolean(u.reduced_effects));
+  mechanics?.setConfig({ reducedEffects: Boolean(u.reduced_effects) });
   titlebar?.setVisible(Boolean(u.custom_titlebar));
   titlebar?.updateDailyGoal(state.lastWordCount, u.daily_word_goal);
   lockKeys?.setConfig({
@@ -613,6 +669,7 @@ async function applyThemeById(themeId, persist = true) {
     document.documentElement.setAttribute("data-theme", themeId);
     renderThemeSelect();
     syncAtmosphereToUiAndEngines();
+    syncThemeAssetsToEngines();
     lockKeys?.refreshThemeStyle();
     return;
   }
@@ -632,6 +689,7 @@ async function applyThemeById(themeId, persist = true) {
     ruler?.setStyle(resolveEffectiveRulerStyle());
     updateAmbienceDescription();
     lockKeys?.refreshThemeStyle();
+    syncThemeAssetsToEngines();
     refreshMathWidgets(editorView);
     workshopsDrawer?.refreshFormulaPreview();
   } catch (err) {
@@ -658,9 +716,30 @@ async function loadInitialThemes() {
         tags: ["Dunkel", "Schiefer"],
         preview: { desk_color: "#111317", paper_color: "#1c1f26", accent_color: "#c99b5c", text_color: "#ddd8ce" },
       },
+      {
+        id: "steampunk",
+        name: "Steampunk",
+        description: "Antik-Messing & Uhrwerk (Browser-Vorschau).",
+        mode: "dark",
+        tags: ["Dunkel", "Messing", "Uhrwerk"],
+        preview: { desk_color: "#1f1812", paper_color: "#f6efe2", accent_color: "#c59b38", text_color: "#2b1d04" },
+        mechanics: { mode: "typebar" },
+        ruler: { style: "brass", button_engraved: true },
+      },
+      {
+        id: "scifi",
+        name: "Sci-Fi 2300",
+        description: "Halbtransparentes Datenpad & Laser (Browser-Vorschau).",
+        mode: "dark",
+        tags: ["Dunkel", "Sci-Fi", "Laser"],
+        preview: { desk_color: "#050b14", paper_color: "#0b1a2d", accent_color: "#00e5ff", text_color: "#e0f7fa" },
+        mechanics: { mode: "laser", color: "#00f0ff", core_color: "#ffffff", glow: 14, afterglow_ms: 220 },
+        ruler: { style: "steel", button_engraved: false },
+      },
     ];
     state.activeThemeId = "papier-hell";
     renderThemeSelect();
+    syncThemeAssetsToEngines();
     return;
   }
 
@@ -1586,6 +1665,42 @@ async function loadInitialPresets() {
 }
 
 function registerCoreCommands() {
+  pluginHost.registerCoreCommand({
+    id: "format.heading1",
+    title: "Format: Überschrift 1 (= )",
+    run: () => {
+      if (!editorView) return;
+      const line = editorView.state.doc.lineAt(editorView.state.selection.main.from);
+      if (line.text.startsWith("= ")) {
+        editorView.dispatch({ changes: { from: line.from, to: line.from + 2, insert: "" } });
+      } else {
+        editorView.dispatch({ changes: { from: line.from, to: line.from, insert: "= " } });
+      }
+      editorView.focus();
+    },
+  });
+  pluginHost.registerCoreCommand({
+    id: "format.bold",
+    title: "Format: Fett (*…*)",
+    shortcut: "Mod-B",
+    run: () => {
+      if (editorView) {
+        toggleInlineWrap(editorView, "*");
+        editorView.focus();
+      }
+    },
+  });
+  pluginHost.registerCoreCommand({
+    id: "format.italic",
+    title: "Format: Kursiv (_…_)",
+    shortcut: "Mod-I",
+    run: () => {
+      if (editorView) {
+        toggleInlineWrap(editorView, "_");
+        editorView.focus();
+      }
+    },
+  });
   pluginHost.registerCoreCommand({ id: "core.newFile", title: "Neues Dokument", run: handleNewFile });
   pluginHost.registerCoreCommand({ id: "core.newProject", title: "Neues Projekt anlegen…", run: handleNewProject });
   pluginHost.registerCoreCommand({ id: "core.openFile", title: "Datei öffnen…", shortcut: "Mod-O", run: handleOpenFile });
@@ -1722,6 +1837,17 @@ function bindAtmosphereControls() {
   document.getElementById("atmo-recoil").addEventListener("change", (e) => {
     state.atmosphere.recoil_enabled = e.target.checked;
     persistAtmosphere(false);
+    playUiClick();
+  });
+  document.getElementById("atmo-desk-decor")?.addEventListener("change", (e) => {
+    state.atmosphere.desk_decor_enabled = e.target.checked;
+    persistAtmosphere(false);
+    playUiClick();
+  });
+  document.getElementById("atmo-ui-clicks")?.addEventListener("change", (e) => {
+    state.atmosphere.ui_clicks_enabled = e.target.checked;
+    persistAtmosphere(false);
+    if (e.target.checked) playUiClick();
   });
   document.getElementById("atmo-focus-mode").addEventListener("change", (e) => {
     state.atmosphere.focus_mode = e.target.checked;
@@ -1757,13 +1883,21 @@ async function setupNativeDragDrop() {
 async function init() {
   if (isTauriRuntime()) {
     try {
-      state.assetBaseUrl = await getAssetBaseUrl();
+      const [assetUrl, themeUrl] = await Promise.all([
+        getAssetBaseUrl(),
+        getThemeBaseUrl(),
+      ]);
+      state.assetBaseUrl = assetUrl;
+      state.themeBaseUrl = themeUrl;
     } catch {
       state.assetBaseUrl = "";
+      state.themeBaseUrl = "";
     }
   }
 
   promptModal = setupPromptModal();
+
+  deskDecor = setupDeskDecor(document.getElementById("desk"));
 
   mechanics = createMechanicsEngine(
     document.getElementById("mechanics-canvas"),
@@ -1776,6 +1910,14 @@ async function init() {
         audioTriggerKey("bell").catch(() => {});
       }
     },
+    getCommands: () => pluginHost?.listAllCommands() || [],
+    onSaveButtons: (buttons) => {
+      if (!isTauriRuntime()) return;
+      saveRulerButtons(buttons).catch((err) => {
+        showToast(`Lineal-Knöpfe nicht gespeichert: ${err}`, true);
+      });
+    },
+    onUiClick: playUiClick,
   });
 
   blockWidgetRegistry = createBlockWidgetRegistry(() => {
@@ -1874,6 +2016,7 @@ async function init() {
 
   drawers = setupDrawers({
     onCloseFocus: () => editorView.focus(),
+    onDrawerToggle: () => playUiClick(),
   });
 
   workshopsDrawer = setupWorkshopsDrawer({
@@ -2129,6 +2272,15 @@ async function init() {
 
     report("Lade Audio & Atmosphäre…", 0.60);
     await loadInitialAtmosphere();
+    if (isTauriRuntime()) {
+      try {
+        const savedButtons = await getRulerButtons();
+        if (savedButtons) ruler?.setButtons(savedButtons);
+      } catch {
+        // default buttons remain active
+      }
+    }
+    syncThemeAssetsToEngines();
     await lockKeys?.refreshFromBackend();
 
     report("Initialisiere Plugins & Notizen…", 0.85);

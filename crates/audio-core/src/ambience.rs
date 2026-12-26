@@ -20,9 +20,12 @@ const VALID_PRESETS: &[&str] = &[
     "clock_room",
     "clockwork_steam",
     "scifi_hum",
+    "ocean",
+    "night_train",
+    "window_wind",
 ];
 
-/// Liefert die 6 verfügbaren Stereo-Ambience-Presets mit Beschreibung.
+/// Liefert die 9 verfügbaren Stereo-Ambience-Presets mit Beschreibung.
 pub fn list_ambience_presets() -> Vec<AmbiencePresetInfo> {
     vec![
         AmbiencePresetInfo {
@@ -59,6 +62,24 @@ pub fn list_ambience_presets() -> Vec<AmbiencePresetInfo> {
             name: "Orbital-Brummen (Sci-Fi)".to_string(),
             description: "Tiefer Raumschiff-Bordton mit sanfter Luftzirkulation.".to_string(),
         },
+        AmbiencePresetInfo {
+            id: "ocean".to_string(),
+            name: "Meeresrauschen".to_string(),
+            description: "Organisch an- und abschwellende Brandung durch zwei verschobene Wellen."
+                .to_string(),
+        },
+        AmbiencePresetInfo {
+            id: "night_train".to_string(),
+            name: "Nachtzug".to_string(),
+            description: "Tiefes, weiches Rollgeräusch mit dezentem Schienenstoß-Rhythmus."
+                .to_string(),
+        },
+        AmbiencePresetInfo {
+            id: "window_wind".to_string(),
+            name: "Wind am Fenster".to_string(),
+            description: "Sanfte, unregelmäßige Böen vor der geschlossenen Fensterscheibe."
+                .to_string(),
+        },
     ]
 }
 
@@ -76,6 +97,9 @@ pub fn normalize_ambience_preset(id: &str) -> &'static str {
         "scifi_hum" => "scifi_hum",
         "clock_room" => "clock_room",
         "clockwork_steam" => "clockwork_steam",
+        "ocean" => "ocean",
+        "night_train" => "night_train",
+        "window_wind" => "window_wind",
         "soft_room" => "soft_room",
         _ => "soft_room",
     }
@@ -363,6 +387,113 @@ pub fn synthesize_ambience_stereo(
             }
         }
 
+        "ocean" => {
+            let mut pink_l = PinkNoise::default();
+            let mut pink_r = PinkNoise::default();
+            let mut brown_l = BrownNoise::default();
+            let mut brown_r = BrownNoise::default();
+            let mut lp_warm_l = Biquad::lowpass(sr, 260.0, 0.65);
+            let mut lp_warm_r = Biquad::lowpass(sr, 245.0, 0.65);
+            let mut lp_air_l = Biquad::lowpass(sr, 1150.0, 0.6);
+            let mut lp_air_r = Biquad::lowpass(sr, 1080.0, 0.6);
+
+            // Zwei gegeneinander verschobene langsame LFOs (~7 s und ~11 s)
+            let mut lfo1_l = FastOsc::new(1.0 / 7.0, sr, 0.0);
+            let mut lfo2_l = FastOsc::new(1.0 / 11.0, sr, 0.9);
+            let mut lfo1_r = FastOsc::new(1.0 / 7.0, sr, 0.45);
+            let mut lfo2_r = FastOsc::new(1.0 / 11.0, sr, 1.45);
+
+            for i in 0..total {
+                let wave_l = (0.5 + 0.30 * lfo1_l.next_sin() + 0.20 * lfo2_l.next_sin()).clamp(0.08, 1.0);
+                let wave_r = (0.5 + 0.30 * lfo1_r.next_sin() + 0.20 * lfo2_r.next_sin()).clamp(0.08, 1.0);
+                let wl = rng.next_bipolar();
+                let wr = rng.next_bipolar();
+                let src_l = pink_l.next(wl) * 0.28 + brown_l.next(wl) * 0.22;
+                let src_r = pink_r.next(wr) * 0.28 + brown_r.next(wr) * 0.22;
+                let warm_l = lp_warm_l.process(src_l);
+                let warm_r = lp_warm_r.process(src_r);
+                let air_l = lp_air_l.process(src_l);
+                let air_r = lp_air_r.process(src_r);
+                left[i] = (warm_l * (1.0 - wave_l * 0.65) + air_l * (wave_l * 0.65)) * (0.38 + 0.56 * wave_l);
+                right[i] = (warm_r * (1.0 - wave_r * 0.65) + air_r * (wave_r * 0.65)) * (0.38 + 0.56 * wave_r);
+            }
+        }
+
+        "night_train" => {
+            let mut brown_l = BrownNoise::default();
+            let mut brown_r = BrownNoise::default();
+            let mut pink_l = PinkNoise::default();
+            let mut pink_r = PinkNoise::default();
+            let mut lp_l = Biquad::lowpass(sr, 210.0, 0.72);
+            let mut lp_r = Biquad::lowpass(sr, 195.0, 0.72);
+            let mut hum_osc = FastOsc::new(48.0, sr, 0.0);
+            let mut sway_osc = FastOsc::new(0.22, sr, 0.3);
+
+            for i in 0..total {
+                let sway = 0.88 + 0.12 * sway_osc.next_sin();
+                let bed_l = lp_l.process(brown_l.next(rng.next_bipolar()) * 0.42 + pink_l.next(rng.next_bipolar()) * 0.06);
+                let bed_r = lp_r.process(brown_r.next(rng.next_bipolar()) * 0.42 + pink_r.next(rng.next_bipolar()) * 0.06);
+                let hum = hum_osc.next_sin() * 0.025;
+                left[i] = (bed_l + hum) * sway * 0.85;
+                right[i] = (bed_r + hum) * (1.9 - sway) * 0.82;
+            }
+
+            // Dezente rhythmische Schienenstöße (Doppelschlag alle ~1,2 s)
+            let cadence_sec = 1.2_f64;
+            let count = ((dur + cf_sec) / cadence_sec).ceil() as usize;
+            for step in 0..count {
+                let base_start = ((step as f64) * cadence_sec * (sr_u32 as f64)).round() as usize;
+                for (offset_ms, gain) in [(0.0f32, 0.11f32), (165.0f32, 0.085f32)] {
+                    let start = base_start + ((sr * offset_ms / 1000.0) as usize);
+                    if start >= total {
+                        continue;
+                    }
+                    let len = ((sr * 0.065) as usize).min(total - start);
+                    let mut thud_lp = Biquad::lowpass(sr, 290.0, 0.9);
+                    for k in 0..len {
+                        let kt = (k as f32) / sr;
+                        let env = (kt * 450.0).min(1.0) * (-kt * 55.0).exp();
+                        let s = thud_lp.process(
+                            rng.next_bipolar() * 0.45 + (2.0 * PI * 68.0 * kt).sin() * 0.55,
+                        ) * env
+                            * gain;
+                        left[start + k] += s * 0.96;
+                        right[start + k] += s * 1.00;
+                    }
+                }
+            }
+        }
+
+        "window_wind" => {
+            let mut pink_l = PinkNoise::default();
+            let mut pink_r = PinkNoise::default();
+            let mut bp_low_l = Biquad::bandpass(sr, 280.0, 1.35);
+            let mut bp_low_r = Biquad::bandpass(sr, 265.0, 1.35);
+            let mut bp_hi_l = Biquad::bandpass(sr, 620.0, 1.9);
+            let mut bp_hi_r = Biquad::bandpass(sr, 590.0, 1.9);
+
+            let mut gust1 = FastOsc::new(0.08, sr, 0.0);
+            let mut gust2 = FastOsc::new(0.13, sr, 1.1);
+            let mut gust3 = FastOsc::new(0.21, sr, 2.4);
+
+            for i in 0..total {
+                let g1 = gust1.next_sin();
+                let g2 = gust2.next_sin();
+                let g3 = gust3.next_sin();
+                let gust_l = (0.45 + 0.28 * g1 + 0.17 * g2 + 0.10 * g3).clamp(0.08, 1.0);
+                let gust_r = (0.45 + 0.24 * g1 + 0.21 * g2 - 0.08 * g3).clamp(0.08, 1.0);
+
+                let pl = pink_l.next(rng.next_bipolar());
+                let pr = pink_r.next(rng.next_bipolar());
+                let low_l = bp_low_l.process(pl);
+                let low_r = bp_low_r.process(pr);
+                let hi_l = bp_hi_l.process(pl) * gust_l * 0.55;
+                let hi_r = bp_hi_r.process(pr) * gust_r * 0.55;
+                left[i] = (low_l * 0.42 + hi_l) * (0.35 + 0.65 * gust_l);
+                right[i] = (low_r * 0.42 + hi_r) * (0.35 + 0.65 * gust_r);
+            }
+        }
+
         // "soft_room"
         _ => {
             let mut pink_l = PinkNoise::default();
@@ -393,4 +524,25 @@ pub fn synthesize_ambience_stereo(
         interleaved.push(soft_limit(right[i]));
     }
     interleaved
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn synthesizes_spec009_ambience_presets_cleanly() {
+        let presets = list_ambience_presets();
+        for id in ["ocean", "night_train", "window_wind"] {
+            assert!(is_valid_ambience_preset(id));
+            assert_eq!(normalize_ambience_preset(id), id);
+            assert!(presets.iter().any(|p| p.id == id));
+
+            let buf = synthesize_ambience_stereo(id, 44_100, 4.0, 42);
+            assert_eq!(buf.len(), 4 * 44_100 * 2);
+            assert!(buf.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+            let energy: f32 = buf.iter().map(|s| s * s).sum();
+            assert!(energy > 1.0, "Preset {id} darf nicht stumm sein");
+        }
+    }
 }

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="280" height="280">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6e49e"/>
+      <stop offset="45%" stop-color="#c39533"/>
+      <stop offset="100%" stop-color="#6e4b10"/>
+    </linearGradient>
+    <radialGradient id="rivet" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="70%" stop-color="#9e7320"/>
+      <stop offset="100%" stop-color="#473007"/>
+    </radialGradient>
+  </defs>
+  <path d="M0 0 H260 C220 12 180 22 140 22 H44 C32 22 22 32 22 44 V140 C22 180 12 220 0 260 Z" fill="url(#brass)" stroke="#4a3106" stroke-width="3"/>
+  <path d="M12 12 H188 C158 26 122 34 86 34 H50 C41 34 34 41 34 50 V86 C34 122 26 158 12 188 Z" fill="none" stroke="#fff3bd" stroke-width="2" opacity="0.65"/>
+  <path d="M36 96 C62 84 84 62 96 36" fill="none" stroke="#4a3106" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40 118 C78 100 100 78 118 40" fill="none" stroke="url(#brass)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="26" cy="26" r="8" fill="url(#rivet)" stroke="#3e2805" stroke-width="1.5"/>
+  <circle cx="110" cy="18" r="5" fill="url(#rivet)" stroke="#3e2805" stroke-width="1"/>
+  <circle cx="18" cy="110" r="5" fill="url(#rivet)" stroke="#3e2805" stroke-width="1"/>
+  <circle cx="195" cy="12" r="4" fill="url(#rivet)" stroke="#3e2805" stroke-width="1"/>
+  <circle cx="12" cy="195" r="4" fill="url(#rivet)" stroke="#3e2805" stroke-width="1"/>
+</svg>

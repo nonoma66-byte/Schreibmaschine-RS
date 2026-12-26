@@ -4,6 +4,7 @@ const VALID_STYLES = new Set(["badge", "glow", "hud", "off"]);
 
 function resolveStyle(configured) {
   const clean = String(configured || "auto").trim().toLowerCase();
+  if (clean === "led") return "hud";
   if (VALID_STYLES.has(clean)) return clean;
   try {
     const fromTheme = getComputedStyle(document.documentElement)
@@ -11,6 +12,7 @@ function resolveStyle(configured) {
       .trim()
       .replace(/^["']|["']$/g, "")
       .toLowerCase();
+    if (fromTheme === "led") return "hud";
     if (VALID_STYLES.has(fromTheme)) return fromTheme;
   } catch {
     // fallback

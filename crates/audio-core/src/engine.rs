@@ -9,7 +9,7 @@ use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
 use serde::{Deserialize, Serialize};
 
 use crate::ambience::{normalize_ambience_preset, synthesize_ambience_stereo};
-use crate::dsp::Rng64;
+use crate::dsp::{synthesize_ui_click, Rng64, UiClickStyle};
 use crate::profile::{scan_sound_profiles, LoadedSoundBank};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +31,7 @@ pub struct AudioConfig {
     pub ambience_enabled: bool,
     pub ambience_volume: f32,
     pub ambience_preset: String,
+    pub ui_clicks_enabled: bool,
 }
 
 impl Default for AudioConfig {
@@ -42,12 +43,14 @@ impl Default for AudioConfig {
             ambience_enabled: false,
             ambience_volume: 0.25,
             ambience_preset: "soft_room".to_string(),
+            ui_clicks_enabled: false,
         }
     }
 }
 
 enum AudioCmd {
     TriggerKey(KeySoundKind),
+    TriggerUiClick(UiClickStyle),
     SetConfig {
         config: AudioConfig,
         builtin_dir: PathBuf,
@@ -80,6 +83,10 @@ impl AudioEngine {
 
     pub fn trigger_key(&self, kind: KeySoundKind) {
         let _ = self.tx.send(AudioCmd::TriggerKey(kind));
+    }
+
+    pub fn trigger_ui_click(&self, style: UiClickStyle) {
+        let _ = self.tx.send(AudioCmd::TriggerUiClick(style));
     }
 
     pub fn set_config(&self, config: AudioConfig, builtin_dir: PathBuf, user_dir: PathBuf) {
@@ -205,6 +212,20 @@ fn run_audio_thread(rx: mpsc::Receiver<AudioCmd>) {
                         clip.sample_rate,
                         clip.samples.clone(),
                     ));
+                    sink.detach();
+                }
+            }
+            AudioCmd::TriggerUiClick(style) => {
+                if !config.enabled || !config.ui_clicks_enabled || config.volume <= 0.005 {
+                    continue;
+                }
+                let Some(handle) = ensure_output(&mut stream_slot) else {
+                    continue;
+                };
+                let samples = synthesize_ui_click(style, 44_100);
+                if let Ok(sink) = Sink::try_new(handle) {
+                    sink.set_volume((config.volume * 0.45).clamp(0.0, 1.0));
+                    sink.append(SamplesBuffer::new(1, 44_100, samples));
                     sink.detach();
                 }
             }

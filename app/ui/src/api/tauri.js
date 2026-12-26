@@ -137,6 +137,18 @@ export async function audioTriggerKey(kind) {
   return invoke("audio_trigger_key", { kind });
 }
 
+export async function audioTriggerUiClick(style) {
+  return invoke("audio_trigger_ui_click", { style });
+}
+
+export async function getRulerButtons() {
+  return invoke("get_ruler_buttons");
+}
+
+export async function saveRulerButtons(buttons) {
+  return invoke("save_ruler_buttons", { buttons });
+}
+
 export async function audioSetConfig(config) {
   return invoke("audio_set_config", { config });
 }
