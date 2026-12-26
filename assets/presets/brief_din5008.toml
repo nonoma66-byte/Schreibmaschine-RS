@@ -5,10 +5,15 @@ description = "Schlichter Briefsatz auf DIN A4 in serifenloser Schrift mit Seite
 [page]
 paper = "a4"
 two_sided = false
+margin_mode = "din5008"
+orientation = "portrait"
 margin_inside_mm = 25.0
 margin_outside_mm = 20.0
 margin_top_mm = 27.0
 margin_bottom_mm = 20.0
+din5008_form = "B"
+din5008_fold_marks = true
+din5008_footer_mm = 20.0
 
 [typography]
 font_family = "sans"

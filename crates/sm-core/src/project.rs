@@ -8,11 +8,101 @@ use crate::error::CoreError;
 
 pub const PROJECT_MANIFEST_NAME: &str = "projekt.toml";
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectLayoutOverrides {
+    pub paper: Option<String>,
+    pub width: Option<String>,
+    pub height: Option<String>,
+    pub orientation: Option<String>,
+    pub binding: Option<String>,
+    pub margin_inside: Option<String>,
+    pub margin_outside: Option<String>,
+    pub margin_top: Option<String>,
+    pub margin_bottom: Option<String>,
+    pub binding_correction: Option<String>,
+    pub font: Option<String>,
+    pub font_size: Option<String>,
+    pub paragraph_style: Option<String>,
+    pub oldstyle_figures: Option<bool>,
+    pub pure_black_text: Option<bool>,
+    pub din5008_form: Option<String>,
+    pub din5008_fold_marks: Option<bool>,
+    pub din5008_unlock_margins: Option<bool>,
+    pub din5008_footer: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectLayout {
+    pub preset: Option<String>,
+    pub overrides: ProjectLayoutOverrides,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectBibliography {
+    pub file: String,
+    pub csl: String,
+    pub mode: String,
+}
+
+impl Default for ProjectBibliography {
+    fn default() -> Self {
+        Self {
+            file: "literatur.bib".to_string(),
+            csl: "din-1505-2.csl".to_string(),
+            mode: "global".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectFootnotes {
+    pub numbering: String,
+}
+
+impl Default for ProjectFootnotes {
+    fn default() -> Self {
+        Self {
+            numbering: "project".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectUiConfig {
+    pub theme: String,
+    pub hunspell_lang: String,
+    pub word_goal: u32,
+}
+
+impl Default for ProjectUiConfig {
+    fn default() -> Self {
+        Self {
+            theme: String::new(),
+            hunspell_lang: "de_DE".to_string(),
+            word_goal: 0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectManifest {
+    #[serde(alias = "meta")]
     pub project: ProjectMeta,
     #[serde(default)]
     pub chapters: Vec<ChapterEntry>,
+    #[serde(default)]
+    pub layout: ProjectLayout,
+    #[serde(default)]
+    pub bibliography: ProjectBibliography,
+    #[serde(default)]
+    pub footnotes: ProjectFootnotes,
+    #[serde(default)]
+    pub project_ui: ProjectUiConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,6 +112,12 @@ pub struct ProjectMeta {
     pub subtitle: String,
     #[serde(default)]
     pub author: String,
+    #[serde(default)]
+    pub editor: String,
+    #[serde(default)]
+    pub volume: String,
+    #[serde(default)]
+    pub isbn: String,
     #[serde(default = "default_lang")]
     pub lang: String,
     #[serde(default)]
@@ -106,6 +202,17 @@ pub fn create_project(
     author: &str,
     default_preset: Option<&str>,
 ) -> Result<LoadedProject, CoreError> {
+    create_project_with_template(root_dir, title, author, "roman", default_preset)
+}
+
+/// Legt ein neues Projekt anhand einer der 4 Vorlagen (`roman`, `sachbuch`, `jahrbuch`, `brief`) an.
+pub fn create_project_with_template(
+    root_dir: &Path,
+    title: &str,
+    author: &str,
+    template_id: &str,
+    default_preset: Option<&str>,
+) -> Result<LoadedProject, CoreError> {
     let clean_title = title.trim();
     if clean_title.is_empty() {
         return Err(CoreError::InvalidPath(
@@ -130,34 +237,120 @@ pub fn create_project(
         fs::create_dir_all(&dir).map_err(|source| CoreError::Io { path: dir, source })?;
     }
 
-    let first_rel = "kapitel/01_kapitel.typ".to_string();
-    let first_abs = root_dir.join(&first_rel);
-    if !first_abs.exists() {
-        write_manuscript(&first_abs, "= Erstes Kapitel\n\n")?;
+    let tpl = template_id.trim().to_ascii_lowercase();
+    let (template_preset, seed_chapters, fn_mode, bib_mode) = match tpl.as_str() {
+        "sachbuch" => (
+            "sachbuch",
+            vec![
+                ("Vorwort", "kapitel/01_vorwort.typ", "= Vorwort\n\n"),
+                ("Erstes Kapitel", "kapitel/02_kapitel.typ", "= Erstes Kapitel\n\n"),
+                ("Ausblick", "kapitel/03_ausblick.typ", "= Ausblick\n\n"),
+            ],
+            "project",
+            "global",
+        ),
+        "jahrbuch" => (
+            "jahrbuch",
+            vec![
+                ("Zum Geleit", "kapitel/01_geleitwort.typ", "= Zum Geleit\n\n"),
+                ("Stadtgeschichte", "kapitel/02_stadtgeschichte.typ", "= Stadtgeschichte\n\n"),
+                ("Chronik", "kapitel/03_chronik.typ", "= Chronik\n\n"),
+            ],
+            "chapter",
+            "both",
+        ),
+        "brief" => (
+            "brief_din5008",
+            vec![("Brief", "kapitel/01_brief.typ", "= Betreff\n\nSehr geehrte Damen und Herren,\n\n")],
+            "project",
+            "global",
+        ),
+        _ => (
+            "taschenbuch",
+            vec![("Erstes Kapitel", "kapitel/01_kapitel.typ", "= Erstes Kapitel\n\n")],
+            "project",
+            "global",
+        ),
+    };
+
+    let mut chapters = Vec::new();
+    for (ctitle, rel, body) in seed_chapters {
+        let abs = root_dir.join(rel);
+        if !abs.exists() {
+            write_manuscript(&abs, body)?;
+        }
+        chapters.push(ChapterEntry {
+            title: ctitle.to_string(),
+            file: rel.to_string(),
+        });
     }
 
     let preset = default_preset
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(ToOwned::to_owned)
-        .or_else(|| Some("taschenbuch".to_string()));
+        .or_else(|| Some(template_preset.to_string()));
 
     let manifest = ProjectManifest {
         project: ProjectMeta {
             title: clean_title.to_string(),
             subtitle: String::new(),
             author: author.trim().to_string(),
+            editor: String::new(),
+            volume: String::new(),
+            isbn: String::new(),
             lang: default_lang(),
-            default_preset: preset,
+            default_preset: preset.clone(),
         },
-        chapters: vec![ChapterEntry {
-            title: "Erstes Kapitel".to_string(),
-            file: first_rel,
-        }],
+        chapters,
+        layout: ProjectLayout {
+            preset,
+            overrides: ProjectLayoutOverrides::default(),
+        },
+        bibliography: ProjectBibliography {
+            mode: bib_mode.to_string(),
+            ..ProjectBibliography::default()
+        },
+        footnotes: ProjectFootnotes {
+            numbering: fn_mode.to_string(),
+        },
+        project_ui: ProjectUiConfig::default(),
     };
 
     save_project_manifest(&manifest_path, &manifest)?;
     load_project(&manifest_path)
+}
+
+/// Speichert projektweite Layout-, Quellen-, Fußnoten- und UI-Einstellungen dauerhaft in `projekt.toml`.
+pub fn update_project_settings(
+    manifest_path: &Path,
+    meta: Option<ProjectMeta>,
+    layout: Option<ProjectLayout>,
+    bibliography: Option<ProjectBibliography>,
+    footnotes: Option<ProjectFootnotes>,
+    project_ui: Option<ProjectUiConfig>,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    if let Some(m) = meta {
+        loaded.manifest.project = m;
+    }
+    if let Some(l) = layout {
+        if let Some(ref p) = l.preset {
+            loaded.manifest.project.default_preset = Some(p.clone());
+        }
+        loaded.manifest.layout = l;
+    }
+    if let Some(b) = bibliography {
+        loaded.manifest.bibliography = b;
+    }
+    if let Some(f) = footnotes {
+        loaded.manifest.footnotes = f;
+    }
+    if let Some(u) = project_ui {
+        loaded.manifest.project_ui = u;
+    }
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
 }
 
 /// Fügt dem Projekt ein neues Kapitel hinzu (kollisionsfrei unter `kapitel/`) und speichert `projekt.toml`.

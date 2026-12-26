@@ -1,0 +1,183 @@
+# Kuratiertes Ressourcen-Manifest für Schreibmaschine RS (Opt-in & SHA-256-geprüft)
+# Netzwerkzugriffe erfolgen ausschließlich auf ausdrücklichen Klick im Ressourcen-Manager.
+# Hinweise: URLs und SHA-256-Hashes sind vor produktivem Versand gegen das jeweilige Release zu verifizieren.
+
+[[resource]]
+id = "hunspell-de-de"
+category = "dictionary"
+name = "Deutsch (Deutschland, de_DE)"
+version = "2024.06"
+license = "GPL-2.0 / GPL-3.0"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_DE_frami.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 2400000
+
+[[resource]]
+id = "hunspell-de-at"
+category = "dictionary"
+name = "Deutsch (Österreich, de_AT)"
+version = "2024.06"
+license = "GPL-2.0 / GPL-3.0"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_AT_frami.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 2400000
+
+[[resource]]
+id = "hunspell-de-ch"
+category = "dictionary"
+name = "Deutsch (Schweiz, de_CH)"
+version = "2024.06"
+license = "GPL-2.0 / GPL-3.0"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_CH_frami.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 2350000
+
+[[resource]]
+id = "hunspell-en-gb"
+category = "dictionary"
+name = "Englisch (UK, en_GB)"
+version = "2024.06"
+license = "LGPL-3.0 / MPL-2.0"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/en/en_GB.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 550000
+
+[[resource]]
+id = "hunspell-en-us"
+category = "dictionary"
+name = "Englisch (US, en_US)"
+version = "2024.06"
+license = "BSD / MIT"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/en/en_US.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 520000
+
+[[resource]]
+id = "hunspell-fr-fr"
+category = "dictionary"
+name = "Französisch (fr_FR)"
+version = "2024.06"
+license = "MPL-2.0"
+url = "https://github.com/LibreOffice/dictionaries/raw/master/fr_FR/fr.dic"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "none"
+size_bytes = 1250000
+
+[[resource]]
+id = "openthesaurus-de"
+category = "thesaurus"
+name = "OpenThesaurus Deutsch"
+version = "2024.06"
+license = "LGPL-2.1"
+url = "https://www.openthesaurus.de/export/OpenThesaurus-Textversion.zip"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "dicts"
+archive = "zip"
+size_bytes = 2800000
+
+[[resource]]
+id = "csl-din-1505-2"
+category = "csl"
+name = "DIN 1505-2 (Deutsch)"
+version = "1.0"
+license = "CC BY-SA 3.0"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/master/din-1505-2.csl"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "csl"
+archive = "none"
+size_bytes = 18000
+
+[[resource]]
+id = "csl-apa"
+category = "csl"
+name = "APA 7th Edition"
+version = "7.0"
+license = "CC BY-SA 3.0"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/master/apa.csl"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "csl"
+archive = "none"
+size_bytes = 85000
+
+[[resource]]
+id = "csl-chicago"
+category = "csl"
+name = "Chicago Manual of Style (Author-Date)"
+version = "17"
+license = "CC BY-SA 3.0"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/master/chicago-author-date.csl"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "csl"
+archive = "none"
+size_bytes = 64000
+
+[[resource]]
+id = "csl-historische-zeitschrift"
+category = "csl"
+name = "Historische Zeitschrift"
+version = "1.0"
+license = "CC BY-SA 3.0"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/master/historische-zeitschrift.csl"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "csl"
+archive = "none"
+size_bytes = 22000
+
+[[resource]]
+id = "icc-iso-coated-v2-300"
+category = "icc"
+name = "ECI ISO Coated v2 300% (Bilderdruck)"
+version = "2009"
+license = "ECI Free License"
+url = "https://www.eci.org/_media/downloads/icc_profiles_from_eci/eci_offset_2009.zip"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "icc"
+archive = "zip"
+size_bytes = 3500000
+
+[[resource]]
+id = "icc-pso-uncoated-v3"
+category = "icc"
+name = "ECI PSO Uncoated v3 (Naturpapier)"
+version = "v3"
+license = "ECI Free License"
+url = "https://www.eci.org/_media/downloads/icc_profiles_from_eci/pso_uncoated_v3_fogra52.zip"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "icc"
+archive = "zip"
+size_bytes = 1800000
+
+[[resource]]
+id = "whisper-base-q5"
+category = "whisper"
+name = "Whisper Base (Multilingual, Q5_1)"
+version = "v1"
+license = "MIT"
+url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "models/whisper"
+archive = "none"
+size_bytes = 59700000
+
+[[resource]]
+id = "qwen25-3b-instruct-q4"
+category = "text_core"
+name = "Qwen 2.5 3B Instruct (Q4_K_M)"
+version = "2.5"
+license = "Apache-2.0"
+url = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+target_subdir = "models/llm"
+archive = "none"
+size_bytes = 1929000000

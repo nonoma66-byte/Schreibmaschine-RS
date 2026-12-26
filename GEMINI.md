@@ -57,4 +57,4 @@ schreibmaschine-rs/
 
 - Sauberer Code: Keine riesigen Monolith-Dateien. Halte Rust-Module und JS-Dateien klein, lesbar und gut gekapselt.
 
-- Aktive Spezifikation: Siehe `docs/specs/010_ressourcen_projektverwaltung.md` (Gesamtplan: `docs/ROADMAP.md`; abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`, `docs/specs/005_alltag_beta.md`, `docs/specs/006_fundament_typografie_glyphen.md`, `docs/specs/007_werkstaetten.md`, `docs/specs/008_material_theming_titelleiste.md`, `docs/specs/009_schreibtisch_mechanik_audio.md`).
+- Aktive Spezifikation: Siehe `docs/specs/011_lektorat_basis.md` (Gesamtplan: `docs/ROADMAP.md`; abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`, `docs/specs/005_alltag_beta.md`, `docs/specs/006_fundament_typografie_glyphen.md`, `docs/specs/007_werkstaetten.md`, `docs/specs/008_material_theming_titelleiste.md`, `docs/specs/009_schreibtisch_mechanik_audio.md`, `docs/specs/010_ressourcen_projektverwaltung.md`).

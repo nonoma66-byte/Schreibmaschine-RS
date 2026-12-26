@@ -57,7 +57,8 @@
       "../../assets/themes": "assets/themes",
       "../../assets/plugins": "assets/plugins",
       "../../assets/sounds": "assets/sounds",
-      "../../assets/splash": "assets/splash"
+      "../../assets/splash": "assets/splash",
+      "../../assets/resources.toml": "assets/resources.toml"
     }
   }
 }

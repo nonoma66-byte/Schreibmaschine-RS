@@ -128,6 +128,10 @@ pub struct EditorSettings {
     pub show_invisible_chars: bool,
     pub nbsp_mode: String,
     pub soft_hyphen_mode: String,
+    pub snapshot_max_count: u32,
+    pub snapshot_min_interval_min: u32,
+    pub last_export_preset: Option<String>,
+    pub last_export_overrides: Option<crate::preset::ExportOverrides>,
     pub recent_items: Vec<RecentEntry>,
 }
 
@@ -140,6 +144,10 @@ impl Default for EditorSettings {
             show_invisible_chars: false,
             nbsp_mode: "tilde".to_string(),
             soft_hyphen_mode: "typst".to_string(),
+            snapshot_max_count: 20,
+            snapshot_min_interval_min: 10,
+            last_export_preset: None,
+            last_export_overrides: None,
             recent_items: Vec::new(),
         }
     }

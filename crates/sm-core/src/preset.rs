@@ -28,10 +28,16 @@ pub struct PageConfig {
     pub width_mm: Option<f64>,
     pub height_mm: Option<f64>,
     pub two_sided: bool,
+    pub margin_mode: String,
+    pub orientation: String,
     pub margin_inside_mm: f64,
     pub margin_outside_mm: f64,
     pub margin_top_mm: f64,
     pub margin_bottom_mm: f64,
+    pub binding_correction_mm: f64,
+    pub din5008_form: String,
+    pub din5008_fold_marks: bool,
+    pub din5008_footer_mm: f64,
 }
 
 impl Default for PageConfig {
@@ -41,10 +47,16 @@ impl Default for PageConfig {
             width_mm: None,
             height_mm: None,
             two_sided: false,
+            margin_mode: "free".to_string(),
+            orientation: "portrait".to_string(),
             margin_inside_mm: 25.0,
             margin_outside_mm: 25.0,
             margin_top_mm: 25.0,
             margin_bottom_mm: 25.0,
+            binding_correction_mm: 0.0,
+            din5008_form: "B".to_string(),
+            din5008_fold_marks: true,
+            din5008_footer_mm: 20.0,
         }
     }
 }
@@ -60,6 +72,8 @@ pub struct TypographyConfig {
     pub lang: String,
     pub caption_size: String,
     pub caption_italic: bool,
+    pub oldstyle_figures: bool,
+    pub pure_black_text: bool,
 }
 
 impl Default for TypographyConfig {
@@ -73,6 +87,8 @@ impl Default for TypographyConfig {
             lang: "de".to_string(),
             caption_size: "small".to_string(),
             caption_italic: true,
+            oldstyle_figures: false,
+            pure_black_text: false,
         }
     }
 }
@@ -119,10 +135,27 @@ impl Default for HeaderConfig {
 #[serde(default)]
 pub struct ExportOverrides {
     pub font_size_pt: Option<f64>,
+    pub font_family: Option<String>,
+    pub par_style: Option<String>,
+    pub oldstyle_figures: Option<bool>,
+    pub pure_black_text: Option<bool>,
     pub chapter_start: Option<String>,
     pub justify: Option<bool>,
     pub header_mode: Option<String>,
     pub two_sided: Option<bool>,
+    pub paper: Option<String>,
+    pub width_mm: Option<f64>,
+    pub height_mm: Option<f64>,
+    pub orientation: Option<String>,
+    pub margin_inside_mm: Option<f64>,
+    pub margin_outside_mm: Option<f64>,
+    pub margin_top_mm: Option<f64>,
+    pub margin_bottom_mm: Option<f64>,
+    pub binding_correction_mm: Option<f64>,
+    pub din5008_form: Option<String>,
+    pub din5008_fold_marks: Option<bool>,
+    pub din5008_unlock_margins: Option<bool>,
+    pub din5008_footer_mm: Option<f64>,
     pub title: Option<String>,
     pub subtitle: Option<String>,
     pub author: Option<String>,
@@ -155,12 +188,126 @@ impl Preset {
         if let Some(two_sided) = overrides.two_sided {
             page.two_sided = two_sided;
         }
+        if let Some(ref paper) = overrides.paper {
+            let trimmed = paper.trim().to_ascii_lowercase();
+            match trimmed.as_str() {
+                "a4" | "a5" => {
+                    page.paper = trimmed;
+                    page.width_mm = None;
+                    page.height_mm = None;
+                }
+                "170x240mm" => {
+                    page.paper = "custom".to_string();
+                    page.width_mm = Some(170.0);
+                    page.height_mm = Some(240.0);
+                }
+                "120x190mm" => {
+                    page.paper = "custom".to_string();
+                    page.width_mm = Some(120.0);
+                    page.height_mm = Some(190.0);
+                }
+                "custom" => {
+                    page.paper = "custom".to_string();
+                    if let Some(w) = overrides.width_mm {
+                        if (50.0..=1000.0).contains(&w) {
+                            page.width_mm = Some(w);
+                        }
+                    }
+                    if let Some(h) = overrides.height_mm {
+                        if (50.0..=1000.0).contains(&h) {
+                            page.height_mm = Some(h);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(ref orientation) = overrides.orientation {
+            if matches!(orientation.as_str(), "portrait" | "landscape") {
+                page.orientation = orientation.clone();
+            }
+        }
+
+        let is_din_locked =
+            page.margin_mode == "din5008" && overrides.din5008_unlock_margins != Some(true);
+        if let Some(ref form) = overrides.din5008_form {
+            if matches!(form.as_str(), "A" | "B") {
+                page.din5008_form = form.clone();
+            }
+        }
+        if let Some(fold) = overrides.din5008_fold_marks {
+            page.din5008_fold_marks = fold;
+        }
+        if let Some(footer_mm) = overrides.din5008_footer_mm {
+            if (5.0..=60.0).contains(&footer_mm) {
+                page.din5008_footer_mm = footer_mm;
+            }
+        }
+
+        if is_din_locked {
+            // Normschutz: Anschriftenfeld, Falz- & Lochmarken bleiben geschützt
+            page.margin_inside_mm = 25.0;
+            page.margin_top_mm = if page.din5008_form == "A" { 27.0 } else { 45.0 };
+            page.margin_bottom_mm = page.din5008_footer_mm.max(15.0);
+            if let Some(outside) = overrides.margin_outside_mm {
+                if (10.0..=60.0).contains(&outside) {
+                    page.margin_outside_mm = outside;
+                }
+            }
+        } else {
+            if let Some(v) = overrides.margin_inside_mm {
+                if (0.0..=100.0).contains(&v) {
+                    page.margin_inside_mm = v;
+                }
+            }
+            if let Some(v) = overrides.margin_outside_mm {
+                if (0.0..=100.0).contains(&v) {
+                    page.margin_outside_mm = v;
+                }
+            }
+            if let Some(v) = overrides.margin_top_mm {
+                if (0.0..=100.0).contains(&v) {
+                    page.margin_top_mm = v;
+                }
+            }
+            if let Some(v) = overrides.margin_bottom_mm {
+                if (0.0..=100.0).contains(&v) {
+                    page.margin_bottom_mm = v;
+                }
+            }
+            if let Some(v) = overrides.binding_correction_mm {
+                if (0.0..=30.0).contains(&v) {
+                    page.binding_correction_mm = v;
+                }
+            }
+        }
 
         let mut typography = self.typography.clone();
         if let Some(font_size_pt) = overrides.font_size_pt {
             if font_size_pt > 4.0 && font_size_pt < 72.0 {
                 typography.font_size_pt = font_size_pt;
             }
+        }
+        if let Some(ref ff) = overrides.font_family {
+            let trimmed = ff.trim();
+            if !trimmed.is_empty() {
+                typography.font_family = trimmed.to_string();
+            }
+        }
+        if let Some(ref ps) = overrides.par_style {
+            if matches!(ps.as_str(), "indent" | "halfskip" | "spacing") {
+                typography.par_style = if ps == "spacing" {
+                    "halfskip".to_string()
+                } else {
+                    ps.clone()
+                };
+            }
+        }
+        if let Some(oldstyle) = overrides.oldstyle_figures {
+            typography.oldstyle_figures = oldstyle;
+        }
+        if let Some(pure_black) = overrides.pure_black_text {
+            typography.pure_black_text = pure_black;
         }
         if let Some(justify) = overrides.justify {
             typography.justify = justify;

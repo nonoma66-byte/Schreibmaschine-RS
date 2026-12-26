@@ -23,6 +23,11 @@
 #let width_mm = _page.at("width_mm", default: none)
 #let height_mm = _page.at("height_mm", default: none)
 #let two_sided = _page.at("two_sided", default: false)
+#let margin_mode = _page.at("margin_mode", default: "free")
+#let page_orientation = _page.at("orientation", default: "portrait")
+#let binding_correction = _page.at("binding_correction_mm", default: 0.0) * 1mm
+#let din5008_form = _page.at("din5008_form", default: "B")
+#let din5008_fold_marks = _page.at("din5008_fold_marks", default: true)
 #let margin_inside = _page.at("margin_inside_mm", default: 25.0) * 1mm
 #let margin_outside = _page.at("margin_outside_mm", default: 25.0) * 1mm
 #let margin_top = _page.at("margin_top_mm", default: 25.0) * 1mm
@@ -37,6 +42,8 @@
 #let doc_lang = _typo.at("lang", default: "de")
 #let caption_size_key = _typo.at("caption_size", default: "small")
 #let caption_italic = _typo.at("caption_italic", default: true)
+#let use_oldstyle_figures = _typo.at("oldstyle_figures", default: false)
+#let use_pure_black = _typo.at("pure_black_text", default: false)
 
 // --- 3. Struktur & Metadaten ---
 #let chapter_start = _struct.at("chapter_start", default: "flow")
@@ -73,7 +80,7 @@
 
 #let page_margin = if two_sided {
   (
-    inside: margin_inside,
+    inside: margin_inside + binding_correction,
     outside: margin_outside,
     top: margin_top,
     bottom: margin_bottom,
@@ -87,9 +94,25 @@
   )
 }
 
+#let din5008_bg = if margin_mode == "din5008" and din5008_fold_marks {
+  context {
+    if here().page() == 1 {
+      let y1 = if din5008_form == "A" { 87mm } else { 105mm }
+      let y2 = if din5008_form == "A" { 192mm } else { 210mm }
+      place(top + left, dx: 4mm, dy: y1, line(length: 4mm, stroke: 0.4pt + luma(140)))
+      place(top + left, dx: 4mm, dy: 148.5mm, line(length: 6mm, stroke: 0.4pt + luma(120)))
+      place(top + left, dx: 4mm, dy: y2, line(length: 4mm, stroke: 0.4pt + luma(140)))
+    }
+  }
+} else {
+  none
+}
+
 #set page(
   ..page_setup,
+  flipped: page_orientation == "landscape",
   margin: page_margin,
+  background: din5008_bg,
   header-ascent: 35%,
   footer-descent: 35%,
   header: context {
@@ -138,15 +161,19 @@
 #set text(
   font: body_fonts,
   size: font_size,
-  fill: luma(20),
+  fill: if use_pure_black { cmyk(0%, 0%, 0%, 100%) } else { luma(20) },
   lang: doc_lang,
   region: if doc_lang == "de" { "DE" } else { auto },
   hyphenate: true,
+  number-type: if use_oldstyle_figures { "old-style" } else { "lining" },
   costs: (
     widow: 100%,
     orphan: 100%,
   ),
 )
+
+// In Tabellen immer tabellarische Versalziffern erzwingen
+#show table: set text(number-type: "lining", number-width: "tabular")
 
 // Verhindert TeX-Ligaturen (!` -> ¡ und ?` -> ¿)
 #show "!": it => it + sym.wj

@@ -29,6 +29,37 @@ const SIZE_WRAPPERS = [
   ["Huge", Decoration.mark({ class: "cm-tp-size-Huge" })],
 ];
 
+class DocHeaderWidget extends WidgetType {
+  constructor(label, lineFrom) {
+    super();
+    this.label = label;
+    this.lineFrom = lineFrom;
+  }
+
+  eq(other) {
+    return other instanceof DocHeaderWidget && other.label === this.label;
+  }
+
+  toDOM(view) {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "cm-sm-header-pill";
+    pill.textContent = this.label;
+    pill.title = "Kopf-Layout-Einstellungen bearbeiten (// @sm)";
+    pill.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      view.dispatch({ selection: { anchor: this.lineFrom } });
+      view.focus();
+    });
+    return pill;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class BlankLineWidget extends WidgetType {
   constructor(label, lineFrom, lineTo) {
     super();
@@ -123,6 +154,27 @@ function buildDecorations(view) {
       const text = line.text;
       const lineActive = selectionTouchesRange(selection, line.from, line.to);
       const blocked = [];
+
+      // Spec 010: Optionaler Kopf-Kommentar in Zeile 1 (`// @sm ...`) als kompakte Info-Zeile einklappen
+      if (line.number === 1 && /^\s*\/\/\s*@sm(\s+|$)/.test(text)) {
+        if (!lineActive) {
+          const presetMatch = text.match(/preset="([^"]+)"/);
+          const presetLabel = presetMatch ? presetMatch[1] : "Standard";
+          const label = `Layout: ${presetLabel} · angepasst`;
+          markDecos.push({
+            from: line.from,
+            to: line.to,
+            deco: Decoration.replace({
+              widget: new DocHeaderWidget(label, line.from),
+            }),
+          });
+        } else {
+          markDecos.push({ from: line.from, to: line.to, deco: syntaxMark });
+        }
+        if (line.to >= to) break;
+        pos = line.to + 1;
+        continue;
+      }
 
       // Halbe & ganze Leerzeile: #v(0.5em) / #v(1em)
       const blankMatch = text.match(/^\s*#v\(\s*(0\.5|1(?:\.0)?)em\s*\)\s*$/);

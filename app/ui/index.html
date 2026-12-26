@@ -186,6 +186,12 @@
         <button id="btn-new-project" class="btn btn-full" type="button" style="margin-top: 6px;">
           Neues Projekt anlegen…
         </button>
+        <div class="action-grid" style="margin-top: 6px;">
+          <button id="btn-snapshots" class="btn sm-btn" type="button" title="Snapshots / Versionen">Snapshots…</button>
+          <button id="btn-project-search" class="btn sm-btn" type="button" title="Projektweit suchen (Strg+Umschalt+H)">Im Projekt suchen</button>
+          <button id="btn-export-zip" class="btn sm-btn" type="button" title="Projekt als .zip archivieren">ZIP exportieren…</button>
+          <button id="btn-import-zip" class="btn sm-btn" type="button" title="Projekt aus .zip entpacken &amp; öffnen">ZIP importieren…</button>
+        </div>
       </section>
 
       <section class="drawer-section drawer-grow">
@@ -303,6 +309,109 @@
           <input id="opt-two-sided" type="checkbox" />
           <span>Doppelseitiger Satz</span>
         </label>
+
+        <div class="section-label" style="margin-top: 6px;">Seitenformat &amp; Ränder</div>
+        <label class="field-row" for="opt-paper">
+          <span>Format</span>
+          <select id="opt-paper" class="field-control sm-select-compact">
+            <option value="a4">DIN A4</option>
+            <option value="a5">DIN A5</option>
+            <option value="170x240mm">170×240 mm</option>
+            <option value="120x190mm">120×190 mm</option>
+            <option value="custom">Eigene Maße</option>
+          </select>
+        </label>
+        <div id="opt-custom-size-row" class="sm-hours-row" hidden>
+          <label class="field-row" for="opt-width-mm">
+            <span>B (mm)</span>
+            <input id="opt-width-mm" class="field-control field-number" type="number" min="50" max="1000" step="1" value="170" />
+          </label>
+          <label class="field-row" for="opt-height-mm">
+            <span>H (mm)</span>
+            <input id="opt-height-mm" class="field-control field-number" type="number" min="50" max="1000" step="1" value="240" />
+          </label>
+        </div>
+        <label class="field-row" for="opt-orientation">
+          <span>Ausrichtung</span>
+          <select id="opt-orientation" class="field-control sm-select-compact">
+            <option value="portrait">Hochformat</option>
+            <option value="landscape">Querformat</option>
+          </select>
+        </label>
+
+        <div id="opt-free-margins-box" class="opt-margins-box">
+          <div class="sm-hours-row">
+            <label class="field-row" for="opt-margin-inside">
+              <span id="lbl-margin-inside">Links</span>
+              <input id="opt-margin-inside" class="field-control field-number" type="number" min="0" max="100" step="1" value="25" />
+            </label>
+            <label class="field-row" for="opt-margin-outside">
+              <span id="lbl-margin-outside">Rechts</span>
+              <input id="opt-margin-outside" class="field-control field-number" type="number" min="0" max="100" step="1" value="20" />
+            </label>
+          </div>
+          <div class="sm-hours-row">
+            <label class="field-row" for="opt-margin-top">
+              <span>Oben</span>
+              <input id="opt-margin-top" class="field-control field-number" type="number" min="0" max="100" step="1" value="25" />
+            </label>
+            <label class="field-row" for="opt-margin-bottom">
+              <span>Unten</span>
+              <input id="opt-margin-bottom" class="field-control field-number" type="number" min="0" max="100" step="1" value="25" />
+            </label>
+          </div>
+          <label id="opt-binding-corr-row" class="field-row" for="opt-binding-corr" hidden>
+            <span>Bindekorrektur (mm)</span>
+            <input id="opt-binding-corr" class="field-control field-number" type="number" min="0" max="30" step="0.5" value="0" />
+          </label>
+        </div>
+
+        <div id="opt-din5008-box" class="opt-din5008-box" hidden>
+          <div class="field-hint">DIN-5008-Normschutz aktiv (Anschriftenfeld geschützt).</div>
+          <label class="field-row" for="opt-din-form">
+            <span>Briefform</span>
+            <select id="opt-din-form" class="field-control sm-select-compact">
+              <option value="B">Form B (Standard)</option>
+              <option value="A">Form A (hochgesetzt)</option>
+            </select>
+          </label>
+          <label class="check-row">
+            <input id="opt-din-fold-marks" type="checkbox" checked />
+            <span>Falz- &amp; Lochmarken</span>
+          </label>
+          <label class="field-row" for="opt-din-footer">
+            <span>Fußzeilenhöhe (mm)</span>
+            <input id="opt-din-footer" class="field-control field-number" type="number" min="15" max="60" step="1" value="20" />
+          </label>
+          <label class="check-row">
+            <input id="opt-din-unlock" type="checkbox" />
+            <span>Norm-Sperre aufheben</span>
+          </label>
+        </div>
+
+        <label class="field-row" for="opt-par-style">
+          <span>Absatzstil</span>
+          <select id="opt-par-style" class="field-control sm-select-compact">
+            <option value="halfskip">Absatzabstand</option>
+            <option value="indent">Erstzeileneinzug</option>
+          </select>
+        </label>
+        <label class="check-row">
+          <input id="opt-oldstyle" type="checkbox" />
+          <span>Mediävalziffern (Fließtext)</span>
+        </label>
+        <label class="check-row">
+          <input id="opt-pure-black" type="checkbox" />
+          <span>Reines Druckschwarz (CMYK K100)</span>
+        </label>
+
+        <div class="action-grid" style="margin-top: 6px;">
+          <button id="btn-layout-reset" class="btn sm-btn" type="button">Preset-Standard</button>
+          <button id="btn-layout-persist" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm-Kopfzeile sichern">Dauerhaft sichern</button>
+        </div>
+        <button id="btn-open-resources" class="btn sm-btn btn-full" type="button" style="margin-top: 6px;">
+          Ressourcen verwalten…
+        </button>
       </section>
 
       <section class="drawer-section drawer-footer">
@@ -845,6 +954,76 @@
           <button id="csv-btn-cancel" class="btn" type="button">Abbrechen</button>
           <button id="csv-btn-save" class="btn btn-primary" type="button">Als UTF-8 CSV speichern</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Ressourcen-Manager-Modal (Opt-in & SHA-256-geprüft) -->
+    <div id="resources-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Ressourcen verwalten">
+        <div class="csv-modal-header">
+          <div>
+            <h2 class="drawer-title">Ressourcen-Manager</h2>
+            <div class="field-hint">Opt-in-Download mit SHA-256-Prüfung &amp; Zip-Slip-Schutz.</div>
+          </div>
+          <button id="resources-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div id="resources-tabs" class="ws-tabs" role="tablist"></div>
+        <div id="resources-list" class="res-list"></div>
+        <div class="csv-modal-footer">
+          <button id="resources-btn-refresh" class="btn sm-btn" type="button">Aktualisieren</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Snapshots / Versionen-Modal -->
+    <div id="snapshots-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Snapshots und Versionen">
+        <div class="csv-modal-header">
+          <div>
+            <h2 class="drawer-title">Snapshots / Versionen</h2>
+            <div class="field-hint">Lokale Sicherungen unter <code>.snapshots/</code>. Vor jedem Zurückspielen wird automatisch gesichert.</div>
+          </div>
+          <button id="snapshots-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="snap-grid">
+          <div class="snap-col">
+            <div class="section-label">Stände</div>
+            <div id="snapshots-list" class="snap-list"></div>
+          </div>
+          <div class="snap-col">
+            <div class="section-label">Dateien im Snapshot</div>
+            <div id="snapshots-files" class="snap-files"></div>
+          </div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="snapshots-btn-create" class="btn sm-btn" type="button">Jetzt Snapshot erstellen</button>
+          <button id="snapshots-btn-restore-all" class="btn sm-btn btn-danger" type="button">Gesamtes Projekt wiederherstellen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Projektweites Suchen & Ersetzen (Strg+Umschalt+H) -->
+    <div id="project-search-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Projektweit suchen und ersetzen">
+        <div class="csv-modal-header">
+          <div>
+            <h2 class="drawer-title">Projektweit suchen &amp; ersetzen</h2>
+            <div id="proj-search-status" class="field-hint">Alle Kapiteldateien durchsuchen (Strg+Umschalt+H).</div>
+          </div>
+          <button id="proj-search-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="psearch-form">
+          <input id="proj-search-query" class="field-control sm-input" type="text" placeholder="Suchbegriff oder Regex…" />
+          <input id="proj-search-replace" class="field-control sm-input" type="text" placeholder="Ersetzen durch…" />
+          <div class="psearch-flags">
+            <label class="check-row"><input id="proj-search-case" class="sm-checkbox" type="checkbox" /><span>Groß/Klein</span></label>
+            <label class="check-row"><input id="proj-search-regex" class="sm-checkbox" type="checkbox" /><span>Regex</span></label>
+            <label class="check-row"><input id="proj-search-notes" class="sm-checkbox" type="checkbox" /><span>Inkl. Notizen</span></label>
+            <button id="proj-search-btn-run" class="btn sm-btn btn-primary" type="button">Suchen</button>
+            <button id="proj-search-btn-replace" class="btn sm-btn btn-danger" type="button">Alle ersetzen</button>
+          </div>
+        </div>
+        <div id="proj-search-results" class="psearch-results"></div>
       </div>
     </div>
 

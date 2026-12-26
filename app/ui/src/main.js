@@ -11,6 +11,7 @@ import {
   createProjectFolder,
   deleteNote,
   exportPdf,
+  exportProjectZip,
   getAssetBaseUrl,
   getAtmosphereSettings,
   getDataDirInfo,
@@ -21,6 +22,7 @@ import {
   getUiSettings,
   importCsv,
   importImage,
+  importProjectZip,
   isTauriRuntime,
   listNotes,
   listPlugins,
@@ -35,9 +37,11 @@ import {
   pickImageFiles,
   pickNewProjectDir,
   pickOpenFile,
+  pickOpenZip,
   pickProjectDir,
   pickSaveFile,
   pickSavePdf,
+  pickSaveZip,
   readCsvFull,
   readCsvPreview,
   readNote,
@@ -51,6 +55,7 @@ import {
   saveAtmosphereSettings,
   saveEditorSettings,
   saveManuscriptFile,
+  saveProjectSettings,
   saveRulerButtons,
   saveThemeScheduleSettings,
   saveUiSettings,
@@ -81,6 +86,7 @@ import {
   serializeTable,
 } from "./editor/prosaBlocks.js";
 import { setupDeskDecor } from "./desk.js";
+import { parseDocHeader, upsertDocHeader } from "./editor/docHeader.js";
 import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
@@ -98,8 +104,11 @@ import {
   renderStatsBar,
 } from "./ui/outlineAndStats.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
+import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
 import { setupPromptModal } from "./ui/promptModal.js";
+import { setupResourcesModal } from "./ui/resourcesModal.js";
 import { setupRuler } from "./ui/ruler.js";
+import { setupSnapshotsModal } from "./ui/snapshotsModal.js";
 import { setupTableModal } from "./ui/tableModal.js";
 import { renderThemeGallery } from "./ui/themeGallery.js";
 import { setupTitlebar } from "./ui/titlebar.js";
@@ -218,6 +227,9 @@ let workshopsDrawer = null;
 let titlebar = null;
 let lockKeys = null;
 let autoTheme = null;
+let resourcesModal = null;
+let snapshotsModal = null;
+let projectSearchModal = null;
 let pendingPasteTable = null;
 let allowWindowClose = false;
 
@@ -1124,6 +1136,130 @@ function getSelectedPreset() {
   return state.presets.find((p) => p.id === state.selectedPresetId) || null;
 }
 
+function updateLayoutFormVisibility(preset = getSelectedPreset()) {
+  const twoSided = Boolean(document.getElementById("opt-two-sided")?.checked);
+  const paperVal = document.getElementById("opt-paper")?.value || "a4";
+  const isDin = preset?.page?.margin_mode === "din5008";
+  const dinUnlocked = Boolean(document.getElementById("opt-din-unlock")?.checked);
+
+  const customRow = document.getElementById("opt-custom-size-row");
+  if (customRow) customRow.hidden = paperVal !== "custom";
+
+  const insideLbl = document.getElementById("lbl-margin-inside");
+  const outsideLbl = document.getElementById("lbl-margin-outside");
+  if (insideLbl) insideLbl.textContent = twoSided ? "Innen" : "Links";
+  if (outsideLbl) outsideLbl.textContent = twoSided ? "Außen" : "Rechts";
+
+  const corrRow = document.getElementById("opt-binding-corr-row");
+  if (corrRow) corrRow.hidden = !twoSided;
+
+  const dinBox = document.getElementById("opt-din5008-box");
+  if (dinBox) dinBox.hidden = !isDin;
+
+  const freeBox = document.getElementById("opt-free-margins-box");
+  if (freeBox) freeBox.hidden = isDin && !dinUnlocked;
+}
+
+function parseMm(raw, fallback) {
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  const n = parseFloat(String(raw).replace(/mm$/i, "").trim());
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function collectLayoutOverridesFromForm() {
+  const fontSizeVal = parseFloat(document.getElementById("opt-font-size")?.value);
+  const paperVal = document.getElementById("opt-paper")?.value || "a4";
+  const wVal = parseFloat(document.getElementById("opt-width-mm")?.value);
+  const hVal = parseFloat(document.getElementById("opt-height-mm")?.value);
+  return {
+    font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
+    chapter_start: document.getElementById("opt-chapter-start")?.value,
+    header_mode: document.getElementById("opt-header-mode")?.value,
+    caption_size: document.getElementById("opt-caption-size")?.value,
+    caption_italic: document.getElementById("opt-caption-italic")?.checked,
+    justify: document.getElementById("opt-justify")?.checked,
+    two_sided: document.getElementById("opt-two-sided")?.checked,
+    paper: paperVal,
+    width_mm: paperVal === "custom" && Number.isFinite(wVal) ? wVal : undefined,
+    height_mm: paperVal === "custom" && Number.isFinite(hVal) ? hVal : undefined,
+    orientation: document.getElementById("opt-orientation")?.value || "portrait",
+    margin_inside_mm: parseMm(document.getElementById("opt-margin-inside")?.value, 25),
+    margin_outside_mm: parseMm(document.getElementById("opt-margin-outside")?.value, 20),
+    margin_top_mm: parseMm(document.getElementById("opt-margin-top")?.value, 25),
+    margin_bottom_mm: parseMm(document.getElementById("opt-margin-bottom")?.value, 25),
+    binding_correction_mm: parseMm(document.getElementById("opt-binding-corr")?.value, 0),
+    par_style: document.getElementById("opt-par-style")?.value || "halfskip",
+    oldstyle_figures: Boolean(document.getElementById("opt-oldstyle")?.checked),
+    pure_black_text: Boolean(document.getElementById("opt-pure-black")?.checked),
+    din5008_form: document.getElementById("opt-din-form")?.value || "B",
+    din5008_fold_marks: Boolean(document.getElementById("opt-din-fold-marks")?.checked),
+    din5008_footer_mm: parseMm(document.getElementById("opt-din-footer")?.value, 20),
+    din5008_unlock_margins: Boolean(document.getElementById("opt-din-unlock")?.checked),
+  };
+}
+
+function applyProjectOverridesToForm(ov) {
+  if (!ov) return;
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val !== undefined && val !== null && val !== "") el.value = String(val);
+  };
+  const setCheck = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && typeof val === "boolean") el.checked = val;
+  };
+  if (ov.paper) setVal("opt-paper", ov.paper);
+  if (ov.width) setVal("opt-width-mm", parseMm(ov.width, 170));
+  if (ov.height) setVal("opt-height-mm", parseMm(ov.height, 240));
+  if (ov.orientation) setVal("opt-orientation", ov.orientation);
+  if (ov.binding === "two-sided") setCheck("opt-two-sided", true);
+  else if (ov.binding === "one-sided") setCheck("opt-two-sided", false);
+  if (ov.margin_inside) setVal("opt-margin-inside", parseMm(ov.margin_inside, 25));
+  if (ov.margin_outside) setVal("opt-margin-outside", parseMm(ov.margin_outside, 20));
+  if (ov.margin_top) setVal("opt-margin-top", parseMm(ov.margin_top, 25));
+  if (ov.margin_bottom) setVal("opt-margin-bottom", parseMm(ov.margin_bottom, 25));
+  if (ov.binding_correction) setVal("opt-binding-corr", parseMm(ov.binding_correction, 0));
+  if (ov.font_size) setVal("opt-font-size", parseFloat(String(ov.font_size)));
+  if (ov.paragraph_style) setVal("opt-par-style", ov.paragraph_style === "spacing" ? "halfskip" : ov.paragraph_style);
+  setCheck("opt-oldstyle", ov.oldstyle_figures);
+  setCheck("opt-pure-black", ov.pure_black_text);
+  if (ov.din5008_form) setVal("opt-din-form", ov.din5008_form);
+  setCheck("opt-din-fold-marks", ov.din5008_fold_marks);
+  setCheck("opt-din-unlock", ov.din5008_unlock_margins);
+  if (ov.din5008_footer) setVal("opt-din-footer", parseMm(ov.din5008_footer, 20));
+  updateLayoutFormVisibility(getSelectedPreset());
+}
+
+function applyDocHeaderToForm(content) {
+  const hdr = parseDocHeader(content);
+  if (!hdr) return;
+  if (hdr.preset && state.presets.some((p) => p.id === hdr.preset)) {
+    state.selectedPresetId = hdr.preset;
+    const sel = document.getElementById("preset-select");
+    if (sel) sel.value = hdr.preset;
+    applyPresetDefaultsToForm(getSelectedPreset());
+  }
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val) el.value = val;
+  };
+  if (hdr.paper) setVal("opt-paper", hdr.paper);
+  if (hdr.orientation) setVal("opt-orientation", hdr.orientation);
+  if (hdr.binding === "two-sided") document.getElementById("opt-two-sided").checked = true;
+  else if (hdr.binding === "one-sided") document.getElementById("opt-two-sided").checked = false;
+  if (hdr.font_size) setVal("opt-font-size", String(parseFloat(hdr.font_size)));
+  if (hdr.margin) {
+    const parts = hdr.margin.split(",").map((s) => parseMm(s, NaN));
+    if (parts.length === 4 && parts.every(Number.isFinite)) {
+      setVal("opt-margin-inside", String(parts[0]));
+      setVal("opt-margin-outside", String(parts[1]));
+      setVal("opt-margin-top", String(parts[2]));
+      setVal("opt-margin-bottom", String(parts[3]));
+    }
+  }
+  updateLayoutFormVisibility(getSelectedPreset());
+}
+
 function applyPresetDefaultsToForm(preset) {
   const desc = document.getElementById("preset-description");
   if (!preset) {
@@ -1139,6 +1275,31 @@ function applyPresetDefaultsToForm(preset) {
     preset.typography.caption_italic !== false;
   document.getElementById("opt-justify").checked = Boolean(preset.typography.justify);
   document.getElementById("opt-two-sided").checked = Boolean(preset.page.two_sided);
+
+  const paperKey =
+    preset.page.paper === "custom" && preset.page.width_mm === 170 && preset.page.height_mm === 240
+      ? "170x240mm"
+      : preset.page.paper === "custom" && preset.page.width_mm === 120 && preset.page.height_mm === 190
+        ? "120x190mm"
+        : preset.page.paper || "a4";
+  const paperEl = document.getElementById("opt-paper");
+  if (paperEl) paperEl.value = paperKey;
+  if (preset.page.width_mm) document.getElementById("opt-width-mm").value = String(preset.page.width_mm);
+  if (preset.page.height_mm) document.getElementById("opt-height-mm").value = String(preset.page.height_mm);
+  document.getElementById("opt-orientation").value = preset.page.orientation || "portrait";
+  document.getElementById("opt-margin-inside").value = String(preset.page.margin_inside_mm ?? 25);
+  document.getElementById("opt-margin-outside").value = String(preset.page.margin_outside_mm ?? 20);
+  document.getElementById("opt-margin-top").value = String(preset.page.margin_top_mm ?? 25);
+  document.getElementById("opt-margin-bottom").value = String(preset.page.margin_bottom_mm ?? 25);
+  document.getElementById("opt-binding-corr").value = String(preset.page.binding_correction_mm ?? 0);
+  document.getElementById("opt-par-style").value = preset.typography.par_style || "halfskip";
+  document.getElementById("opt-oldstyle").checked = Boolean(preset.typography.oldstyle_figures);
+  document.getElementById("opt-pure-black").checked = Boolean(preset.typography.pure_black_text);
+  document.getElementById("opt-din-form").value = preset.page.din5008_form || "B";
+  document.getElementById("opt-din-fold-marks").checked = preset.page.din5008_fold_marks !== false;
+  document.getElementById("opt-din-footer").value = String(preset.page.din5008_footer_mm ?? 20);
+  document.getElementById("opt-din-unlock").checked = false;
+  updateLayoutFormVisibility(preset);
 }
 
 async function ensureActiveProjectDir() {
@@ -1337,6 +1498,7 @@ async function handleOpenSpecificFile(path, { checkDirty = false, clearProject =
     findBar?.refresh();
     if (clearProject) notesDrawer?.refresh();
     if (!state.project) {
+      applyDocHeaderToForm(opened.content);
       trackRecent("file", opened.path, opened.name);
     }
     editorView.focus();
@@ -1364,13 +1526,17 @@ async function handleOpenProjectByPath(dirOrManifest) {
     const project = await openProjectFolder(dirOrManifest);
     state.project = project;
 
+    const projPreset = project.layout?.preset || project.meta.default_preset;
     if (
-      project.meta.default_preset &&
-      state.presets.some((p) => p.id === project.meta.default_preset)
+      projPreset &&
+      state.presets.some((p) => p.id === projPreset)
     ) {
-      state.selectedPresetId = project.meta.default_preset;
+      state.selectedPresetId = projPreset;
       document.getElementById("preset-select").value = state.selectedPresetId;
       applyPresetDefaultsToForm(getSelectedPreset());
+    }
+    if (project.layout?.overrides) {
+      applyProjectOverridesToForm(project.layout.overrides);
     }
 
     if (project.chapters.length > 0) {
@@ -1408,7 +1574,7 @@ async function handleNewProject() {
   const dir = await pickNewProjectDir();
   if (!dir) return;
   try {
-    const project = await createProjectFolder(dir, info.title, info.author, info.defaultPreset);
+    const project = await createProjectFolder(dir, info.title, info.author, info.template || "roman", info.defaultPreset);
     state.project = project;
     if (project.chapters.length > 0) {
       await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
@@ -1532,6 +1698,118 @@ async function handleSaveFile({ silent = false } = {}) {
   }
 }
 
+async function handleExportProjectZip() {
+  if (!isTauriRuntime()) {
+    showToast("ZIP-Export ist nur in der Desktop-App verfügbar.", true);
+    return;
+  }
+  if (!state.project?.root_dir) {
+    showToast("Bitte zuerst ein Projekt öffnen.", true);
+    return;
+  }
+  const safeName = (state.project.meta.title || "projekt").replace(/[^\p{L}\p{N}_-]+/gu, "_");
+  const targetZip = await pickSaveZip(`${safeName}.zip`);
+  if (!targetZip) return;
+  try {
+    const summary = await exportProjectZip(state.project.root_dir, targetZip);
+    showToast(`Projekt archiviert (${summary.file_count} Dateien).`);
+  } catch (err) {
+    showToast(`ZIP-Export fehlgeschlagen: ${err}`, true);
+  }
+}
+
+async function handleImportProjectZip() {
+  if (!isTauriRuntime()) {
+    showToast("ZIP-Import ist nur in der Desktop-App verfügbar.", true);
+    return;
+  }
+  if (!(await confirmDiscardOrSave())) return;
+  const zipPath = await pickOpenZip();
+  if (!zipPath) return;
+  const targetDir = await pickNewProjectDir();
+  if (!targetDir) return;
+  try {
+    const project = await importProjectZip(zipPath, targetDir);
+    state.project = project;
+    const projPreset = project.layout?.preset || project.meta.default_preset;
+    if (projPreset && state.presets.some((p) => p.id === projPreset)) {
+      state.selectedPresetId = projPreset;
+      document.getElementById("preset-select").value = state.selectedPresetId;
+      applyPresetDefaultsToForm(getSelectedPreset());
+    }
+    if (project.layout?.overrides) {
+      applyProjectOverridesToForm(project.layout.overrides);
+    }
+    if (project.chapters.length > 0) {
+      await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
+    } else {
+      renderChapterList();
+    }
+    notesDrawer?.refresh();
+    trackRecent("project", project.root_dir, project.meta.title);
+    showToast(`Projekt importiert: ${project.meta.title}`);
+  } catch (err) {
+    showToast(`ZIP-Import fehlgeschlagen: ${err}`, true);
+  }
+}
+
+async function handlePersistLayoutSettings() {
+  const ov = collectLayoutOverridesFromForm();
+  const presetId = state.selectedPresetId || "artikel_a4";
+
+  if (state.project?.manifest_path && isTauriRuntime()) {
+    try {
+      const layout = {
+        preset: presetId,
+        overrides: {
+          paper: ov.paper,
+          width: ov.width_mm ? `${ov.width_mm}mm` : undefined,
+          height: ov.height_mm ? `${ov.height_mm}mm` : undefined,
+          orientation: ov.orientation,
+          binding: ov.two_sided ? "two-sided" : "one-sided",
+          margin_inside: `${ov.margin_inside_mm}mm`,
+          margin_outside: `${ov.margin_outside_mm}mm`,
+          margin_top: `${ov.margin_top_mm}mm`,
+          margin_bottom: `${ov.margin_bottom_mm}mm`,
+          binding_correction: `${ov.binding_correction_mm}mm`,
+          font_size: ov.font_size_pt ? `${ov.font_size_pt}pt` : undefined,
+          paragraph_style: ov.par_style,
+          oldstyle_figures: ov.oldstyle_figures,
+          pure_black_text: ov.pure_black_text,
+          din5008_form: ov.din5008_form,
+          din5008_fold_marks: ov.din5008_fold_marks,
+          din5008_unlock_margins: ov.din5008_unlock_margins,
+          din5008_footer: `${ov.din5008_footer_mm}mm`,
+        },
+      };
+      state.project = await saveProjectSettings({
+        manifestPath: state.project.manifest_path,
+        layout,
+      });
+      showToast("Layout-Einstellungen in projekt.toml gespeichert.");
+    } catch (err) {
+      showToast(`Speichern fehlgeschlagen: ${err}`, true);
+    }
+    return;
+  }
+
+  // Ebene 2: Loses Einzeldokument -> `// @sm ...` in Zeile 1
+  if (!editorView) return;
+  const docText = editorView.state.doc.toString();
+  const nextText = upsertDocHeader(docText, {
+    preset: presetId,
+    paper: ov.paper,
+    orientation: ov.orientation,
+    binding: ov.two_sided ? "two-sided" : "one-sided",
+    margin: `${ov.margin_inside_mm}mm,${ov.margin_outside_mm}mm,${ov.margin_top_mm}mm,${ov.margin_bottom_mm}mm`,
+    font_size: ov.font_size_pt ? `${ov.font_size_pt}pt` : "",
+  });
+  editorView.dispatch({
+    changes: { from: 0, to: editorView.state.doc.length, insert: nextText },
+  });
+  showToast("Layout als // @sm-Kopfzeile im Dokument gespeichert.");
+}
+
 async function handleExportPdf() {
   if (!isTauriRuntime()) {
     showToast("PDF-Export ist nur in der Desktop-App (Tauri) verfügbar.", true);
@@ -1557,15 +1835,8 @@ async function handleExportPdf() {
   btn.textContent = "Exportiere…";
 
   try {
-    const fontSizeVal = parseFloat(document.getElementById("opt-font-size").value);
     const overrides = {
-      font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
-      chapter_start: document.getElementById("opt-chapter-start").value,
-      header_mode: document.getElementById("opt-header-mode").value,
-      caption_size: document.getElementById("opt-caption-size").value,
-      caption_italic: document.getElementById("opt-caption-italic").checked,
-      justify: document.getElementById("opt-justify").checked,
-      two_sided: document.getElementById("opt-two-sided").checked,
+      ...collectLayoutOverridesFromForm(),
       title:
         scope === "project" ? state.project?.meta.title : state.fileName.replace(/\.typ$/i, ""),
     };
@@ -1705,6 +1976,11 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.newProject", title: "Neues Projekt anlegen…", run: handleNewProject });
   pluginHost.registerCoreCommand({ id: "core.openFile", title: "Datei öffnen…", shortcut: "Mod-O", run: handleOpenFile });
   pluginHost.registerCoreCommand({ id: "core.openProject", title: "Projekt öffnen…", run: handleOpenProject });
+  pluginHost.registerCoreCommand({ id: "core.resources", title: "Ressourcen verwalten…", run: () => resourcesModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.snapshots", title: "Snapshots / Versionen…", run: () => snapshotsModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.projectSearch", title: "Projektweit suchen & ersetzen", shortcut: "Mod-Shift-H", run: () => projectSearchModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.exportProjectZip", title: "Projekt als .zip exportieren…", run: handleExportProjectZip });
+  pluginHost.registerCoreCommand({ id: "core.importProjectZip", title: "Projekt aus .zip importieren…", run: handleImportProjectZip });
   pluginHost.registerCoreCommand({ id: "core.addChapter", title: "Kapitel hinzufügen…", run: handleAddChapter });
   pluginHost.registerCoreCommand({ id: "core.saveFile", title: "Speichern", shortcut: "Mod-S", run: handleSaveFile });
   pluginHost.registerCoreCommand({ id: "core.find", title: "Suchen", shortcut: "Mod-F", run: () => findBar?.open({ withReplace: false }) });
@@ -2051,6 +2327,39 @@ async function init() {
     notify: showToast,
   });
 
+  resourcesModal = setupResourcesModal({
+    notify: showToast,
+  });
+
+  snapshotsModal = setupSnapshotsModal({
+    getProjectDir: () => state.project?.root_dir || null,
+    promptModal,
+    notify: showToast,
+    onRestored: () => {
+      if (state.filePath) {
+        handleOpenSpecificFile(state.filePath, { checkDirty: false });
+      }
+    },
+  });
+
+  projectSearchModal = setupProjectSearchModal({
+    getManifestPath: () => state.project?.manifest_path || null,
+    promptModal,
+    notify: showToast,
+    onJumpToMatch: async (match) => {
+      if (!match?.abs_path) return;
+      if (match.abs_path !== state.filePath) {
+        await handleOpenSpecificFile(match.abs_path, { checkDirty: true });
+      }
+      jumpToEditorPos(editorView, match.char_start, match.char_end, { focus: true });
+    },
+    onReplaced: async () => {
+      if (state.filePath) {
+        await handleOpenSpecificFile(state.filePath, { checkDirty: false });
+      }
+    },
+  });
+
   pluginHost = createPluginHost({
     createEditorFacade: (track) => createEditorFacade(editorView, blockWidgetRegistry, track),
     drawers,
@@ -2099,7 +2408,11 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         findBar?.open({ withReplace: false });
-      } else if (mod && !event.altKey && key === "h") {
+      } else if (mod && !event.altKey && event.shiftKey && key === "h") {
+        event.preventDefault();
+        event.stopPropagation();
+        projectSearchModal?.open();
+      } else if (mod && !event.altKey && !event.shiftKey && key === "h") {
         event.preventDefault();
         event.stopPropagation();
         findBar?.open({ withReplace: true });
@@ -2157,6 +2470,19 @@ async function init() {
 
   document.getElementById("btn-new-file").addEventListener("click", handleNewFile);
   document.getElementById("btn-new-project").addEventListener("click", handleNewProject);
+  document.getElementById("btn-snapshots")?.addEventListener("click", () => snapshotsModal?.open());
+  document.getElementById("btn-project-search")?.addEventListener("click", () => projectSearchModal?.open());
+  document.getElementById("btn-export-zip")?.addEventListener("click", handleExportProjectZip);
+  document.getElementById("btn-import-zip")?.addEventListener("click", handleImportProjectZip);
+  document.getElementById("btn-open-resources")?.addEventListener("click", () => resourcesModal?.open());
+  document.getElementById("btn-layout-reset")?.addEventListener("click", () => {
+    applyPresetDefaultsToForm(getSelectedPreset());
+    showToast("Preset-Standardwerte wiederhergestellt.");
+  });
+  document.getElementById("btn-layout-persist")?.addEventListener("click", handlePersistLayoutSettings);
+  document.getElementById("opt-two-sided")?.addEventListener("change", () => updateLayoutFormVisibility());
+  document.getElementById("opt-paper")?.addEventListener("change", () => updateLayoutFormVisibility());
+  document.getElementById("opt-din-unlock")?.addEventListener("change", () => updateLayoutFormVisibility());
   document.getElementById("btn-add-chapter").addEventListener("click", handleAddChapter);
   document.getElementById("btn-save-file").addEventListener("click", () => handleSaveFile());
   document.getElementById("btn-open-file").addEventListener("click", handleOpenFile);

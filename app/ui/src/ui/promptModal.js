@@ -131,6 +131,24 @@ export function setupPromptModal() {
           authorInput.className = "field-control";
           authorInput.placeholder = "z. B. Erika Beispiel";
 
+          const tplLbl = document.createElement("label");
+          tplLbl.className = "field-label";
+          tplLbl.textContent = "Projekt-Vorlage";
+          const tplSelect = document.createElement("select");
+          tplSelect.className = "field-control";
+          const templates = [
+            { id: "roman", label: "Roman / Belletristik", preset: "taschenbuch" },
+            { id: "sachbuch", label: "Sachbuch / Fachbuch", preset: "sachbuch" },
+            { id: "jahrbuch", label: "Jahrbuch / Sammelband", preset: "jahrbuch" },
+            { id: "brief", label: "Brief / Einzelmappe (DIN 5008)", preset: "brief_din5008" },
+          ];
+          for (const t of templates) {
+            const opt = document.createElement("option");
+            opt.value = t.id;
+            opt.textContent = t.label;
+            tplSelect.append(opt);
+          }
+
           const presetLbl = document.createElement("label");
           presetLbl.className = "field-label";
           presetLbl.textContent = "Standard-Layout-Preset";
@@ -146,10 +164,18 @@ export function setupPromptModal() {
             presetSelect.value = defaultPresetId;
           }
 
-          container.append(titleLbl, titleInput, authorLbl, authorInput, presetLbl, presetSelect);
+          tplSelect.addEventListener("change", () => {
+            const found = templates.find((t) => t.id === tplSelect.value);
+            if (found && presets.some((p) => p.id === found.preset)) {
+              presetSelect.value = found.preset;
+            }
+          });
+
+          container.append(titleLbl, titleInput, authorLbl, authorInput, tplLbl, tplSelect, presetLbl, presetSelect);
           return () => ({
             title: titleInput.value.trim(),
             author: authorInput.value.trim(),
+            template: tplSelect.value || "roman",
             defaultPreset: presetSelect.value || "taschenbuch",
           });
         },

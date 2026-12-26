@@ -12,21 +12,30 @@ use audio_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    add_project_chapter, compile_inline, compile_staged, create_project as core_create_project,
-    delete_note as core_delete_note, import_csv as core_import_csv,
-    import_image as core_import_image, list_notes as core_list_notes, load_presets_from_dir,
-    load_project, load_settings, load_theme_css as core_load_theme_css,
-    move_project_chapter, push_recent_item, read_csv_full as core_read_csv_full,
+    add_project_chapter, compile_inline, compile_staged,
+    create_snapshot as core_create_snapshot, create_project_with_template,
+    delete_note as core_delete_note, export_project_zip as core_export_project_zip,
+    import_csv as core_import_csv, import_image as core_import_image,
+    import_project_zip as core_import_project_zip, install_verified_resource_from_file,
+    list_notes as core_list_notes, list_resources_with_status,
+    list_snapshot_files as core_list_snapshot_files, list_snapshots as core_list_snapshots,
+    load_presets_from_dir, load_project, load_resource_manifest, load_settings,
+    load_theme_css as core_load_theme_css, maybe_create_auto_snapshot, move_project_chapter,
+    push_recent_item, read_csv_full as core_read_csv_full,
     read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
     read_plugin_config as core_read_plugin_config, remove_project_chapter,
-    rename_note as core_rename_note, rename_project_chapter, rewrite_theme_css_urls,
-    save_settings, scan_plugins, scan_themes, to_typst_root_relative,
-    write_csv_full as core_write_csv_full, write_manuscript, write_note as core_write_note,
-    write_plugin_config as core_write_plugin_config, AtmosphereSettings, CompileRequest, CsvData,
-    CsvPreview, DiscoveredTheme, EditorSettings, ExportOverrides, LoadedProject, NoteEntry, Preset,
-    ProjectMeta, RecentEntry, RulerButtonsSettings, StagedCompileRequest, ThemeAtmosphere,
-    ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, TypstCompiler, UiSettings,
-    NOTES_DIR_NAME,
+    remove_resource as core_remove_resource, rename_note as core_rename_note,
+    rename_project_chapter, replace_in_project as core_replace_in_project,
+    restore_snapshot as core_restore_snapshot, rewrite_theme_css_urls, save_settings,
+    scan_plugins, scan_themes, search_project as core_search_project, to_typst_root_relative,
+    update_project_settings, write_csv_full as core_write_csv_full, write_manuscript,
+    write_note as core_write_note, write_plugin_config as core_write_plugin_config,
+    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DiscoveredTheme, EditorSettings,
+    ExportOverrides, LoadedProject, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
+    ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectReplaceResult, ProjectSearchOptions,
+    ProjectUiConfig, RecentEntry, ResourceStatusDto, RulerButtonsSettings, SnapshotInfo,
+    StagedCompileRequest, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler,
+    ThemeSettings, TypstCompiler, UiSettings, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
 };
 
 use crate::paths::{
@@ -55,6 +64,19 @@ pub struct ProjectDto {
     pub manifest_path: String,
     pub meta: ProjectMeta,
     pub chapters: Vec<ChapterDto>,
+    pub layout: ProjectLayout,
+    pub bibliography: ProjectBibliography,
+    pub footnotes: ProjectFootnotes,
+    pub project_ui: ProjectUiConfig,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ResourceProgressPayload {
+    id: String,
+    downloaded_bytes: u64,
+    total_bytes: u64,
+    percent: f32,
+    stage: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -179,14 +201,38 @@ pub fn open_file(
 
 #[tauri::command]
 pub fn save_file(
+    app: tauri::AppHandle,
     state: tauri::State<'_, ActiveRootState>,
     path: String,
     content: String,
 ) -> Result<(), String> {
     let p = PathBuf::from(&path);
     write_manuscript(p.as_path(), &content).map_err(|e| e.to_string())?;
-    if let Some(parent) = p.parent() {
-        update_active_root(&state, Some(parent.to_path_buf()));
+    let active_root = if let Some(parent) = p.parent() {
+        let dir = parent.to_path_buf();
+        update_active_root(&state, Some(dir.clone()));
+        Some(dir)
+    } else {
+        None
+    };
+
+    // Rotierender Auto-Snapshot, falls Datei zu einem Projekt gehört (non-fatal)
+    if let Some(dir) = active_root {
+        let proj_dir = if dir.join(PROJECT_MANIFEST_NAME).is_file() {
+            Some(dir)
+        } else {
+            dir.parent()
+                .filter(|pp| pp.join(PROJECT_MANIFEST_NAME).is_file())
+                .map(PathBuf::from)
+        };
+        if let Some(project_root) = proj_dir {
+            if let Ok(data_dir) = resolve_data_dir(&app) {
+                let settings = load_settings(&data_dir.path).unwrap_or_default();
+                let interval = (settings.editor.snapshot_min_interval_min as u64).max(1) * 60;
+                let max_keep = (settings.editor.snapshot_max_count as usize).max(1);
+                let _ = maybe_create_auto_snapshot(&project_root, interval, max_keep);
+            }
+        }
     }
     Ok(())
 }
@@ -206,6 +252,10 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
         manifest_path: loaded.manifest_path.to_string_lossy().into_owned(),
         meta: loaded.manifest.project,
         chapters,
+        layout: loaded.manifest.layout,
+        bibliography: loaded.manifest.bibliography,
+        footnotes: loaded.manifest.footnotes,
+        project_ui: loaded.manifest.project_ui,
     })
 }
 
@@ -225,16 +275,40 @@ pub fn create_project(
     dir_path: String,
     title: String,
     author: String,
+    template: Option<String>,
     default_preset: Option<String>,
 ) -> Result<ProjectDto, String> {
-    let loaded = core_create_project(
+    let tpl = template.as_deref().unwrap_or("roman");
+    let loaded = create_project_with_template(
         PathBuf::from(&dir_path).as_path(),
         &title,
         &author,
+        tpl,
         default_preset.as_deref(),
     )
     .map_err(|e| e.to_string())?;
     update_active_root(&state, Some(loaded.root_dir.clone()));
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn save_project_settings(
+    manifest_path: String,
+    meta: Option<ProjectMeta>,
+    layout: Option<ProjectLayout>,
+    bibliography: Option<ProjectBibliography>,
+    footnotes: Option<ProjectFootnotes>,
+    project_ui: Option<ProjectUiConfig>,
+) -> Result<ProjectDto, String> {
+    let loaded = update_project_settings(
+        PathBuf::from(&manifest_path).as_path(),
+        meta,
+        layout,
+        bibliography,
+        footnotes,
+        project_ui,
+    )
+    .map_err(|e| e.to_string())?;
     project_to_dto(loaded)
 }
 
@@ -716,6 +790,216 @@ pub fn save_ruler_buttons(
     let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
     settings.ruler.buttons = buttons;
     save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_resources(app: tauri::AppHandle) -> Result<Vec<ResourceStatusDto>, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    list_resources_with_status(&assets_dir, &data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn download_resource(app: tauri::AppHandle, id: String) -> Result<String, String> {
+    use std::io::Write;
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    let manifest = load_resource_manifest(&assets_dir).map_err(|e| e.to_string())?;
+    let entry = manifest
+        .into_iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| format!("Unbekannte Ressource: '{id}'"))?;
+
+    if entry.sha256.chars().all(|c| c == '0') {
+        return Err(format!(
+            "Für '{}' ist in assets/resources.toml noch kein verifizierter SHA-256-Hash hinterlegt. Download aus Sicherheitsgründen gestoppt.",
+            entry.name
+        ));
+    }
+
+    let tmp_dir = data_dir.path.join(".downloads");
+    std::fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
+    let tmp_file = tmp_dir.join(format!("{}.part", entry.id));
+
+    let client = reqwest::Client::builder()
+        .build()
+        .map_err(|e| format!("HTTP-Client-Fehler: {e}"))?;
+    let mut resp = client
+        .get(&entry.url)
+        .send()
+        .await
+        .map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Server meldete HTTP {}.", resp.status()));
+    }
+    let total_bytes = resp.content_length().unwrap_or(entry.size_bytes);
+    let mut file = std::fs::File::create(&tmp_file).map_err(|e| e.to_string())?;
+    let mut downloaded = 0u64;
+
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("Download unterbrochen: {e}"))?
+    {
+        file.write_all(&chunk).map_err(|e| e.to_string())?;
+        downloaded += chunk.len() as u64;
+        let pct = if total_bytes > 0 {
+            ((downloaded as f32) / (total_bytes as f32)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let _ = app.emit(
+            "sm://resource-progress",
+            ResourceProgressPayload {
+                id: entry.id.clone(),
+                downloaded_bytes: downloaded,
+                total_bytes,
+                percent: pct,
+                stage: "downloading".to_string(),
+            },
+        );
+    }
+    drop(file);
+
+    let _ = app.emit(
+        "sm://resource-progress",
+        ResourceProgressPayload {
+            id: entry.id.clone(),
+            downloaded_bytes: downloaded,
+            total_bytes,
+            percent: 1.0,
+            stage: "verifying".to_string(),
+        },
+    );
+
+    let installed_dir = install_verified_resource_from_file(&entry, &tmp_file, &data_dir.path)
+        .map_err(|e| e.to_string())?;
+
+    let _ = app.emit(
+        "sm://resource-progress",
+        ResourceProgressPayload {
+            id: entry.id.clone(),
+            downloaded_bytes: downloaded,
+            total_bytes,
+            percent: 1.0,
+            stage: "done".to_string(),
+        },
+    );
+
+    Ok(installed_dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn remove_resource(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    core_remove_resource(&assets_dir, &data_dir.path, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_snapshots(project_dir: String) -> Result<Vec<SnapshotInfo>, String> {
+    core_list_snapshots(PathBuf::from(&project_dir).as_path()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_snapshot_files(
+    project_dir: String,
+    snapshot_id: String,
+) -> Result<Vec<String>, String> {
+    core_list_snapshot_files(PathBuf::from(&project_dir).as_path(), &snapshot_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_snapshot(
+    app: tauri::AppHandle,
+    project_dir: String,
+    reason: Option<String>,
+) -> Result<SnapshotInfo, String> {
+    let max_keep = resolve_data_dir(&app)
+        .ok()
+        .and_then(|d| load_settings(&d.path).ok())
+        .map(|s| s.editor.snapshot_max_count as usize)
+        .unwrap_or(20);
+    core_create_snapshot(
+        PathBuf::from(&project_dir).as_path(),
+        reason.as_deref().unwrap_or("manual"),
+        max_keep,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn restore_snapshot(
+    app: tauri::AppHandle,
+    project_dir: String,
+    snapshot_id: String,
+    single_file: Option<String>,
+) -> Result<SnapshotInfo, String> {
+    let max_keep = resolve_data_dir(&app)
+        .ok()
+        .and_then(|d| load_settings(&d.path).ok())
+        .map(|s| s.editor.snapshot_max_count as usize)
+        .unwrap_or(20);
+    core_restore_snapshot(
+        PathBuf::from(&project_dir).as_path(),
+        &snapshot_id,
+        single_file.as_deref(),
+        max_keep,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_project_zip(
+    project_dir: String,
+    target_zip: String,
+) -> Result<ZipSummary, String> {
+    core_export_project_zip(
+        PathBuf::from(&project_dir).as_path(),
+        PathBuf::from(&target_zip).as_path(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_project_zip(
+    state: tauri::State<'_, ActiveRootState>,
+    zip_path: String,
+    target_dir: String,
+) -> Result<ProjectDto, String> {
+    let loaded = core_import_project_zip(
+        PathBuf::from(&zip_path).as_path(),
+        PathBuf::from(&target_dir).as_path(),
+    )
+    .map_err(|e| e.to_string())?;
+    update_active_root(&state, Some(loaded.root_dir.clone()));
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn search_project(
+    manifest_path: String,
+    opts: ProjectSearchOptions,
+) -> Result<Vec<ProjectFileMatches>, String> {
+    let loaded = load_project(PathBuf::from(&manifest_path).as_path()).map_err(|e| e.to_string())?;
+    core_search_project(&loaded, &opts).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn replace_in_project(
+    app: tauri::AppHandle,
+    manifest_path: String,
+    opts: ProjectSearchOptions,
+    replacement: String,
+) -> Result<ProjectReplaceResult, String> {
+    let max_keep = resolve_data_dir(&app)
+        .ok()
+        .and_then(|d| load_settings(&d.path).ok())
+        .map(|s| s.editor.snapshot_max_count as usize)
+        .unwrap_or(20);
+    let loaded = load_project(PathBuf::from(&manifest_path).as_path()).map_err(|e| e.to_string())?;
+    core_replace_in_project(&loaded, &opts, &replacement, max_keep).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

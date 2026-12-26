@@ -17,8 +17,63 @@ export async function openProjectFolder(path) {
   return invoke("open_project", { path });
 }
 
-export async function createProjectFolder(dirPath, title, author, defaultPreset) {
-  return invoke("create_project", { dirPath, title, author, defaultPreset });
+export async function createProjectFolder(dirPath, title, author, template, defaultPreset) {
+  return invoke("create_project", { dirPath, title, author, template, defaultPreset });
+}
+
+export async function saveProjectSettings({ manifestPath, meta, layout, bibliography, footnotes, projectUi }) {
+  return invoke("save_project_settings", {
+    manifestPath,
+    meta: meta || null,
+    layout: layout || null,
+    bibliography: bibliography || null,
+    footnotes: footnotes || null,
+    projectUi: projectUi || null,
+  });
+}
+
+export async function listResources() {
+  return invoke("list_resources");
+}
+
+export async function downloadResource(id) {
+  return invoke("download_resource", { id });
+}
+
+export async function removeResource(id) {
+  return invoke("remove_resource", { id });
+}
+
+export async function listSnapshots(projectDir) {
+  return invoke("list_snapshots", { projectDir });
+}
+
+export async function listSnapshotFiles(projectDir, snapshotId) {
+  return invoke("list_snapshot_files", { projectDir, snapshotId });
+}
+
+export async function createSnapshot(projectDir, reason = "manual") {
+  return invoke("create_snapshot", { projectDir, reason });
+}
+
+export async function restoreSnapshot(projectDir, snapshotId, singleFile = null) {
+  return invoke("restore_snapshot", { projectDir, snapshotId, singleFile });
+}
+
+export async function exportProjectZip(projectDir, targetZip) {
+  return invoke("export_project_zip", { projectDir, targetZip });
+}
+
+export async function importProjectZip(zipPath, targetDir) {
+  return invoke("import_project_zip", { zipPath, targetDir });
+}
+
+export async function searchProject(manifestPath, opts) {
+  return invoke("search_project", { manifestPath, opts });
+}
+
+export async function replaceInProject(manifestPath, opts, replacement) {
+  return invoke("replace_in_project", { manifestPath, opts, replacement });
 }
 
 export async function addChapter(manifestPath, title) {
@@ -282,6 +337,25 @@ export async function pickSavePdf(defaultPath) {
   const selected = await saveDialog({
     defaultPath: defaultPath || "export.pdf",
     filters: [{ name: "PDF-Dokument (.pdf)", extensions: ["pdf"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickSaveZip(defaultPath) {
+  if (!isTauriRuntime()) return null;
+  const selected = await saveDialog({
+    defaultPath: defaultPath || "projekt.zip",
+    filters: [{ name: "Projekt-Archiv (.zip)", extensions: ["zip"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickOpenZip() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Projekt-Archiv (.zip)", extensions: ["zip"] }],
   });
   return typeof selected === "string" ? selected : null;
 }

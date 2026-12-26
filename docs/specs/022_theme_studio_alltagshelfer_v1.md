@@ -45,6 +45,7 @@ Der Ghostwriter schlägt beim Tippen passende Wörter aus dem eigenen Projekt vo
   * Live-Anzeige in der Statusleiste (z. B. *„Seite 3 / 12 · 4.210 Wörter“*).
 * **Suchverlauf & Regex-Favoriten:** Erweitert lokales (`Strg+F`) und projektweites (`Strg+Umschalt+H`) Suchen & Ersetzen um einen automatischen Verlauf (letzte 20 Suchen) und dauerhaft speicherbare, benannte Regex-Favoriten (`<data_dir>/regex_patterns.toml`, Portable-sicher).
 * **Blindtext-Generator (Befehlspalette):** Fügt auf Wunsch klassischen Blindtext, deutschen Prosa-Blindtext oder ein **Prosa-Typst-Muster** (Überschriften, Zitat, Liste, Fußnote) zum schnellen Testen von Presets, Schriften und Themes ein.
+* **Tabellen-Werkstatt 2.1 (Feinschliff nach PY-Vorbild):** Konfigurierbare Spaltenbreiten (`auto` / `%` / `fr`), spalten- und zellenweise Ausrichtung (links / zentriert / rechts) sowie Rahmen- & Stil-Optionen (Booktabs, klassisches Gitter, Außenrahmen, Zebra-Streifen) mit sauberer Abbildung in Prosa-Typst (`#tabelle(...)` / `#csv-tabelle(...)`) und `universal.typ`.
 * **Typenrad-Renderer (`daisy_wheel`):** Schlankes Built-in-Plugin über den bestehenden Mechanik-Hook (`ctx.mechanics.registerRenderer("daisy-wheel", ...)`) — drehendes Typenrad als Alternative zu den Typenhebeln.
 * **Einheitliches `F1`-Hilfe-Overlay (3 Reiter, 100 % offline):**
   1. **Tastenkürzel:** Automatisch gespeist aus allen registrierten Kern- und Plugin-Befehlen (`ctx.commands`), live durchsuchbar.
@@ -66,5 +67,6 @@ Der Ghostwriter schlägt beim Tippen passende Wörter aus dem eigenen Projekt vo
 - [ ] Theme-Studio und WCAG-Ampel funktionieren in allen Basis-Themes inkl. Fokus-Modus (`F8`) und Lock-Key-Indikator (Spec 008).
 - [ ] Hybrid-Ghostwriter zeigt am Zeilenende Inline-Geistertext und im Text die Vorschlags-Kapsel ohne Überlappung; respektiert Wortende-Regel und übernimmt sauber per `Tab`.
 - [ ] Normseiten-/Brief-Trenner (`pageGuides.js`-Delta), Suchverlauf, Regex-Favoriten, Blindtext-Generator, `daisy_wheel`-Renderer und das 3-Reiter-`F1`-Overlay arbeiten fehlerfrei.
+- [ ] Tabellen-Werkstatt 2.1 unterstützt konfigurierbare Spaltenbreiten, Ausrichtung und Rahmen-/Stil-Optionen (Booktabs, Gitter, Außenrahmen, Zebra-Streifen) in Prosa-Typst und `universal.typ`.
 - [ ] PDF-, PDF/X-, DOCX-Export und `Verpacken`-ZIP sowie sauberes Beenden aller Sidecars (`whisper-server`, `text_core`) erfolgreich getestet.
 - [ ] NSIS-Dateiverknüpfungen (`.smproj`, `.typ`), Single-Instance, Portable-ZIP, `LICENSES.txt` und „Über“-Dialog verifiziert.

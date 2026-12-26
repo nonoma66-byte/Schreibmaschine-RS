@@ -1,6 +1,6 @@
 # Spec 010: Ressourcen-Downloader, Projektverwaltung 2.0 & Einstellungs-Kaskade
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 001–009 (`sm-core`, `ResourceResolver` aus Spec 006, linker Projekt-/Export-Rand)  
 **Ziel:** Offline-fähiges, SHA-256-geprüftes Nachladen kuratierter Sprach-, Satz-, Farb- und KI-Ressourcen (bewusst **vor** dem Lektorat), professionelle Projektverwaltung (rotierende Snapshots, gemeinsames ZIP-Archiv-Modul, projektweites Suchen & Ersetzen, Projekt-Vorlagen) sowie eine dauerhafte 3-Ebenen-Kaskade für Seitenformat, Ränder und den DIN-5008-Normschutz.
 
@@ -136,9 +136,9 @@ word_goal = 50000
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **Ressourcen-Downloader:** Hunspell-Wörterbücher, OpenThesaurus und CSL-Stile lassen sich opt-in mit SHA-256-Prüfung herunterladen, sicher über `archive.rs` entpacken und ohne Neustart über `ResourceResolver` nutzen.
-- [ ] **Projektverwaltung 2.0:** Rotierende Snapshots (`.snapshots/`), `.zip`-Export/-Import (Zip-Slip-sicher), projektweites Suchen & Ersetzen (`Strg+Umschalt+H`) und die 4 Projekt-Vorlagen funktionieren zuverlässig.
-- [ ] **Einstellungen & Ränder:** Seitenformat/Ränder lassen sich in `projekt.toml` dauerhaft speichern, für lose Einzeldokumente über `// @sm ...` sichern und bei `din5008`-Briefen normgeschützt bedienen.
+- [x] **Ressourcen-Downloader:** Hunspell-Wörterbücher, OpenThesaurus und CSL-Stile lassen sich opt-in mit SHA-256-Prüfung herunterladen, sicher über `archive.rs` entpacken und ohne Neustart über `ResourceResolver` nutzen.
+- [x] **Projektverwaltung 2.0:** Rotierende Snapshots (`.snapshots/`), `.zip`-Export/-Import (Zip-Slip-sicher), projektweites Suchen & Ersetzen (`Strg+Umschalt+H`) und die 4 Projekt-Vorlagen funktionieren zuverlässig.
+- [x] **Einstellungen & Ränder:** Seitenformat/Ränder lassen sich in `projekt.toml` dauerhaft speichern, für lose Einzeldokumente über `// @sm ...` sichern und bei `din5008`-Briefen normgeschützt bedienen.
 
 ---
 

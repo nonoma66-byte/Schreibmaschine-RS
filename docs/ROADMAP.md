@@ -48,13 +48,13 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **007** | [`007_werkstaetten.md`](specs/007_werkstaetten.md) | Rechter Reiter „Werkstätten“: Mermaid (`%% sm:`, Schraffuren), Tabellen 2.0, Live-Formeln |
 | **008** | [`008_material_theming_titelleiste.md`](specs/008_material_theming_titelleiste.md) | `sm-theme://`, Material-CSS, eigene Titelleiste, Lock-Keys (`CAPS`/`NUM`), Themengalerie |
 | **009** | [`009_schreibtisch_mechanik_audio.md`](specs/009_schreibtisch_mechanik_audio.md) | Schreibtisch-Deko, 3+3 Lineal-Knöpfe, Mechanik 2.0, neue Ambience-Sounds, Reference-Themes |
+| **010** | [`010_ressourcen_projektverwaltung.md`](specs/010_ressourcen_projektverwaltung.md) | SHA-256-Ressourcen-Downloader, Snapshots, `archive.rs`, globale Suche, 3-Ebenen-Kaskade |
 
-### Weg zur v1.0 (`010` – `022`)
+### Weg zur v1.0 (`011` – `022`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **010** | [`010_ressourcen_projektverwaltung.md`](specs/010_ressourcen_projektverwaltung.md) | **Aktiv:** SHA-256-Ressourcen-Downloader, Snapshots, `archive.rs`, globale Suche, 3-Ebenen-Kaskade |
-| **011** | [`011_lektorat_basis.md`](specs/011_lektorat_basis.md) | Lektorat Basis: `spellbook`, `ProjectVocabulary`, Korrekturmarkierungen, OpenThesaurus, Mikrotypografie |
+| **011** | [`011_lektorat_basis.md`](specs/011_lektorat_basis.md) | **Aktiv:** Lektorat Basis: `spellbook`, `ProjectVocabulary`, Korrekturmarkierungen, OpenThesaurus, Mikrotypografie |
 | **012** | [`012_lektorat_komma_zitate.md`](specs/012_lektorat_komma_zitate.md) | 80/20-Kommavorschläge, Anführungszeichen-Zustandsautomat, Zitate- & Beleg-Prüfer |
 | **013** | [`013_buch_bauplan_buchsatz.md`](specs/013_buch_bauplan_buchsatz.md) | Modularer Buch-Bauplan (`[[book]]`), CSL, Register, 2-Modi-Fußnoten-Apparat, Einzüge |
 | **014** | [`014_taxolang_notizkasten.md`](specs/014_taxolang_notizkasten.md) | TaxoLang-Notizkasten, Profil-Editor, Kapitel-Radar, `taxo_verzeichnis`, KI-Hooks |
@@ -65,7 +65,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **019** | [`019_cooklang_kochbuch.md`](specs/019_cooklang_kochbuch.md) | `crates/sm-cooklang`, `#rezept(...)`-Karte, `.cook`-Editor, `kochbuch.toml`, Zutaten-Register |
 | **020** | [`020_hardware_diktat_whisper.md`](specs/020_hardware_diktat_whisper.md) | `hardware.rs`, `cpal`/Rust-VAD, `whisper.cpp`-Sidecar, Kontext-Prompt, Audio-Transkription |
 | **021** | [`021_lokale_ki_text_core.md`](specs/021_lokale_ki_text_core.md) | `crates/sm-ai` (`local-ai`), Async-Streaming, ProjektGedächtnis, KI-Syntax-Schutzschild |
-| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | Theme-Studio, Ghostwriter, Alltagshelfer, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
+| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
 
 ### Post-v1.0 (`023` – `025`)
 
