@@ -130,3 +130,15 @@ pub fn asset_base_url() -> String {
         "sm-asset://localhost".to_string()
     }
 }
+
+/// Basis-URL für Theme-Ressourcen (`<theme_id>/<pfad>`) über das Custom-Protokoll `sm-theme`.
+pub fn theme_base_url() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        "http://sm-theme.localhost".to_string()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "sm-theme://localhost".to_string()
+    }
+}

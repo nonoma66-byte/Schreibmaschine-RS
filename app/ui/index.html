@@ -8,8 +8,54 @@
     <style id="sm-active-theme"></style>
     <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
-  <body>
+  <body class="has-custom-titlebar">
+    <!-- Eigene, theme-fähige Titelleiste (Spec 008; abschaltbar in den Einstellungen) -->
+    <header id="titlebar" class="sm-titlebar" data-tauri-drag-region>
+      <div class="sm-tb-left" data-tauri-drag-region>
+        <span class="sm-tb-brand" aria-hidden="true">S</span>
+        <button
+          id="tb-cmd-btn"
+          class="sm-tb-quickbtn sm-btn"
+          type="button"
+          title="Befehlspalette öffnen (Strg+P)"
+          aria-label="Befehlspalette öffnen"
+        >
+          ⌘P
+        </button>
+      </div>
+
+      <div class="sm-tb-center" data-tauri-drag-region>
+        <span id="tb-doc-title" class="sm-tb-title" data-tauri-drag-region>Unbenannt.typ</span>
+        <span id="tb-dirty" class="dirty-dot" hidden title="Ungespeicherte Änderungen"></span>
+        <span id="tb-save-lamp" class="sm-save-lamp" aria-hidden="true" title="Speicher-Status"></span>
+      </div>
+
+      <div class="sm-tb-right">
+        <div
+          id="lock-keys"
+          class="sm-lock-keys"
+          data-indicator-style="badge"
+          aria-label="Tastaturstatus"
+        >
+          <span id="ind-caps" class="sm-lock-ind sm-lock-caps" aria-pressed="false">CAPS</span>
+          <span id="ind-num" class="sm-lock-ind sm-lock-num" aria-pressed="false">NUM</span>
+        </div>
+        <div class="sm-tb-winbtns">
+          <button id="tb-min" class="sm-tb-winbtn" type="button" title="Minimieren" aria-label="Minimieren">─</button>
+          <button id="tb-max" class="sm-tb-winbtn" type="button" title="Maximieren" aria-label="Maximieren">□</button>
+          <button id="tb-close" class="sm-tb-winbtn is-close" type="button" title="Schließen" aria-label="Schließen">×</button>
+        </div>
+      </div>
+
+      <div id="daily-goal-bar" class="sm-goal-bar" hidden>
+        <div id="daily-goal-fill" class="sm-goal-fill"></div>
+      </div>
+    </header>
+
+    <div id="focus-caps-dot" class="sm-focus-caps-dot" hidden aria-live="polite" title="Feststelltaste (CAPS) aktiv">CAPS</div>
+
     <div id="desk" class="desk">
+      <div id="desk-vignette" class="sm-desk-vignette" aria-hidden="true"></div>
       <div id="doc-indicator" class="doc-indicator" aria-live="polite">
         <span id="doc-name">Unbenannt.typ</span>
         <span id="doc-dirty" class="dirty-dot" hidden title="Ungespeicherte Änderungen"></span>
@@ -113,7 +159,7 @@
     <!-- Linker Overlay-Drawer: Projekt -->
     <aside
       id="drawer-left"
-      class="drawer drawer-left"
+      class="drawer sm-drawer drawer-left"
       aria-label="Projekt und Dateien"
       aria-hidden="true"
     >
@@ -174,7 +220,7 @@
     <!-- Linker Overlay-Drawer: Import & Export -->
     <aside
       id="drawer-export"
-      class="drawer drawer-left"
+      class="drawer sm-drawer drawer-left"
       aria-label="Import, Export und Presets"
       aria-hidden="true"
     >
@@ -273,7 +319,7 @@
     <!-- Rechter Overlay-Drawer: Plugin-Manager -->
     <aside
       id="drawer-plugins"
-      class="drawer drawer-right"
+      class="drawer sm-drawer drawer-right"
       aria-label="Plugins verwalten"
       aria-hidden="true"
     >
@@ -305,7 +351,7 @@
     <!-- Rechter Overlay-Drawer: Einheitliche Werkstätten (Diagramme, Tabellen, Formeln) -->
     <aside
       id="drawer-workshops"
-      class="drawer drawer-right drawer-workshops"
+      class="drawer sm-drawer drawer-right drawer-workshops"
       aria-label="Werkstätten für Diagramme, Tabellen und Formeln"
       aria-hidden="true"
     >
@@ -404,7 +450,7 @@
     <!-- Rechter Overlay-Drawer: Atmosphäre, Themes, Sound & Fokus -->
     <aside
       id="drawer-atmosphere"
-      class="drawer drawer-right"
+      class="drawer sm-drawer drawer-right"
       aria-label="Atmosphäre, Themes, Sound und Fokus-Modi"
       aria-hidden="true"
     >
@@ -412,7 +458,7 @@
         <h2 class="drawer-title">Atmosphäre &amp; Themes</h2>
         <button
           id="pin-atmosphere"
-          class="pin-btn"
+          class="pin-btn sm-btn"
           type="button"
           aria-pressed="false"
           title="Panel anpinnen"
@@ -422,9 +468,70 @@
       </div>
 
       <section class="drawer-section">
-        <label class="field-label" for="theme-select">Theme</label>
-        <select id="theme-select" class="field-control"></select>
+        <div class="section-label">Themengalerie</div>
+        <div id="theme-gallery" class="sm-theme-gallery" role="group" aria-label="Themes"></div>
         <p id="theme-description" class="field-hint"></p>
+
+        <label class="field-label" for="theme-auto-mode">Tag-/Nacht-Wechsel</label>
+        <select id="theme-auto-mode" class="field-control sm-input">
+          <option value="off">Manuell (aus)</option>
+          <option value="system">Nach System (Hell/Dunkel)</option>
+          <option value="schedule">Nach Uhrzeit</option>
+        </select>
+        <div id="theme-auto-schedule" class="sm-auto-schedule" hidden>
+          <label class="field-row" for="theme-day-select">
+            <span>Tag-Theme</span>
+            <select id="theme-day-select" class="field-control sm-input sm-select-compact"></select>
+          </label>
+          <label class="field-row" for="theme-night-select">
+            <span>Nacht-Theme</span>
+            <select id="theme-night-select" class="field-control sm-input sm-select-compact"></select>
+          </label>
+          <div id="theme-hours-row" class="sm-hours-row" hidden>
+            <label class="field-row" for="theme-day-hour">
+              <span>Tag ab</span>
+              <input id="theme-day-hour" class="field-control sm-input field-number" type="number" min="0" max="23" step="1" value="7" />
+            </label>
+            <label class="field-row" for="theme-night-hour">
+              <span>Nacht ab</span>
+              <input id="theme-night-hour" class="field-control sm-input field-number" type="number" min="0" max="23" step="1" value="20" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Oberfläche &amp; Fokus</div>
+        <label class="check-row">
+          <input id="ui-custom-titlebar" class="sm-checkbox" type="checkbox" checked />
+          <span>Eigene Titelleiste</span>
+        </label>
+        <label class="field-row" for="ui-lock-key-style">
+          <span>CAPS / NUM Stil</span>
+          <select id="ui-lock-key-style" class="field-control sm-input sm-select-compact">
+            <option value="auto">Vom Theme</option>
+            <option value="badge">Badge</option>
+            <option value="glow">Glimmlampe</option>
+            <option value="hud">HUD-LED</option>
+            <option value="off">Aus</option>
+          </select>
+        </label>
+        <label class="check-row">
+          <input id="ui-caps-focus" class="sm-checkbox" type="checkbox" checked />
+          <span>CAPS-Warnpunkt im Fokus-Modus</span>
+        </label>
+        <label class="check-row">
+          <input id="ui-paragraph-spotlight" class="sm-checkbox" type="checkbox" />
+          <span>Absatz-Spotlight</span>
+        </label>
+        <label class="field-row" for="ui-daily-goal">
+          <span>Tagesziel (Wörter)</span>
+          <input id="ui-daily-goal" class="field-control sm-input field-number" type="number" min="0" max="50000" step="100" value="0" />
+        </label>
+        <label class="check-row">
+          <input id="ui-reduced-effects" class="sm-checkbox" type="checkbox" />
+          <span>Reduzierte UI-Effekte</span>
+        </label>
       </section>
 
       <section class="drawer-section">
@@ -512,7 +619,7 @@
     <!-- Linker Overlay-Drawer: Plaintext-Notizen / Notizkasten -->
     <aside
       id="drawer-notes"
-      class="drawer drawer-left"
+      class="drawer sm-drawer drawer-left"
       aria-label="Klartext-Notizen"
       aria-hidden="true"
     >
@@ -558,7 +665,7 @@
     <!-- Befehlspalette (Strg+P) -->
     <div id="cmd-palette-backdrop" class="cmd-palette-backdrop" hidden>
       <div
-        class="cmd-palette"
+        class="cmd-palette sm-palette"
         role="dialog"
         aria-modal="true"
         aria-label="Befehlspalette"
@@ -591,7 +698,7 @@
 
     <!-- Diagramm-Werkstatt-Modal (Daten-Editor + Mermaid-Code + Live-Vorschau) -->
     <div id="diagram-modal-backdrop" class="csv-modal-backdrop" hidden>
-      <div class="csv-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Diagramm-Werkstatt">
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Diagramm-Werkstatt">
         <div class="csv-modal-header">
           <div>
             <h2 id="diagram-modal-title" class="drawer-title">Diagramm-Werkstatt</h2>
@@ -679,7 +786,7 @@
 
     <!-- Tabellen-Werkstatt-2.0-Modal (Merge, Split, Untertabellen, Zwischenablage) -->
     <div id="table-modal-backdrop" class="csv-modal-backdrop" hidden>
-      <div class="csv-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Tabellen-Werkstatt 2.0">
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Tabellen-Werkstatt 2.0">
         <div class="csv-modal-header">
           <div>
             <h2 id="table-modal-title" class="drawer-title">Tabellen-Werkstatt</h2>
@@ -713,7 +820,7 @@
 
     <!-- CSV-Editor-Modal -->
     <div id="csv-modal-backdrop" class="csv-modal-backdrop" hidden>
-      <div class="csv-modal" role="dialog" aria-modal="true" aria-label="CSV-Tabelle bearbeiten">
+      <div class="csv-modal sm-modal" role="dialog" aria-modal="true" aria-label="CSV-Tabelle bearbeiten">
         <div class="csv-modal-header">
           <div>
             <h2 id="csv-modal-title" class="drawer-title">CSV bearbeiten</h2>
@@ -737,7 +844,7 @@
 
     <!-- Universelles Dialog-Modal (Projekt anlegen, Umbenennen, Ungespeichert-Schutz) -->
     <div id="app-modal-backdrop" class="app-modal-backdrop" hidden>
-      <div class="app-modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+      <div class="app-modal sm-modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
         <h2 id="app-modal-title" class="drawer-title">Dialog</h2>
         <p id="app-modal-message" class="field-hint" hidden></p>
         <div id="app-modal-fields" class="app-modal-fields"></div>

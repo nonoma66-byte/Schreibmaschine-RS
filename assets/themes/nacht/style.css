@@ -38,4 +38,33 @@
 
   --font-prose: "Georgia", "Libertinus Serif", "Palatino Linotype", "Times New Roman", serif;
   --font-ui: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Material-Vertrag (Spec 008) */
+  --ui-text-color: #e2ddd3;
+  --ui-text-shadow: none;
+  --accent: #c99b5c;
+  --accent-glow: 0 0 8px rgba(201, 155, 92, 0.28);
+
+  --material-bg: #161920;
+  --material-panel-bg: rgba(24, 28, 36, 0.88);
+  --material-panel-bg-solid: #1a1e26;
+  --material-backdrop: blur(14px);
+  --border-top: 1px solid rgba(255, 255, 255, 0.11);
+  --border-bottom: 1px solid rgba(0, 0, 0, 0.42);
+  --border-side: 1px solid rgba(255, 255, 255, 0.09);
+  --element-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --radius: 6px;
+
+  --motion-duration: 200ms;
+  --motion-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --selection-bg: rgba(201, 155, 92, 0.28);
+  --selection-color: inherit;
+  --caret-color: #e6c08a;
+  --desk-vignette: radial-gradient(ellipse at 50% 20%, rgba(201, 155, 92, 0.08) 0%, rgba(4, 6, 10, 0.48) 100%);
+
+  --indicator-style: "glow";
+  --indicator-caps-color: #e09c3e;
+  --indicator-num-color: #6ab07c;
+  --save-lamp-color: #c99b5c;
 }

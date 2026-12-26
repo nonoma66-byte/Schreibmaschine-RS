@@ -169,6 +169,34 @@ export async function renderMathSvg(formula, display = false, color = null) {
   return invoke("render_math_svg", { formula, display, color });
 }
 
+export async function getThemeBaseUrl() {
+  return invoke("get_theme_base_url");
+}
+
+export async function getUiSettings() {
+  return invoke("get_ui_settings");
+}
+
+export async function saveUiSettings(ui) {
+  return invoke("save_ui_settings", { ui });
+}
+
+export async function getThemeScheduleSettings() {
+  return invoke("get_theme_schedule_settings");
+}
+
+export async function saveThemeScheduleSettings(theme) {
+  return invoke("save_theme_schedule_settings", { theme });
+}
+
+export async function setWindowDecorations(decorations) {
+  return invoke("set_window_decorations", { decorations });
+}
+
+export async function getLockKeyStates() {
+  return invoke("get_lock_key_states");
+}
+
 export async function setSplashStatus(message, progress) {
   return invoke("set_splash_status", { message, progress });
 }

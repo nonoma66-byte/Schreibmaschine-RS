@@ -100,11 +100,59 @@ pub fn push_recent_item(list: &mut Vec<RecentEntry>, entry: RecentEntry, max_ite
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct UiSettings {
+    pub custom_titlebar: bool,
+    pub lock_key_style: String,
+    pub caps_in_focus_mode: bool,
+    pub paragraph_spotlight: bool,
+    pub daily_word_goal: u32,
+    pub reduced_effects: bool,
+}
+
+impl Default for UiSettings {
+    fn default() -> Self {
+        Self {
+            custom_titlebar: true,
+            lock_key_style: "auto".to_string(),
+            caps_in_focus_mode: true,
+            paragraph_spotlight: false,
+            daily_word_goal: 0,
+            reduced_effects: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeSettings {
+    pub auto_mode: String,
+    pub day_theme: String,
+    pub night_theme: String,
+    pub day_start_hour: u8,
+    pub night_start_hour: u8,
+}
+
+impl Default for ThemeSettings {
+    fn default() -> Self {
+        Self {
+            auto_mode: "off".to_string(),
+            day_theme: "papier-hell".to_string(),
+            night_theme: "nacht".to_string(),
+            day_start_hour: 7,
+            night_start_hour: 20,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppSettings {
     pub active_theme: String,
     pub plugin_states: BTreeMap<String, bool>,
     pub atmosphere: AtmosphereSettings,
     pub editor: EditorSettings,
+    pub ui: UiSettings,
+    pub theme: ThemeSettings,
 }
 
 impl Default for AppSettings {
@@ -114,6 +162,8 @@ impl Default for AppSettings {
             plugin_states: BTreeMap::new(),
             atmosphere: AtmosphereSettings::default(),
             editor: EditorSettings::default(),
+            ui: UiSettings::default(),
+            theme: ThemeSettings::default(),
         }
     }
 }
@@ -222,4 +272,53 @@ pub fn write_plugin_config(
 
     let path = cfg_dir.join(format!("{plugin_id}.toml"));
     fs::write(&path, content.as_bytes()).map_err(|source| CoreError::Io { path, source })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_settings_is_backward_compatible_without_ui_or_theme_sections() {
+        let old_toml = r#"
+active_theme = "nacht"
+"#;
+        let parsed: AppSettings = toml::from_str(old_toml).unwrap();
+        assert_eq!(parsed.active_theme, "nacht");
+        assert!(parsed.ui.custom_titlebar);
+        assert_eq!(parsed.ui.lock_key_style, "auto");
+        assert!(parsed.ui.caps_in_focus_mode);
+        assert!(!parsed.ui.paragraph_spotlight);
+        assert_eq!(parsed.ui.daily_word_goal, 0);
+        assert!(!parsed.ui.reduced_effects);
+        assert_eq!(parsed.theme.auto_mode, "off");
+        assert_eq!(parsed.theme.day_theme, "papier-hell");
+        assert_eq!(parsed.theme.night_theme, "nacht");
+        assert_eq!(parsed.theme.day_start_hour, 7);
+        assert_eq!(parsed.theme.night_start_hour, 20);
+    }
+
+    #[test]
+    fn app_settings_roundtrips_ui_and_theme_sections() {
+        let mut settings = AppSettings::default();
+        settings.ui.custom_titlebar = false;
+        settings.ui.lock_key_style = "hud".to_string();
+        settings.ui.paragraph_spotlight = true;
+        settings.ui.daily_word_goal = 1200;
+        settings.ui.reduced_effects = true;
+        settings.theme.auto_mode = "schedule".to_string();
+        settings.theme.day_start_hour = 6;
+        settings.theme.night_start_hour = 21;
+
+        let encoded = toml::to_string_pretty(&settings).unwrap();
+        let decoded: AppSettings = toml::from_str(&encoded).unwrap();
+        assert!(!decoded.ui.custom_titlebar);
+        assert_eq!(decoded.ui.lock_key_style, "hud");
+        assert!(decoded.ui.paragraph_spotlight);
+        assert_eq!(decoded.ui.daily_word_goal, 1200);
+        assert!(decoded.ui.reduced_effects);
+        assert_eq!(decoded.theme.auto_mode, "schedule");
+        assert_eq!(decoded.theme.day_start_hour, 6);
+        assert_eq!(decoded.theme.night_start_hour, 21);
+    }
 }

@@ -4,6 +4,13 @@ description = "Ruhiges Schiefergrau mit warmen Sandtönen für spätes Arbeiten.
 mode = "dark"
 author = "Schreibmaschine RS"
 version = "1.0.0"
+tags = ["Dunkel", "Schiefer", "Ruhig"]
+
+[preview]
+desk_color = "#111317"
+paper_color = "#1c1f26"
+accent_color = "#c99b5c"
+text_color = "#ddd8ce"
 
 [atmosphere]
 sound_profile = "historiker"

@@ -119,7 +119,7 @@ export function setupDrawers({ onCloseFocus } = {}) {
 
     const tab = document.createElement("button");
     tab.type = "button";
-    tab.className = `edge-tab edge-tab-${safeSide}`;
+    tab.className = `edge-tab sm-tab edge-tab-${safeSide}`;
     tab.textContent = label || title || id;
     tab.setAttribute("aria-controls", `drawer-${key}`);
     tab.setAttribute("aria-expanded", "false");
@@ -127,7 +127,7 @@ export function setupDrawers({ onCloseFocus } = {}) {
 
     const drawer = document.createElement("aside");
     drawer.id = `drawer-${key}`;
-    drawer.className = `drawer drawer-${safeSide}`;
+    drawer.className = `drawer sm-drawer drawer-${safeSide}`;
     drawer.setAttribute("aria-label", title || label || id);
     drawer.setAttribute("aria-hidden", "true");
 

@@ -46,13 +46,13 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **005** | [`005_alltag_beta.md`](specs/005_alltag_beta.md) | Eingebettetes Typst (`sm-typst`), Splashscreen, Beta-Packaging |
 | **006** | [`006_fundament_typografie_glyphen.md`](specs/006_fundament_typografie_glyphen.md) | Rand-Aufteilung, `ResourceResolver`, `prosa_lexer`, Typografie (`#tiny`–`#Huge`), Glyphen-Plugin |
 | **007** | [`007_werkstaetten.md`](specs/007_werkstaetten.md) | Rechter Reiter „Werkstätten“: Mermaid (`%% sm:`, Schraffuren), Tabellen 2.0, Live-Formeln |
+| **008** | [`008_material_theming_titelleiste.md`](specs/008_material_theming_titelleiste.md) | `sm-theme://`, Material-CSS, eigene Titelleiste, Lock-Keys (`CAPS`/`NUM`), Themengalerie |
 
-### Weg zur v1.0 (`008` – `022`)
+### Weg zur v1.0 (`009` – `022`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **008** | [`008_material_theming_titelleiste.md`](specs/008_material_theming_titelleiste.md) | **Aktiv:** `sm-theme://`, Material-CSS, eigene Titelleiste, Lock-Keys (`CAPS`/`NUM`), Themengalerie |
-| **009** | [`009_schreibtisch_mechanik_audio.md`](specs/009_schreibtisch_mechanik_audio.md) | Schreibtisch-Deko, 3+3 Lineal-Knöpfe, Mechanik 2.0, neue Ambience-Sounds, Reference-Themes |
+| **009** | [`009_schreibtisch_mechanik_audio.md`](specs/009_schreibtisch_mechanik_audio.md) | **Aktiv:** Schreibtisch-Deko, 3+3 Lineal-Knöpfe, Mechanik 2.0, neue Ambience-Sounds, Reference-Themes |
 | **010** | [`010_ressourcen_projektverwaltung.md`](specs/010_ressourcen_projektverwaltung.md) | SHA-256-Ressourcen-Downloader, Snapshots, `archive.rs`, globale Suche, 3-Ebenen-Kaskade |
 | **011** | [`011_lektorat_basis.md`](specs/011_lektorat_basis.md) | Lektorat Basis: `spellbook`, `ProjectVocabulary`, Korrekturmarkierungen, OpenThesaurus, Mikrotypografie |
 | **012** | [`012_lektorat_komma_zitate.md`](specs/012_lektorat_komma_zitate.md) | 80/20-Kommavorschläge, Anführungszeichen-Zustandsautomat, Zitate- & Beleg-Prüfer |

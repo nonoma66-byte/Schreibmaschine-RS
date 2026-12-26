@@ -1,6 +1,6 @@
 # Spec 008: Material-Theming, `sm-theme://`, Titelleiste, Lock-Keys & Themengalerie
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 001–007 (`ResourceResolver` aus Spec 006, 2-Ebenen-Themes aus Spec 002, Tauri v2)  
 **Ziel:** Das fundamentale Theme-Gerüst in einem Guss: sicheres `sm-theme://`-Asset-Protokoll, standardisierte CSS-Material-Variablen, eine eigene theme-fähige Titelleiste inkl. **CapsLock-/NumLock-Indikator** (0 % Idle-Last), Bewegungsphysik, Null-Last-Atmosphäre und eine visuelle Themengalerie.
 

@@ -14,6 +14,17 @@ pub fn run() {
         .manage(commands::SplashState::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // System-Fensterrahmen anwenden, falls benutzerdefinierte Titelleiste deaktiviert ist.
+            if let Ok(data_dir) = paths::resolve_data_dir(app.handle()) {
+                if let Ok(settings) = sm_core::load_settings(&data_dir.path) {
+                    if !settings.ui.custom_titlebar {
+                        use tauri::Manager;
+                        if let Some(main_win) = app.handle().get_webview_window("main") {
+                            let _ = main_win.set_decorations(true);
+                        }
+                    }
+                }
+            }
             // Sicherheits-Watchdog: zeigt das Hauptfenster nach spätestens 10 s auch bei Ladefehlern.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -33,6 +44,9 @@ pub fn run() {
         })
         .register_uri_scheme_protocol("sm-asset", |ctx, request| {
             protocol::handle_asset_protocol(ctx.app_handle(), request)
+        })
+        .register_uri_scheme_protocol("sm-theme", |ctx, request| {
+            protocol::handle_theme_protocol(ctx.app_handle(), request)
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_file,
@@ -76,6 +90,13 @@ pub fn run() {
             commands::export_pdf,
             commands::open_exported_pdf,
             commands::render_math_svg,
+            commands::get_theme_base_url,
+            commands::get_ui_settings,
+            commands::save_ui_settings,
+            commands::get_theme_schedule_settings,
+            commands::save_theme_schedule_settings,
+            commands::set_window_decorations,
+            commands::get_lock_key_states,
             commands::get_splash_info,
             commands::show_splashscreen,
             commands::set_splash_status,

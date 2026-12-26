@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use sm_core::{load_settings, resolve_plugin_asset, resolve_project_relative, scan_plugins};
+use sm_core::{
+    load_settings, resolve_plugin_asset, resolve_project_relative, resolve_theme_asset,
+    scan_plugins, ResourceResolver,
+};
 use tauri::http::{header, Method, Request, Response, StatusCode};
 use tauri::Manager;
 
@@ -23,6 +26,9 @@ fn content_type_for(path: &Path) -> &'static str {
         Some("webp") => "image/webp",
         Some("gif") => "image/gif",
         Some("woff2") => "font/woff2",
+        Some("woff") => "font/woff",
+        Some("ttf") => "font/ttf",
+        Some("otf") => "font/otf",
         Some("txt") | Some("toml") | Some("csv") | Some("tsv") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
@@ -168,4 +174,57 @@ pub fn handle_asset_protocol(
         .header(header::CACHE_CONTROL, "no-store")
         .body(bytes)
         .expect("Asset-Antwort")
+}
+
+/// Bedient `sm-theme://<id>/<pfad>` sicher über den 3-Ebenen-`ResourceResolver`.
+pub fn handle_theme_protocol(
+    app: &tauri::AppHandle,
+    request: Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
+    if request.method() == Method::OPTIONS {
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, OPTIONS")
+            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "*")
+            .body(Vec::new())
+            .expect("CORS-Antwort");
+    }
+
+    let raw_path = percent_decode(request.uri().path().trim_start_matches('/'));
+    let Some((theme_id, rel_path)) = raw_path.split_once('/') else {
+        return error_response(StatusCode::BAD_REQUEST, "Ungültiger Theme-Pfad.");
+    };
+    if theme_id.is_empty() || rel_path.is_empty() {
+        return error_response(StatusCode::BAD_REQUEST, "Theme-ID oder Dateipfad fehlt.");
+    }
+
+    let Ok(assets_dir) = resolve_assets_dir(app) else {
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Assets-Ordner fehlt.");
+    };
+    let Ok(data_dir) = resolve_data_dir(app) else {
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Datenordner nicht verfügbar.");
+    };
+    let active_root = app
+        .state::<ActiveRootState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+
+    let resolver = ResourceResolver::new(active_root, data_dir.path, assets_dir);
+    let Ok(Some(resolved)) = resolve_theme_asset(&resolver, theme_id, rel_path) else {
+        return error_response(StatusCode::NOT_FOUND, "Theme-Asset nicht gefunden.");
+    };
+    let Ok(bytes) = fs::read(&resolved.path) else {
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Theme-Asset nicht lesbar.");
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type_for(&resolved.path))
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(bytes)
+        .expect("Theme-Asset-Antwort")
 }

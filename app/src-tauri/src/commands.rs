@@ -19,16 +19,18 @@ use sm_core::{
     move_project_chapter, push_recent_item, read_csv_full as core_read_csv_full,
     read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
     read_plugin_config as core_read_plugin_config, remove_project_chapter,
-    rename_note as core_rename_note, rename_project_chapter, save_settings, scan_plugins,
-    scan_themes, to_typst_root_relative, write_csv_full as core_write_csv_full, write_manuscript,
-    write_note as core_write_note, write_plugin_config as core_write_plugin_config,
-    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DiscoveredTheme, EditorSettings,
-    ExportOverrides, LoadedProject, NoteEntry, Preset, ProjectMeta, RecentEntry,
-    StagedCompileRequest, TypstCompiler, NOTES_DIR_NAME,
+    rename_note as core_rename_note, rename_project_chapter, rewrite_theme_css_urls,
+    save_settings, scan_plugins, scan_themes, to_typst_root_relative,
+    write_csv_full as core_write_csv_full, write_manuscript, write_note as core_write_note,
+    write_plugin_config as core_write_plugin_config, AtmosphereSettings, CompileRequest, CsvData,
+    CsvPreview, DiscoveredTheme, EditorSettings, ExportOverrides, LoadedProject, NoteEntry, Preset,
+    ProjectMeta, RecentEntry, StagedCompileRequest, ThemeAtmosphere, ThemePreview, ThemeSettings,
+    TypstCompiler, UiSettings, NOTES_DIR_NAME,
 };
 
 use crate::paths::{
-    asset_base_url, plugin_entry_url, resolve_assets_dir, resolve_data_dir, ActiveRootState,
+    asset_base_url, plugin_entry_url, resolve_assets_dir, resolve_data_dir, theme_base_url,
+    ActiveRootState,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -62,9 +64,30 @@ pub struct ProjectChapterContentDto {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct ThemeDto {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub mode: String,
+    pub author: String,
+    pub version: String,
+    pub source: String,
+    pub tags: Vec<String>,
+    pub preview: ThemePreview,
+    pub preview_image_url: Option<String>,
+    pub atmosphere: ThemeAtmosphere,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct ThemeListDto {
     pub active_theme: String,
-    pub themes: Vec<DiscoveredTheme>,
+    pub themes: Vec<ThemeDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LockKeyStatesDto {
+    pub caps_lock: bool,
+    pub num_lock: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -461,10 +484,56 @@ pub fn list_themes(app: tauri::AppHandle) -> Result<ThemeListDto, String> {
             .unwrap_or_else(|| "papier-hell".to_string())
     };
 
+    let origin = theme_base_url();
+    let theme_dtos: Vec<ThemeDto> = themes
+        .into_iter()
+        .map(|t| {
+            let preview_image_url = find_theme_preview_image(&t, &origin);
+            ThemeDto {
+                id: t.id,
+                name: t.name,
+                description: t.description,
+                mode: t.mode,
+                author: t.author,
+                version: t.version,
+                source: t.source,
+                tags: t.tags,
+                preview: t.preview,
+                preview_image_url,
+                atmosphere: t.atmosphere,
+            }
+        })
+        .collect();
+
     Ok(ThemeListDto {
         active_theme,
-        themes,
+        themes: theme_dtos,
     })
+}
+
+fn find_theme_preview_image(theme: &DiscoveredTheme, origin: &str) -> Option<String> {
+    let candidates: Vec<&str> = if let Some(ref explicit) = theme.preview.image {
+        vec![explicit.as_str()]
+    } else {
+        vec!["preview.png", "preview.webp", "preview.jpg"]
+    };
+
+    let canon_dir = theme.dir.canonicalize().ok()?;
+    for rel in candidates {
+        let trimmed = rel.trim().trim_start_matches("./").replace('\\', "/");
+        if trimmed.is_empty() || trimmed.starts_with('/') {
+            continue;
+        }
+        let candidate = theme.dir.join(&trimmed);
+        if candidate.is_file() {
+            if let Ok(canon_file) = candidate.canonicalize() {
+                if canon_file.starts_with(&canon_dir) {
+                    return Some(format!("{origin}/{}/{}", theme.id, trimmed));
+                }
+            }
+        }
+    }
+    None
 }
 
 #[tauri::command]
@@ -478,7 +547,8 @@ pub fn load_theme_css(
     let data_dir = resolve_data_dir(&app)?;
     let themes = scan_themes(&assets_dir.join("themes"), &data_dir.path.join("themes"))
         .map_err(|e| e.to_string())?;
-    let css = core_load_theme_css(&themes, &id).map_err(|e| e.to_string())?;
+    let raw_css = core_load_theme_css(&themes, &id).map_err(|e| e.to_string())?;
+    let css = rewrite_theme_css_urls(&raw_css, &id, &theme_base_url());
 
     let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
     if persist.unwrap_or(true) {
@@ -1121,4 +1191,89 @@ pub fn render_math_svg(
     compiler
         .render_math_svg(&formula, display, color.as_deref())
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_theme_base_url() -> String {
+    theme_base_url()
+}
+
+#[tauri::command]
+pub fn get_ui_settings(app: tauri::AppHandle) -> Result<UiSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.ui)
+}
+
+#[tauri::command]
+pub fn save_ui_settings(app: tauri::AppHandle, ui: UiSettings) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    let custom_titlebar = ui.custom_titlebar;
+    settings.ui = ui;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.set_decorations(!custom_titlebar);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_theme_schedule_settings(app: tauri::AppHandle) -> Result<ThemeSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.theme)
+}
+
+#[tauri::command]
+pub fn save_theme_schedule_settings(
+    app: tauri::AppHandle,
+    theme: ThemeSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    settings.theme = theme;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_window_decorations(app: tauri::AppHandle, decorations: bool) -> Result<(), String> {
+    if let Some(main_win) = app.get_webview_window("main") {
+        main_win
+            .set_decorations(decorations)
+            .map_err(|e| format!("Fensterrahmen konnte nicht geändert werden: {e}"))?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn GetKeyState(n_virt_key: i32) -> i16;
+}
+
+#[tauri::command]
+pub fn get_lock_key_states() -> LockKeyStatesDto {
+    #[cfg(target_os = "windows")]
+    {
+        const VK_CAPITAL: i32 = 0x14;
+        const VK_NUMLOCK: i32 = 0x90;
+        let (caps_lock, num_lock) = unsafe {
+            (
+                (GetKeyState(VK_CAPITAL) & 1) != 0,
+                (GetKeyState(VK_NUMLOCK) & 1) != 0,
+            )
+        };
+        LockKeyStatesDto {
+            caps_lock,
+            num_lock,
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        LockKeyStatesDto {
+            caps_lock: false,
+            num_lock: false,
+        }
+    }
 }

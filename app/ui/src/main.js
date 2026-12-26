@@ -14,6 +14,8 @@ import {
   getAtmosphereSettings,
   getDataDirInfo,
   getEditorSettings,
+  getThemeScheduleSettings,
+  getUiSettings,
   importCsv,
   importImage,
   isTauriRuntime,
@@ -46,6 +48,8 @@ import {
   saveAtmosphereSettings,
   saveEditorSettings,
   saveManuscriptFile,
+  saveThemeScheduleSettings,
+  saveUiSettings,
   setPluginEnabled,
   setSplashStatus,
   writeCsvFull,
@@ -74,10 +78,12 @@ import {
 import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
+import { createAutoThemeController } from "./ui/autoTheme.js";
 import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDiagramModal } from "./ui/diagramModal.js";
 import { setupDrawers } from "./ui/drawers.js";
 import { setupFindBar } from "./ui/findBar.js";
+import { setupLockKeys } from "./ui/lockKeys.js";
 import { setupNotesDrawer } from "./ui/notesDrawer.js";
 import {
   computeTextStats,
@@ -89,6 +95,8 @@ import { setupPageGuides } from "./ui/pageGuides.js";
 import { setupPromptModal } from "./ui/promptModal.js";
 import { setupRuler } from "./ui/ruler.js";
 import { setupTableModal } from "./ui/tableModal.js";
+import { renderThemeGallery } from "./ui/themeGallery.js";
+import { setupTitlebar } from "./ui/titlebar.js";
 import { setupWorkshopsDrawer } from "./ui/workshopsDrawer.js";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
@@ -156,11 +164,28 @@ const state = {
     soft_hyphen_mode: "typst",
     recent_items: [],
   },
+  ui: {
+    custom_titlebar: true,
+    lock_key_style: "auto",
+    caps_in_focus_mode: true,
+    paragraph_spotlight: false,
+    daily_word_goal: 0,
+    reduced_effects: false,
+  },
+  themeSchedule: {
+    auto_mode: "off",
+    day_theme: "papier-hell",
+    night_theme: "nacht",
+    day_start_hour: 7,
+    night_start_hour: 20,
+  },
+  lastWordCount: 0,
 };
 
 let toastTimer = null;
 let docChangedTimer = null;
 let saveAtmoTimer = null;
+let saveUiTimer = null;
 let autoSaveTimer = null;
 let statsOutlineTimer = null;
 let editorView = null;
@@ -177,6 +202,9 @@ let notesDrawer = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
+let titlebar = null;
+let lockKeys = null;
+let autoTheme = null;
 let pendingPasteTable = null;
 let allowWindowClose = false;
 
@@ -211,6 +239,11 @@ function showToast(message, isError = false) {
 function updateDocIndicator() {
   document.getElementById("doc-name").textContent = state.fileName;
   document.getElementById("doc-dirty").hidden = !state.dirty;
+  titlebar?.setTitle({
+    projectTitle: state.project?.meta?.title || "",
+    fileName: state.fileName,
+    dirty: state.dirty,
+  });
 }
 
 function resolveEffectiveRulerStyle() {
@@ -273,7 +306,18 @@ function syncAtmosphereToUiAndEngines() {
 
   document.body.classList.toggle("is-focus-mode", Boolean(a.focus_mode));
   document.body.classList.toggle("is-typewriter-mode", Boolean(a.typewriter_mode));
-  setEditorFocusDimming(editorView, Boolean(a.focus_mode));
+  const dimMode = a.focus_mode
+    ? "focus"
+    : state.ui.paragraph_spotlight
+      ? "spotlight"
+      : "off";
+  setEditorFocusDimming(editorView, dimMode);
+  titlebar?.setFocusMode(Boolean(a.focus_mode));
+  lockKeys?.setConfig({
+    style: state.ui.lock_key_style,
+    focusMode: Boolean(a.focus_mode),
+    capsInFocusMode: Boolean(state.ui.caps_in_focus_mode),
+  });
 
   ruler?.setVisible(Boolean(a.ruler_visible));
   ruler?.setStyle(resolveEffectiveRulerStyle());
@@ -431,27 +475,145 @@ async function loadInitialAtmosphere() {
 }
 
 function renderThemeSelect() {
-  const select = document.getElementById("theme-select");
+  const gallery = document.getElementById("theme-gallery");
   const desc = document.getElementById("theme-description");
-  select.innerHTML = "";
+  renderThemeGallery(gallery, {
+    themes: state.themes,
+    activeThemeId: state.activeThemeId,
+    onSelect: (themeId) => {
+      if (state.themeSchedule.auto_mode !== "off") {
+        state.themeSchedule.auto_mode = "off";
+        syncThemeScheduleToUi();
+        persistThemeSchedule();
+      }
+      applyThemeById(themeId, true);
+    },
+  });
 
-  for (const theme of state.themes) {
-    const opt = document.createElement("option");
-    opt.value = theme.id;
-    opt.textContent = theme.source === "user" ? `${theme.name} (Benutzer)` : theme.name;
-    select.appendChild(opt);
+  const daySel = document.getElementById("theme-day-select");
+  const nightSel = document.getElementById("theme-night-select");
+  for (const sel of [daySel, nightSel]) {
+    if (!sel) continue;
+    sel.innerHTML = "";
+    for (const theme of state.themes) {
+      const opt = document.createElement("option");
+      opt.value = theme.id;
+      opt.textContent = theme.name;
+      sel.appendChild(opt);
+    }
   }
+  if (daySel && state.themeSchedule.day_theme) daySel.value = state.themeSchedule.day_theme;
+  if (nightSel && state.themeSchedule.night_theme) nightSel.value = state.themeSchedule.night_theme;
 
-  select.value = state.activeThemeId;
   const active = getActiveThemeMeta();
-  desc.textContent = active?.description || "";
+  if (desc) desc.textContent = active?.description || "";
+}
+
+function syncUiSettingsToUi() {
+  const u = state.ui;
+  const sysReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  document.body.classList.toggle("reduced-effects", Boolean(u.reduced_effects));
+  titlebar?.setVisible(Boolean(u.custom_titlebar));
+  titlebar?.updateDailyGoal(state.lastWordCount, u.daily_word_goal);
+  lockKeys?.setConfig({
+    style: u.lock_key_style || "auto",
+    focusMode: Boolean(state.atmosphere.focus_mode),
+    capsInFocusMode: Boolean(u.caps_in_focus_mode),
+  });
+  const dimMode = state.atmosphere.focus_mode
+    ? "focus"
+    : u.paragraph_spotlight
+      ? "spotlight"
+      : "off";
+  setEditorFocusDimming(editorView, dimMode);
+
+  const tbEl = document.getElementById("ui-custom-titlebar");
+  if (tbEl) tbEl.checked = Boolean(u.custom_titlebar);
+  const lkEl = document.getElementById("ui-lock-key-style");
+  if (lkEl) lkEl.value = u.lock_key_style || "auto";
+  const cfEl = document.getElementById("ui-caps-focus");
+  if (cfEl) cfEl.checked = Boolean(u.caps_in_focus_mode);
+  const spEl = document.getElementById("ui-paragraph-spotlight");
+  if (spEl) spEl.checked = Boolean(u.paragraph_spotlight);
+  const dgEl = document.getElementById("ui-daily-goal");
+  if (dgEl) dgEl.value = String(Number(u.daily_word_goal) || 0);
+  const reEl = document.getElementById("ui-reduced-effects");
+  if (reEl) {
+    reEl.checked = Boolean(u.reduced_effects);
+    if (sysReduced && !u.reduced_effects) {
+      reEl.title = "System bevorzugt reduzierte Bewegung";
+    }
+  }
+}
+
+function persistUiSettings(debounced = false) {
+  syncUiSettingsToUi();
+  if (!isTauriRuntime()) return;
+  const commit = () => {
+    saveUiSettings({ ...state.ui }).catch((err) => {
+      showToast(`Oberflächen-Einstellungen nicht gespeichert: ${err}`, true);
+    });
+  };
+  if (saveUiTimer) clearTimeout(saveUiTimer);
+  if (debounced) saveUiTimer = setTimeout(commit, 220);
+  else commit();
+}
+
+function syncThemeScheduleToUi() {
+  const ts = state.themeSchedule;
+  const modeEl = document.getElementById("theme-auto-mode");
+  if (modeEl) modeEl.value = ts.auto_mode || "off";
+  const schedBox = document.getElementById("theme-auto-schedule");
+  if (schedBox) schedBox.hidden = ts.auto_mode === "off";
+  const hoursRow = document.getElementById("theme-hours-row");
+  if (hoursRow) hoursRow.hidden = ts.auto_mode !== "schedule";
+  const daySel = document.getElementById("theme-day-select");
+  if (daySel && ts.day_theme) daySel.value = ts.day_theme;
+  const nightSel = document.getElementById("theme-night-select");
+  if (nightSel && ts.night_theme) nightSel.value = ts.night_theme;
+  const dayHour = document.getElementById("theme-day-hour");
+  if (dayHour) dayHour.value = String(ts.day_start_hour ?? 7);
+  const nightHour = document.getElementById("theme-night-hour");
+  if (nightHour) nightHour.value = String(ts.night_start_hour ?? 20);
+}
+
+function persistThemeSchedule() {
+  syncThemeScheduleToUi();
+  autoTheme?.configure({ ...state.themeSchedule });
+  if (!isTauriRuntime()) return;
+  saveThemeScheduleSettings({ ...state.themeSchedule }).catch((err) => {
+    showToast(`Theme-Zeitplan nicht gespeichert: ${err}`, true);
+  });
+}
+
+async function loadInitialUiAndThemeSchedule() {
+  if (!isTauriRuntime()) {
+    syncUiSettingsToUi();
+    syncThemeScheduleToUi();
+    return;
+  }
+  try {
+    const [ui, ts] = await Promise.all([
+      getUiSettings(),
+      getThemeScheduleSettings(),
+    ]);
+    state.ui = { ...state.ui, ...(ui || {}) };
+    state.themeSchedule = { ...state.themeSchedule, ...(ts || {}) };
+    syncUiSettingsToUi();
+    syncThemeScheduleToUi();
+    autoTheme?.configure({ ...state.themeSchedule });
+  } catch (err) {
+    showToast(`UI-Einstellungen konnten nicht geladen werden: ${err}`, true);
+  }
 }
 
 async function applyThemeById(themeId, persist = true) {
   if (!isTauriRuntime()) {
     state.activeThemeId = themeId;
+    document.documentElement.setAttribute("data-theme", themeId);
     renderThemeSelect();
     syncAtmosphereToUiAndEngines();
+    lockKeys?.refreshThemeStyle();
     return;
   }
 
@@ -469,6 +631,7 @@ async function applyThemeById(themeId, persist = true) {
     renderThemeSelect();
     ruler?.setStyle(resolveEffectiveRulerStyle());
     updateAmbienceDescription();
+    lockKeys?.refreshThemeStyle();
     refreshMathWidgets(editorView);
     workshopsDrawer?.refreshFormulaPreview();
   } catch (err) {
@@ -479,7 +642,22 @@ async function applyThemeById(themeId, persist = true) {
 async function loadInitialThemes() {
   if (!isTauriRuntime()) {
     state.themes = [
-      { id: "papier-hell", name: "Papier Hell", description: "Standard-Fallback im Browser." },
+      {
+        id: "papier-hell",
+        name: "Papier Hell",
+        description: "Warmes Naturpapier (Browser-Vorschau).",
+        mode: "light",
+        tags: ["Hell", "Papier"],
+        preview: { desk_color: "#2f2b27", paper_color: "#fbf8f1", accent_color: "#8a5a2b", text_color: "#23201c" },
+      },
+      {
+        id: "nacht",
+        name: "Nacht",
+        description: "Ruhiges Schiefergrau (Browser-Vorschau).",
+        mode: "dark",
+        tags: ["Dunkel", "Schiefer"],
+        preview: { desk_color: "#111317", paper_color: "#1c1f26", accent_color: "#c99b5c", text_color: "#ddd8ce" },
+      },
     ];
     state.activeThemeId = "papier-hell";
     renderThemeSelect();
@@ -508,7 +686,10 @@ function updateOutlineAndStats() {
       drawers?.closeUnpinned();
     },
   );
-  renderStatsBar(document.getElementById("stats-bar"), computeTextStats(docText));
+  const stats = computeTextStats(docText);
+  state.lastWordCount = stats.words;
+  renderStatsBar(document.getElementById("stats-bar"), stats);
+  titlebar?.updateDailyGoal(stats.words, state.ui.daily_word_goal);
 }
 
 function scheduleOutlineAndStats() {
@@ -1264,6 +1445,7 @@ async function handleSaveFile({ silent = false } = {}) {
       content,
     });
     if (!silent) showToast(`Gespeichert: ${state.fileName}`);
+    titlebar?.flashSaveLamp();
     return true;
   } catch (err) {
     showToast(`Fehler beim Speichern: ${err}`, true);
@@ -1431,6 +1613,32 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.toggleFocus", title: "Fokus-Modus umschalten", shortcut: "F8", run: toggleFocusMode });
   pluginHost.registerCoreCommand({ id: "core.toggleTypewriter", title: "Schreibmaschinen-Modus (Zeile zentrieren)", shortcut: "F9", run: toggleTypewriterMode });
   pluginHost.registerCoreCommand({ id: "core.toggleAtmosphere", title: "Atmosphäre-Effekte (Ton & Mechanik) ein/aus", shortcut: "Mod-Alt-A", run: toggleMasterAtmosphere });
+  pluginHost.registerCoreCommand({
+    id: "core.toggleSpotlight",
+    title: "Absatz-Spotlight umschalten",
+    run: () => {
+      state.ui.paragraph_spotlight = !state.ui.paragraph_spotlight;
+      persistUiSettings(false);
+      showToast(state.ui.paragraph_spotlight ? "Absatz-Spotlight aktiv" : "Absatz-Spotlight beendet");
+    },
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.toggleReducedEffects",
+    title: "Reduzierte UI-Effekte umschalten",
+    run: () => {
+      state.ui.reduced_effects = !state.ui.reduced_effects;
+      persistUiSettings(false);
+      showToast(state.ui.reduced_effects ? "Reduzierte UI-Effekte aktiv" : "UI-Effekte wieder aktiv");
+    },
+  });
+  pluginHost.registerCoreCommand({
+    id: "core.toggleCustomTitlebar",
+    title: "Eigene Titelleiste ein-/ausschalten",
+    run: () => {
+      state.ui.custom_titlebar = !state.ui.custom_titlebar;
+      persistUiSettings(false);
+    },
+  });
   pluginHost.registerCoreCommand({ id: "core.openAtmosphere", title: "Atmosphäre & Sound öffnen", run: () => drawers.open("atmosphere") });
   pluginHost.registerCoreCommand({ id: "core.openPlugins", title: "Plugins verwalten", run: () => drawers.open("plugins") });
   pluginHost.registerCoreCommand({
@@ -1717,6 +1925,19 @@ async function init() {
     onCloseFocus: () => editorView.focus(),
   });
 
+  titlebar = setupTitlebar({
+    onOpenPalette: () => palette?.open(),
+  });
+
+  lockKeys = setupLockKeys();
+  autoTheme = createAutoThemeController({
+    onSwitchTheme: (themeId) => {
+      if (themeId && themeId !== state.activeThemeId && state.themes.some((t) => t.id === themeId)) {
+        applyThemeById(themeId, true);
+      }
+    },
+  });
+
   pluginHost.attachShortcutListener();
   registerCoreCommands();
 
@@ -1818,8 +2039,50 @@ async function init() {
     applyPresetDefaultsToForm(getSelectedPreset());
   });
 
-  document.getElementById("theme-select").addEventListener("change", (event) => {
-    applyThemeById(event.target.value, true);
+  document.getElementById("theme-auto-mode")?.addEventListener("change", (event) => {
+    state.themeSchedule.auto_mode = event.target.value;
+    persistThemeSchedule();
+  });
+  document.getElementById("theme-day-select")?.addEventListener("change", (event) => {
+    state.themeSchedule.day_theme = event.target.value;
+    persistThemeSchedule();
+  });
+  document.getElementById("theme-night-select")?.addEventListener("change", (event) => {
+    state.themeSchedule.night_theme = event.target.value;
+    persistThemeSchedule();
+  });
+  document.getElementById("theme-day-hour")?.addEventListener("change", (event) => {
+    state.themeSchedule.day_start_hour = Math.max(0, Math.min(23, parseInt(event.target.value, 10) || 7));
+    persistThemeSchedule();
+  });
+  document.getElementById("theme-night-hour")?.addEventListener("change", (event) => {
+    state.themeSchedule.night_start_hour = Math.max(0, Math.min(23, parseInt(event.target.value, 10) || 20));
+    persistThemeSchedule();
+  });
+
+  document.getElementById("ui-custom-titlebar")?.addEventListener("change", (event) => {
+    state.ui.custom_titlebar = event.target.checked;
+    persistUiSettings(false);
+  });
+  document.getElementById("ui-lock-key-style")?.addEventListener("change", (event) => {
+    state.ui.lock_key_style = event.target.value;
+    persistUiSettings(false);
+  });
+  document.getElementById("ui-caps-focus")?.addEventListener("change", (event) => {
+    state.ui.caps_in_focus_mode = event.target.checked;
+    persistUiSettings(false);
+  });
+  document.getElementById("ui-paragraph-spotlight")?.addEventListener("change", (event) => {
+    state.ui.paragraph_spotlight = event.target.checked;
+    persistUiSettings(false);
+  });
+  document.getElementById("ui-daily-goal")?.addEventListener("input", (event) => {
+    state.ui.daily_word_goal = Math.max(0, parseInt(event.target.value, 10) || 0);
+    persistUiSettings(true);
+  });
+  document.getElementById("ui-reduced-effects")?.addEventListener("change", (event) => {
+    state.ui.reduced_effects = event.target.checked;
+    persistUiSettings(false);
   });
 
   bindAtmosphereControls();
@@ -1861,10 +2124,12 @@ async function init() {
       loadInitialThemes(),
       loadDataDirInfo(),
       loadInitialEditorSettings(),
+      loadInitialUiAndThemeSchedule(),
     ]);
 
     report("Lade Audio & Atmosphäre…", 0.60);
     await loadInitialAtmosphere();
+    await lockKeys?.refreshFromBackend();
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();

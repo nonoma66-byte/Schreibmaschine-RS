@@ -4,6 +4,13 @@ description = "Warmes Naturpapier auf dunklem Holztisch für konzentriertes Tage
 mode = "light"
 author = "Schreibmaschine RS"
 version = "1.0.0"
+tags = ["Hell", "Papier", "Klassisch"]
+
+[preview]
+desk_color = "#2f2b27"
+paper_color = "#fbf8f1"
+accent_color = "#8a5a2b"
+text_color = "#23201c"
 
 [atmosphere]
 sound_profile = "mechanisch_klassisch"

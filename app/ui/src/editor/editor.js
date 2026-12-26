@@ -32,18 +32,26 @@ export function refreshMathWidgets(view) {
 const focusDimCompartment = new Compartment();
 const searchHighlightCompartment = new Compartment();
 const dimLineDeco = Decoration.line({ class: "cm-focus-dim" });
+const spotlightDimLineDeco = Decoration.line({ class: "cm-spotlight-dim" });
 const searchMatchDeco = Decoration.mark({ class: "cm-search-match" });
 const searchMatchActiveDeco = Decoration.mark({ class: "cm-search-match-active" });
 
-function createFocusDimPlugin() {
+function createFocusDimPlugin(lineDeco) {
   return ViewPlugin.fromClass(
     class {
       constructor(view) {
+        this.lastActiveLineNo = view.state.doc.lineAt(view.state.selection.main.head).number;
         this.decorations = this.build(view);
       }
 
       update(update) {
-        if (update.docChanged || update.selectionSet || update.viewportChanged) {
+        const activeLineNo = update.state.doc.lineAt(update.state.selection.main.head).number;
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          (update.selectionSet && activeLineNo !== this.lastActiveLineNo)
+        ) {
+          this.lastActiveLineNo = activeLineNo;
           this.decorations = this.build(update.view);
         }
       }
@@ -68,7 +76,7 @@ function createFocusDimPlugin() {
           while (pos <= to) {
             const line = doc.lineAt(pos);
             if (line.number < paraStart || line.number > paraEnd) {
-              ranges.push(dimLineDeco.range(line.from));
+              ranges.push(lineDeco.range(line.from));
             }
             if (line.to >= to) break;
             pos = line.to + 1;
@@ -81,10 +89,18 @@ function createFocusDimPlugin() {
   );
 }
 
-export function setEditorFocusDimming(view, enabled) {
+export function setEditorFocusDimming(view, mode) {
   if (!view) return;
+  const resolved =
+    mode === true ? "focus" : mode === false || !mode ? "off" : String(mode);
+  const ext =
+    resolved === "focus"
+      ? createFocusDimPlugin(dimLineDeco)
+      : resolved === "spotlight"
+        ? createFocusDimPlugin(spotlightDimLineDeco)
+        : [];
   view.dispatch({
-    effects: focusDimCompartment.reconfigure(enabled ? createFocusDimPlugin() : []),
+    effects: focusDimCompartment.reconfigure(ext),
   });
 }
 
