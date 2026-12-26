@@ -135,6 +135,16 @@
         Werkstätten
       </button>
       <button
+        id="tab-lektorat"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-lektorat"
+        aria-expanded="false"
+        title="Lektorat (Rechtschreibung, Korrektur, Stil, Mikrotypografie)"
+      >
+        Lektorat
+      </button>
+      <button
         id="tab-atmosphere"
         class="edge-tab edge-tab-right"
         type="button"
@@ -405,6 +415,19 @@
           <span>Reines Druckschwarz (CMYK K100)</span>
         </label>
 
+        <div class="section-label" style="margin-top: 8px;">Ausgabemodus (Lektorat)</div>
+        <label class="field-row" for="opt-proof-mode">
+          <span>Fassung</span>
+          <select id="opt-proof-mode" class="field-control sm-select-compact">
+            <option value="clean">Reinschrift (Standard)</option>
+            <option value="proof">Korrekturfahne</option>
+          </select>
+        </label>
+        <label class="check-row">
+          <input id="opt-proof-watermark" type="checkbox" />
+          <span>Wasserzeichen „KORREKTURFAHNE“</span>
+        </label>
+
         <div class="action-grid" style="margin-top: 6px;">
           <button id="btn-layout-reset" class="btn sm-btn" type="button">Preset-Standard</button>
           <button id="btn-layout-persist" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm-Kopfzeile sichern">Dauerhaft sichern</button>
@@ -553,6 +576,159 @@
         <div class="section-label" style="margin-top: 6px;">Symbol-Palette</div>
         <div id="ws-symbol-groups" class="ws-symbol-groups"></div>
         <div id="ws-symbol-grid" class="ws-symbol-grid"></div>
+      </section>
+    </aside>
+
+    <!-- Rechter Overlay-Drawer: Einheitliches Lektorat (Spec 011) -->
+    <aside
+      id="drawer-lektorat"
+      class="drawer sm-drawer drawer-right drawer-lektorat"
+      aria-label="Lektorat"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Lektorat</h2>
+        <button
+          id="pin-lektorat"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <div class="lek-tabs" role="tablist" aria-label="Lektorats-Bereiche">
+        <button id="lek-tab-spell" class="lek-tab is-active" type="button" role="tab" aria-selected="true" data-lek-tab="spell">Rechtschr.</button>
+        <button id="lek-tab-correction" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="correction">Korrektur</button>
+        <button id="lek-tab-style" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="style">Stil</button>
+        <button id="lek-tab-microtypo" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="microtypo">Mikro</button>
+      </div>
+
+      <!-- Sub-Tab 1: Rechtschreibung -->
+      <section id="lek-pane-spell" class="drawer-section drawer-grow lek-pane" role="tabpanel">
+        <label class="field-row" for="lek-spell-lang">
+          <span>Wörterbuch</span>
+          <select id="lek-spell-lang" class="field-control sm-select-compact"></select>
+        </label>
+        <label class="check-row">
+          <input id="lek-spell-squiggles" type="checkbox" checked />
+          <span>Wellenlinien im Editor</span>
+        </label>
+        <button id="lek-btn-spell-check" class="btn btn-primary btn-full" type="button">
+          Jetzt prüfen
+        </button>
+
+        <div id="lek-dict-missing" class="lek-banner" hidden>
+          <p class="field-hint">Kein Hunspell-Wörterbuch gefunden (<code>.dic</code> + <code>.aff</code>).</p>
+          <div class="action-grid">
+            <button id="lek-btn-open-resources" class="btn sm-btn" type="button">Ressourcen…</button>
+            <button id="lek-btn-open-dicts" class="btn sm-btn" type="button">Ordner öffnen</button>
+          </div>
+        </div>
+
+        <div class="section-label-row" style="margin-top: 8px;">
+          <span class="section-label">Treffer</span>
+          <span id="lek-spell-count" class="field-hint">—</span>
+        </div>
+        <ul id="lek-spell-list" class="lek-list"></ul>
+
+        <div class="section-label" style="margin-top: 10px;">Eigene Wörter (Projekt &amp; Global)</div>
+        <div id="lek-vocab-list" class="lek-vocab-list"></div>
+      </section>
+
+      <!-- Sub-Tab 2: Korrektur -->
+      <section id="lek-pane-correction" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
+        <label class="field-row" for="lek-corr-prio">
+          <span>Dringlichkeit</span>
+          <select id="lek-corr-prio" class="field-control sm-select-compact">
+            <option value="hoch">🔴 Hoch</option>
+            <option value="mittel" selected>🟡 Mittel</option>
+            <option value="info">🔵 Info</option>
+          </select>
+        </label>
+        <div class="lek-insert-grid">
+          <button class="btn sm-btn" type="button" data-corr-insert="ins">+ #ins</button>
+          <button class="btn sm-btn" type="button" data-corr-insert="del">− #del</button>
+          <button class="btn sm-btn" type="button" data-corr-insert="sub">⇄ #sub</button>
+          <button class="btn sm-btn" type="button" data-corr-insert="mark">✎ #mark</button>
+          <button class="btn sm-btn" type="button" data-corr-insert="notiz">💬 #notiz</button>
+        </div>
+
+        <div class="lek-filter-row">
+          <button class="sm-card-btn is-active" type="button" data-prio-filter="hoch" title="Hoch">🔴 Hoch</button>
+          <button class="sm-card-btn is-active" type="button" data-prio-filter="mittel" title="Mittel">🟡 Mittel</button>
+          <button class="sm-card-btn is-active" type="button" data-prio-filter="info" title="Info">🔵 Info</button>
+        </div>
+        <label class="check-row">
+          <input id="lek-corr-hide-done" type="checkbox" />
+          <span>Erledigte ausblenden</span>
+        </label>
+
+        <div class="action-grid">
+          <button id="lek-corr-accept-all" class="btn sm-btn" type="button">Alle annehmen</button>
+          <button id="lek-corr-reject-all" class="btn sm-btn" type="button">Alle ablehnen</button>
+        </div>
+
+        <div class="section-label-row" style="margin-top: 8px;">
+          <span class="section-label">Markierungen</span>
+          <span id="lek-corr-count" class="field-hint">—</span>
+        </div>
+        <ul id="lek-corr-list" class="lek-list"></ul>
+      </section>
+
+      <!-- Sub-Tab 3: Stil & Synonyme -->
+      <section id="lek-pane-style" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
+        <div class="section-label">OpenThesaurus (Offline-Synonyme)</div>
+        <div class="lek-syn-row">
+          <input id="lek-syn-input" class="field-control" type="text" placeholder="Wort nachschlagen…" autocomplete="off" />
+          <button id="lek-syn-search" class="btn sm-btn" type="button">Suchen</button>
+        </div>
+        <div id="lek-syn-results" class="lek-syn-results">
+          <span class="field-hint">Wort eingeben oder im Text anklicken.</span>
+        </div>
+
+        <div class="section-label" style="margin-top: 12px;">Regelbasierte Stil-Helfer</div>
+        <label class="check-row"><input id="lek-style-fillers" type="checkbox" checked /><span>Füllwörter prüfen</span></label>
+        <label class="check-row"><input id="lek-style-hl" type="checkbox" /><span>Füllwörter im Text markieren</span></label>
+        <label class="check-row"><input id="lek-style-repeats" type="checkbox" checked /><span>Wortwiederholungen</span></label>
+        <label class="check-row"><input id="lek-style-long" type="checkbox" checked /><span>Lange Schachtelsätze</span></label>
+        <label class="check-row"><input id="lek-style-starts" type="checkbox" checked /><span>Gleiche Satzanfänge</span></label>
+        <div class="sm-hours-row">
+          <label class="field-row" for="lek-style-window">
+            <span>Abstand</span>
+            <input id="lek-style-window" class="field-control field-number" type="number" min="5" max="100" value="25" />
+          </label>
+          <label class="field-row" for="lek-style-maxlen">
+            <span>Max. Wörter</span>
+            <input id="lek-style-maxlen" class="field-control field-number" type="number" min="12" max="120" value="35" />
+          </label>
+        </div>
+        <button id="lek-btn-style-scan" class="btn btn-primary btn-full" type="button">Stil prüfen</button>
+        <div class="section-label-row" style="margin-top: 6px;">
+          <span class="section-label">Hinweise</span>
+          <span id="lek-style-count" class="field-hint">—</span>
+        </div>
+        <ul id="lek-style-list" class="lek-list"></ul>
+      </section>
+
+      <!-- Sub-Tab 4: Mikrotypografie -->
+      <section id="lek-pane-microtypo" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
+        <p class="field-hint">Prüft nur Fließtext (<code>prosa_lexer</code>). Anführungszeichen folgen in Spec 012.</p>
+        <label class="check-row"><input id="lek-micro-nbsp" type="checkbox" checked /><span>Schmale Leerzeichen (z. B., 10 cm, 50 %)</span></label>
+        <label class="check-row"><input id="lek-micro-dashes" type="checkbox" checked /><span>Gedankenstriche (<code> - </code> → <code> – </code>)</span></label>
+        <label class="check-row"><input id="lek-micro-ellipsis" type="checkbox" checked /><span>Auslassungspunkte (<code>...</code> → <code>…</code>)</span></label>
+        <label class="check-row"><input id="lek-micro-spaces" type="checkbox" checked /><span>Mehrfachleerzeichen</span></label>
+        <div class="action-grid">
+          <button id="lek-btn-micro-scan" class="btn sm-btn" type="button">Prüfen</button>
+          <button id="lek-btn-micro-apply-all" class="btn btn-primary sm-btn" type="button">Alle sicheren</button>
+        </div>
+        <div class="section-label-row" style="margin-top: 8px;">
+          <span class="section-label">Fundstellen</span>
+          <span id="lek-micro-count" class="field-hint">—</span>
+        </div>
+        <ul id="lek-micro-list" class="lek-list"></ul>
       </section>
     </aside>
 

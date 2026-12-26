@@ -17,6 +17,9 @@
 #let _struct = _cfg.at("structure", default: (:))
 #let _head = _cfg.at("headers", default: (:))
 #let _meta = _cfg.at("meta", default: (:))
+#let _proof = _cfg.at("proof", default: (:))
+#let proof_mode = _proof.at("mode", default: "clean")
+#let proof_watermark = _proof.at("watermark", default: false)
 
 // --- 1. Seite & Bindung ---
 #let paper_key = _page.at("paper", default: "a4")
@@ -108,11 +111,32 @@
   none
 }
 
+#let page_bg = if proof_mode == "proof" and proof_watermark {
+  context {
+    din5008_bg
+    place(
+      center + horizon,
+      rotate(
+        -35deg,
+        text(
+          size: 46pt,
+          weight: "bold",
+          tracking: 0.14em,
+          fill: rgb(180, 40, 40, 22),
+          "KORREKTURFAHNE",
+        ),
+      ),
+    )
+  }
+} else {
+  din5008_bg
+}
+
 #set page(
   ..page_setup,
   flipped: page_orientation == "landscape",
   margin: page_margin,
-  background: din5008_bg,
+  background: page_bg,
   header-ascent: 35%,
   footer-descent: 35%,
   header: context {
@@ -623,6 +647,118 @@
 #let Huge(body) = text(size: 2.1em, body)
 #let gesperrt(body) = text(tracking: 0.12em, body)
 
+// Lektorats-Markierungen (Spec 011): Reinschrift vs. Korrekturfahne
+#let _prio_color(prio) = if prio == "hoch" {
+  rgb("#b91c1c")
+} else if prio == "info" {
+  rgb("#1d4ed8")
+} else {
+  rgb("#b45309")
+}
+
+#let _prio_bg(prio) = if prio == "hoch" {
+  rgb("#fee2e2")
+} else if prio == "info" {
+  rgb("#dbeafe")
+} else {
+  rgb("#fef3c7")
+}
+
+#let ins(prio: "mittel", notiz: none, erledigt: false, autor: none, body) = {
+  if proof_mode == "proof" {
+    if erledigt {
+      body
+    } else {
+      box(
+        fill: rgb("#dcfce7"),
+        inset: (x: 1.5pt, y: 0.5pt),
+        radius: 1.5pt,
+        underline(stroke: 0.8pt + rgb("#15803d"), text(fill: rgb("#166534"), body)),
+      )
+      if notiz != none and notiz != "" {
+        super(text(size: 0.65em, fill: _prio_color(prio), [ (#notiz)]))
+      }
+    }
+  } else {
+    body
+  }
+}
+
+#let del(prio: "mittel", notiz: none, erledigt: false, autor: none, body) = {
+  if proof_mode == "proof" {
+    if not erledigt {
+      box(
+        fill: rgb("#fee2e2"),
+        inset: (x: 1.5pt, y: 0.5pt),
+        radius: 1.5pt,
+        strike(stroke: 0.8pt + rgb("#b91c1c"), text(fill: rgb("#991b1b"), body)),
+      )
+      if notiz != none and notiz != "" {
+        super(text(size: 0.65em, fill: _prio_color(prio), [ (#notiz)]))
+      }
+    }
+  } else {
+    none
+  }
+}
+
+#let sub(prio: "mittel", notiz: none, erledigt: false, autor: none, alt, neu) = {
+  if proof_mode == "proof" {
+    if erledigt {
+      neu
+    } else {
+      del(prio: prio, erledigt: false, alt)
+      h(0.15em)
+      ins(prio: prio, notiz: notiz, erledigt: false, neu)
+    }
+  } else {
+    neu
+  }
+}
+
+#let mark(prio: "mittel", notiz: none, erledigt: false, autor: none, body) = {
+  if proof_mode == "proof" {
+    if erledigt {
+      body
+    } else {
+      highlight(fill: _prio_bg(prio), body)
+      if notiz != none and notiz != "" {
+        super(text(size: 0.65em, fill: _prio_color(prio), [ (#notiz)]))
+      }
+    }
+  } else {
+    body
+  }
+}
+
+#let notiz(prio: "mittel", erledigt: false, autor: none, body) = {
+  if proof_mode == "proof" {
+    let fg = _prio_color(prio)
+    let bg = _prio_bg(prio)
+    block(
+      width: 100%,
+      above: 0.5em,
+      below: 0.5em,
+      inset: (x: 0.65em, y: 0.45em),
+      radius: 2pt,
+      fill: if erledigt { luma(245) } else { bg },
+      stroke: (left: 2.5pt + if erledigt { luma(160) } else { fg }, rest: 0.4pt + if erledigt { luma(200) } else { fg }),
+      {
+        set par(first-line-indent: 0pt, justify: false)
+        set text(size: 0.85em, fill: if erledigt { luma(120) } else { luma(30) })
+        let prefix = if autor != none and autor != "" { [Notiz (#autor): ] } else { [Notiz: ] }
+        if erledigt {
+          strike([*#prefix*#body])
+        } else {
+          [*#text(fill: fg, prefix)*#body]
+        }
+      },
+    )
+  } else {
+    none
+  }
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -638,6 +774,11 @@
   huge: huge,
   Huge: Huge,
   gesperrt: gesperrt,
+  ins: ins,
+  del: del,
+  sub: sub,
+  mark: mark,
+  notiz: notiz,
 )
 
 // --- 10. Manuskript einbinden (mit Prosa-Bausteinen im Scope) ---

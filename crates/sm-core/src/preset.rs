@@ -162,6 +162,24 @@ pub struct ExportOverrides {
     pub lang: Option<String>,
     pub caption_size: Option<String>,
     pub caption_italic: Option<bool>,
+    pub proof_mode: Option<String>,
+    pub proof_watermark: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProofConfig {
+    pub mode: String,
+    pub watermark: bool,
+}
+
+impl Default for ProofConfig {
+    fn default() -> Self {
+        Self {
+            mode: "clean".to_string(),
+            watermark: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -179,6 +197,8 @@ pub struct EffectiveExportConfig {
     pub structure: StructureConfig,
     pub headers: HeaderConfig,
     pub meta: ExportMeta,
+    #[serde(default)]
+    pub proof: ProofConfig,
 }
 
 impl Preset {
@@ -353,6 +373,14 @@ impl Preset {
             author: overrides.author.clone().unwrap_or_default(),
         };
 
+        let proof = ProofConfig {
+            mode: match overrides.proof_mode.as_deref() {
+                Some("proof") => "proof".to_string(),
+                _ => "clean".to_string(),
+            },
+            watermark: overrides.proof_watermark.unwrap_or(false),
+        };
+
         EffectiveExportConfig {
             preset_id: self.id.clone(),
             page,
@@ -360,6 +388,7 @@ impl Preset {
             structure,
             headers,
             meta,
+            proof,
         }
     }
 }

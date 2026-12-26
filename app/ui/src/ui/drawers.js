@@ -200,6 +200,13 @@ export function setupDrawers({ onCloseFocus, onDrawerToggle } = {}) {
     pin: document.getElementById("pin-workshops"),
   });
   bindPanel({
+    id: "lektorat",
+    side: "right",
+    tab: document.getElementById("tab-lektorat"),
+    drawer: document.getElementById("drawer-lektorat"),
+    pin: document.getElementById("pin-lektorat"),
+  });
+  bindPanel({
     id: "atmosphere",
     side: "right",
     tab: document.getElementById("tab-atmosphere"),

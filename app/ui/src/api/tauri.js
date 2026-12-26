@@ -76,6 +76,58 @@ export async function replaceInProject(manifestPath, opts, replacement) {
   return invoke("replace_in_project", { manifestPath, opts, replacement });
 }
 
+export async function getLektoratSettings() {
+  return invoke("get_lektorat_settings");
+}
+
+export async function saveLektoratSettings(lektorat) {
+  return invoke("save_lektorat_settings", { lektorat });
+}
+
+export async function listDictionaries(projectDir = null) {
+  return invoke("list_dictionaries", { projectDir: projectDir || null });
+}
+
+export async function spellcheckDocument(text, lang, projectDir = null) {
+  return invoke("spellcheck_document", { text, lang, projectDir: projectDir || null });
+}
+
+export async function spellcheckSuggest(word, lang, projectDir = null) {
+  return invoke("spellcheck_suggest", { word, lang, projectDir: projectDir || null });
+}
+
+export async function getVocabulary(projectDir = null) {
+  return invoke("get_vocabulary", { projectDir: projectDir || null });
+}
+
+export async function addVocabularyWord(scope, word, projectDir = null) {
+  return invoke("add_vocabulary_word", { scope, word, projectDir: projectDir || null });
+}
+
+export async function removeVocabularyWord(scope, word, projectDir = null) {
+  return invoke("remove_vocabulary_word", { scope, word, projectDir: projectDir || null });
+}
+
+export async function lookupSynonyms(word, projectDir = null) {
+  return invoke("lookup_synonyms", { word, projectDir: projectDir || null });
+}
+
+export async function analyzeStyle(text, projectDir = null, opts = {}) {
+  return invoke("analyze_style", { text, projectDir: projectDir || null, opts });
+}
+
+export async function analyzeMicrotypography(text, opts = {}) {
+  return invoke("analyze_microtypography", { text, opts });
+}
+
+export async function openLookupUrl(template, word) {
+  return invoke("open_lookup_url", { template, word });
+}
+
+export async function openDictsFolder() {
+  return invoke("open_dicts_folder");
+}
+
 export async function addChapter(manifestPath, title) {
   return invoke("add_chapter", { manifestPath, title });
 }

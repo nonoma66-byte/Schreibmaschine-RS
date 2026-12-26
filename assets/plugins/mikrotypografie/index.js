@@ -110,17 +110,14 @@ export async function register(ctx) {
 
   ctx.commands.register({
     id: "mikrotypografie.applyDocument",
-    title: "Mikrotypografie auf Dokument anwenden",
+    title: "Mikrotypografie prüfen (Lektorat öffnen)",
     shortcut: "Mod-Shift-M",
     run() {
-      const before = ctx.editor.getText();
-      const { text, changes } = applyMikrotypografie(before, options);
-      if (changes > 0) {
-        ctx.editor.setText(text);
-        ctx.notify(`Mikrotypografie: ${changes} Stelle(n) korrigiert.`);
-      } else {
-        ctx.notify("Mikrotypografie: Nichts zu korrigieren.");
+      if (typeof ctx.ui?.openLektoratTab === "function") {
+        ctx.ui.openLektoratTab("microtypo");
+        return;
       }
+      ctx.notify("Mikrotypografie-Tab ist im Lektorat verfügbar.");
     },
   });
 

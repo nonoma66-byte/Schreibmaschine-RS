@@ -2,6 +2,12 @@ import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 
 import {
+  attachOrEditCardNotiz,
+  createCardNotizBadge,
+  findAttachedNotizBefore,
+  openNotizPopover,
+} from "./lektoratMarks.js";
+import {
   bildToUmfluss,
   scanProsaBlocks,
   serializeBild,
@@ -124,13 +130,32 @@ function toggleRaw(view, key) {
   });
 }
 
+function notizSig(n) {
+  return n ? `${n.from}:${n.to}:${n.prio}:${n.erledigt}:${n.body1}` : "";
+}
+
+function makeNotizBtn(blockFrom, attachedNotiz, view) {
+  const btn = makeToolbarBtn("💬", Boolean(attachedNotiz), () => {
+    attachOrEditCardNotiz(view, blockFrom, btn, openNotizPopover);
+  }, attachedNotiz ? "Karten-Notiz bearbeiten" : "Notiz an diese Karte heften");
+  btn.classList.add("sm-card-notiz-btn");
+  return btn;
+}
+
+function appendPostitIfAny(card, attachedNotiz, view) {
+  if (!attachedNotiz) return;
+  const badge = createCardNotizBadge(attachedNotiz, view, openNotizPopover);
+  if (badge) card.prepend(badge);
+}
+
 class BildCardWidget extends WidgetType {
-  constructor(block, blockKey, cardCtx, version) {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz = null) {
     super();
     this.block = block;
     this.blockKey = blockKey;
     this.cardCtx = cardCtx;
     this.version = version;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -139,6 +164,7 @@ class BildCardWidget extends WidgetType {
       this.block.from === other.block.from &&
       this.block.to === other.block.to &&
       this.version === other.version &&
+      notizSig(this.attachedNotiz) === notizSig(other.attachedNotiz) &&
       JSON.stringify(this.block.data) === JSON.stringify(other.block.data)
     );
   }
@@ -181,6 +207,7 @@ class BildCardWidget extends WidgetType {
     }
 
     toolbar.append(
+      makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );
 
@@ -193,6 +220,7 @@ class BildCardWidget extends WidgetType {
     );
 
     card.append(inner);
+    appendPostitIfAny(card, this.attachedNotiz, view);
     return wrapBlockShell(card, "sm-block-shell-card");
   }
 
@@ -202,12 +230,13 @@ class BildCardWidget extends WidgetType {
 }
 
 class BildreiheCardWidget extends WidgetType {
-  constructor(block, blockKey, cardCtx, version) {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz = null) {
     super();
     this.block = block;
     this.blockKey = blockKey;
     this.cardCtx = cardCtx;
     this.version = version;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -216,6 +245,7 @@ class BildreiheCardWidget extends WidgetType {
       this.block.from === other.block.from &&
       this.block.to === other.block.to &&
       this.version === other.version &&
+      notizSig(this.attachedNotiz) === notizSig(other.attachedNotiz) &&
       JSON.stringify(this.block.data) === JSON.stringify(other.block.data)
     );
   }
@@ -242,6 +272,7 @@ class BildreiheCardWidget extends WidgetType {
         const nextItems = [...items, ...added.map((p) => ({ path: p, caption: "" }))];
         replaceRangeInView(view, from, to, serializeBildreihe(nextItems));
       }),
+      makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );
 
@@ -299,6 +330,7 @@ class BildreiheCardWidget extends WidgetType {
     });
 
     card.append(bar, grid);
+    appendPostitIfAny(card, this.attachedNotiz, view);
     return wrapBlockShell(card, "sm-block-shell-card");
   }
 
@@ -308,12 +340,13 @@ class BildreiheCardWidget extends WidgetType {
 }
 
 class UmflussHeaderWidget extends WidgetType {
-  constructor(block, blockKey, cardCtx, version) {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz = null) {
     super();
     this.block = block;
     this.blockKey = blockKey;
     this.cardCtx = cardCtx;
     this.version = version;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -322,6 +355,7 @@ class UmflussHeaderWidget extends WidgetType {
       this.block.headerFrom === other.block.headerFrom &&
       this.block.headerTo === other.block.headerTo &&
       this.version === other.version &&
+      notizSig(this.attachedNotiz) === notizSig(other.attachedNotiz) &&
       JSON.stringify(this.block.data) === JSON.stringify(other.block.data)
     );
   }
@@ -360,6 +394,7 @@ class UmflussHeaderWidget extends WidgetType {
         const bodyText = view.state.sliceDoc(bodyFrom, bodyTo);
         replaceRangeInView(view, from, to, umflussToBild(data, bodyText));
       }),
+      makeNotizBtn(headerFrom, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );
 
@@ -372,6 +407,7 @@ class UmflussHeaderWidget extends WidgetType {
     );
 
     badge.append(thumb, info);
+    appendPostitIfAny(badge, this.attachedNotiz, view);
     return wrapBlockShell(badge, "sm-block-shell-umfluss");
   }
 
@@ -398,12 +434,13 @@ class UmflussEndWidget extends WidgetType {
 }
 
 class InlineTableWidget extends WidgetType {
-  constructor(block, blockKey, cardCtx, version) {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz = null) {
     super();
     this.block = block;
     this.blockKey = blockKey;
     this.cardCtx = cardCtx;
     this.version = version;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -412,6 +449,7 @@ class InlineTableWidget extends WidgetType {
       this.block.from === other.block.from &&
       this.block.to === other.block.to &&
       this.version === other.version &&
+      notizSig(this.attachedNotiz) === notizSig(other.attachedNotiz) &&
       JSON.stringify(this.block.data) === JSON.stringify(other.block.data)
     );
   }
@@ -479,6 +517,7 @@ class InlineTableWidget extends WidgetType {
           toggleRaw(view, this.blockKey);
         }
       }, "In der Tabellen-Werkstatt 2.0 bearbeiten"),
+      makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );
 
@@ -489,6 +528,7 @@ class InlineTableWidget extends WidgetType {
     scroll.className = "sm-table-scroll";
     scroll.append(this.renderTablePreview(data, false));
     card.append(scroll);
+    appendPostitIfAny(card, this.attachedNotiz, view);
 
     return wrapBlockShell(card, "sm-block-shell-card");
   }
@@ -499,12 +539,13 @@ class InlineTableWidget extends WidgetType {
 }
 
 class CsvCardWidget extends WidgetType {
-  constructor(block, blockKey, cardCtx, version) {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz = null) {
     super();
     this.block = block;
     this.blockKey = blockKey;
     this.cardCtx = cardCtx;
     this.version = version;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -513,6 +554,7 @@ class CsvCardWidget extends WidgetType {
       this.block.from === other.block.from &&
       this.block.to === other.block.to &&
       this.version === other.version &&
+      notizSig(this.attachedNotiz) === notizSig(other.attachedNotiz) &&
       JSON.stringify(this.block.data) === JSON.stringify(other.block.data)
     );
   }
@@ -535,6 +577,7 @@ class CsvCardWidget extends WidgetType {
       makeToolbarBtn("Tabelle bearbeiten", false, () => {
         this.cardCtx.openCsvEditor(data.path);
       }),
+      makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );
 
@@ -595,6 +638,7 @@ class CsvCardWidget extends WidgetType {
     }
 
     card.append(bar, titleInput, previewHost);
+    appendPostitIfAny(card, this.attachedNotiz, view);
     return wrapBlockShell(card, "sm-block-shell-card");
   }
 
@@ -629,6 +673,13 @@ class CollapseRawBarWidget extends WidgetType {
   }
 }
 
+function selectionTouchesRange(selection, from, to) {
+  for (const r of selection.ranges) {
+    if (r.to >= from && r.from <= to) return true;
+  }
+  return false;
+}
+
 function buildInteractiveDecorations(state, rawKeys, cardCtx, version) {
   const text = state.doc.toString();
   const blocks = scanProsaBlocks(text);
@@ -647,26 +698,32 @@ function buildInteractiveDecorations(state, rawKeys, cardCtx, version) {
       continue;
     }
 
+    const anchorPos = block.kind === "umfluss" ? block.headerFrom : block.from;
+    const rawNotiz = findAttachedNotizBefore(text, anchorPos);
+    const attachedActive = rawNotiz && selectionTouchesRange(state.selection, rawNotiz.from, rawNotiz.to);
+    const replaceStart = rawNotiz && !attachedActive ? rawNotiz.from : anchorPos;
+    const widgetNotiz = rawNotiz && !attachedActive ? rawNotiz : null;
+
     if (block.kind === "bild") {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new BildCardWidget(block, key, cardCtx, version),
-        }).range(block.from, block.to),
+          widget: new BildCardWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.to),
       );
     } else if (block.kind === "bildreihe") {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new BildreiheCardWidget(block, key, cardCtx, version),
-        }).range(block.from, block.to),
+          widget: new BildreiheCardWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.to),
       );
     } else if (block.kind === "umfluss") {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new UmflussHeaderWidget(block, key, cardCtx, version),
-        }).range(block.headerFrom, block.headerTo),
+          widget: new UmflussHeaderWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.headerTo),
       );
       ranges.push(
         Decoration.replace({
@@ -677,15 +734,15 @@ function buildInteractiveDecorations(state, rawKeys, cardCtx, version) {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new InlineTableWidget(block, key, cardCtx, version),
-        }).range(block.from, block.to),
+          widget: new InlineTableWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.to),
       );
     } else if (block.kind === "csv-tabelle") {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new CsvCardWidget(block, key, cardCtx, version),
-        }).range(block.from, block.to),
+          widget: new CsvCardWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.to),
       );
     }
   }
@@ -710,7 +767,7 @@ export function createInteractiveCardsExtension(cardCtx) {
     update(val, tr) {
       let rawKeys = val.rawKeys;
       let version = val.version;
-      let changed = tr.docChanged;
+      let changed = tr.docChanged || tr.selection;
 
       for (const eff of tr.effects) {
         if (eff.is(toggleRawBlockEffect)) {

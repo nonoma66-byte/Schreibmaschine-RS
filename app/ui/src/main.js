@@ -3,6 +3,9 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import {
   addChapter,
+  addVocabularyWord,
+  analyzeMicrotypography,
+  analyzeStyle,
   audioListAmbiencePresets,
   audioListProfiles,
   audioTriggerKey,
@@ -16,20 +19,26 @@ import {
   getAtmosphereSettings,
   getDataDirInfo,
   getEditorSettings,
+  getLektoratSettings,
   getRulerButtons,
   getThemeBaseUrl,
   getThemeScheduleSettings,
   getUiSettings,
+  getVocabulary,
   importCsv,
   importImage,
   importProjectZip,
   isTauriRuntime,
+  listDictionaries,
   listNotes,
   listPlugins,
   listPresets,
   listThemes,
   loadThemeCss,
+  lookupSynonyms,
   moveChapter,
+  openDictsFolder,
+  openLookupUrl,
   openManuscriptFile,
   openExportedPdf,
   openProjectFolder,
@@ -49,11 +58,13 @@ import {
   readProjectChapters,
   recordRecentItem,
   removeChapter,
+  removeVocabularyWord,
   renameChapter,
   renameNote,
   renderMathSvg,
   saveAtmosphereSettings,
   saveEditorSettings,
+  saveLektoratSettings,
   saveManuscriptFile,
   saveProjectSettings,
   saveRulerButtons,
@@ -61,6 +72,8 @@ import {
   saveUiSettings,
   setPluginEnabled,
   setSplashStatus,
+  spellcheckDocument,
+  spellcheckSuggest,
   writeCsvFull,
   writeNote,
   writePluginConfig,
@@ -94,7 +107,9 @@ import { createAutoThemeController } from "./ui/autoTheme.js";
 import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDiagramModal } from "./ui/diagramModal.js";
 import { setupDrawers } from "./ui/drawers.js";
+import { setupEditorContextMenu } from "./ui/editorContextMenu.js";
 import { setupFindBar } from "./ui/findBar.js";
+import { setupLektoratDrawer } from "./ui/lektoratDrawer.js";
 import { setupLockKeys } from "./ui/lockKeys.js";
 import { setupNotesDrawer } from "./ui/notesDrawer.js";
 import {
@@ -230,6 +245,7 @@ let autoTheme = null;
 let resourcesModal = null;
 let snapshotsModal = null;
 let projectSearchModal = null;
+let lektoratDrawer = null;
 let pendingPasteTable = null;
 let allowWindowClose = false;
 
@@ -370,6 +386,7 @@ function syncAtmosphereToUiAndEngines() {
       : "off";
   setEditorFocusDimming(editorView, dimMode);
   titlebar?.setFocusMode(Boolean(a.focus_mode));
+  lektoratDrawer?.setFocusMode(Boolean(a.focus_mode));
   lockKeys?.setConfig({
     style: state.ui.lock_key_style,
     focusMode: Boolean(a.focus_mode),
@@ -1195,6 +1212,8 @@ function collectLayoutOverridesFromForm() {
     din5008_fold_marks: Boolean(document.getElementById("opt-din-fold-marks")?.checked),
     din5008_footer_mm: parseMm(document.getElementById("opt-din-footer")?.value, 20),
     din5008_unlock_margins: Boolean(document.getElementById("opt-din-unlock")?.checked),
+    proof_mode: document.getElementById("opt-proof-mode")?.value || "clean",
+    proof_watermark: Boolean(document.getElementById("opt-proof-watermark")?.checked),
   };
 }
 
@@ -1469,6 +1488,7 @@ async function handleNewFile() {
   renderChapterList();
   updateOutlineAndStats();
   notesDrawer?.refresh();
+  lektoratDrawer?.refreshDocument();
   editorView.focus();
   pluginHost.emit("document:opened", { path: null, name: state.fileName, content: "" });
   showToast("Neues Dokument angelegt.");
@@ -1497,6 +1517,7 @@ async function handleOpenSpecificFile(path, { checkDirty = false, clearProject =
     updateOutlineAndStats();
     findBar?.refresh();
     if (clearProject) notesDrawer?.refresh();
+    lektoratDrawer?.refreshDocument();
     if (!state.project) {
       applyDocHeaderToForm(opened.content);
       trackRecent("file", opened.path, opened.name);
@@ -1546,6 +1567,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
       refreshInteractiveCards(editorView);
     }
     notesDrawer?.refresh();
+    lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
     showToast(`Projekt geöffnet: ${project.meta.title}`);
   } catch (err) {
@@ -1582,6 +1604,7 @@ async function handleNewProject() {
       renderChapterList();
     }
     notesDrawer?.refresh();
+    lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title);
     showToast(`Projekt angelegt: ${project.meta.title}`);
   } catch (err) {
@@ -1746,6 +1769,7 @@ async function handleImportProjectZip() {
       renderChapterList();
     }
     notesDrawer?.refresh();
+    lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title);
     showToast(`Projekt importiert: ${project.meta.title}`);
   } catch (err) {
@@ -1987,6 +2011,10 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.replace", title: "Suchen & Ersetzen", shortcut: "Mod-H", run: () => findBar?.open({ withReplace: true }) });
   pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizen öffnen", run: () => drawers.open("notes") });
   pluginHost.registerCoreCommand({ id: "core.openWorkshops", title: "Werkstätten öffnen", run: () => drawers.open("workshops") });
+  pluginHost.registerCoreCommand({ id: "core.openLektorat", title: "Lektorat öffnen", run: () => lektoratDrawer?.openTab("spell") });
+  pluginHost.registerCoreCommand({ id: "core.openMicrotypography", title: "Lektorat: Mikrotypografie prüfen", run: () => lektoratDrawer?.openTab("microtypo") });
+  pluginHost.registerCoreCommand({ id: "core.openCorrection", title: "Lektorat: Korrekturmarkierungen", run: () => lektoratDrawer?.openTab("correction") });
+  pluginHost.registerCoreCommand({ id: "core.openStyle", title: "Lektorat: Stil & Synonyme", run: () => lektoratDrawer?.openTab("style") });
   pluginHost.registerCoreCommand({ id: "core.openDiagramWorkshop", title: "Diagramm-Werkstatt öffnen…", run: () => diagramModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openTableWorkshop", title: "Tabellen-Werkstatt öffnen…", run: () => tableModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openFormulaWorkshop", title: "Formel-Werkstatt öffnen", run: () => workshopsDrawer?.openFormulaEditor(null, null) });
@@ -2262,6 +2290,7 @@ async function init() {
       }
       scheduleAutoSave();
       scheduleOutlineAndStats();
+      lektoratDrawer?.onDocChanged();
       if (findBar?.isOpen()) findBar.refresh();
       if (docChangedTimer) clearTimeout(docChangedTimer);
       docChangedTimer = setTimeout(() => {
@@ -2284,6 +2313,7 @@ async function init() {
     },
     onCursorChange: ({ line, column, docChanged, head }) => {
       ruler.updateCursor({ line, column, typed: docChanged });
+      lektoratDrawer?.onCursorChanged();
       if (state.atmosphere.typewriter_mode) {
         centerActiveLineInDesk(head);
       }
@@ -2329,6 +2359,53 @@ async function init() {
 
   resourcesModal = setupResourcesModal({
     notify: showToast,
+    onChanged: () => lektoratDrawer?.onResourcesChanged(),
+  });
+
+  lektoratDrawer = setupLektoratDrawer({
+    getEditorView: () => editorView,
+    getProjectDir: getActiveProjectDir,
+    isTauriRuntime,
+    drawers,
+    api: {
+      getLektoratSettings,
+      saveLektoratSettings,
+      listDictionaries,
+      spellcheckDocument,
+      spellcheckSuggest,
+      getVocabulary,
+      addVocabularyWord,
+      removeVocabularyWord,
+      lookupSynonyms,
+      analyzeStyle,
+      analyzeMicrotypography,
+      openLookupUrl,
+      openDictsFolder,
+    },
+    openResourcesModal: () => resourcesModal?.open(),
+    notify: showToast,
+  });
+
+  setupEditorContextMenu({
+    getEditorView: () => editorView,
+    getSpellErrors: () => lektoratDrawer?.getSpellErrors() || [],
+    getLookupSources: () => lektoratDrawer?.getLookupSources() || [],
+    suggestWordFn: (word) =>
+      isTauriRuntime()
+        ? spellcheckSuggest(
+            word,
+            document.getElementById("lek-spell-lang")?.value || "de_DE",
+            getActiveProjectDir(),
+          )
+        : Promise.resolve([]),
+    lookupSynonymsFn: (word) =>
+      isTauriRuntime()
+        ? lookupSynonyms(word, getActiveProjectDir())
+        : Promise.resolve({ thesaurus_found: false, groups: [] }),
+    addVocabWordFn: (scope, word) => lektoratDrawer?.addVocabWord(scope, word),
+    openLookupUrlFn: (url, word) => openLookupUrl(url, word),
+    openLektoratTabFn: (tab) => lektoratDrawer?.openTab(tab),
+    notify: showToast,
   });
 
   snapshotsModal = setupSnapshotsModal({
@@ -2363,6 +2440,7 @@ async function init() {
   pluginHost = createPluginHost({
     createEditorFacade: (track) => createEditorFacade(editorView, blockWidgetRegistry, track),
     drawers,
+    openLektoratTab: (tab) => lektoratDrawer?.openTab(tab),
     mechanics,
     notify: showToast,
     configStore: {
@@ -2611,7 +2689,8 @@ async function init() {
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();
-    await Promise.all([reloadPlugins(), notesDrawer.refresh()]);
+    await Promise.all([reloadPlugins(), notesDrawer.refresh(), lektoratDrawer.init()]);
+    lektoratDrawer.refreshDocument();
 
     report("Bereit zum Schreiben", 1.0);
   } finally {

@@ -1,6 +1,6 @@
 # Spec 011: Lektorat Basis — Rechtschreibung, Korrektur, Synonyme & Mikrotypografie
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 006 (`prosa_lexer.rs`, `ResourceResolver`), Spec 007 (Karten-Kopfzeilen), Spec 010 (Ressourcen-Downloader)  
 **Ziel:** Ein gebündelter, 100 % offline laufender rechter Rand-Reiter **„Lektorat“** (ohne KI-Abhängigkeiten). Er vereint native Hunspell-Rechtschreibung in Rust (inkl. zentralem `ProjectVocabulary`-Dienst), transparente **Prosa-Typst-Korrekturmarkierungen** (inkl. 3-stufiger Dringlichkeits-Ampel, Karten-Blasen und Reinschrift-/Korrekturfahnen-Export), lokale **OpenThesaurus-Synonyme**, regelbasierte Stil-Helfer, **Browser-Nachschlagen** sowie die interaktive **Mikrotypografie-Prüfung** auf Basis von `prosa_lexer.rs`.
 
@@ -110,13 +110,13 @@ Umbau des bestehenden Plugins aus Spec 002 von einer stillen Komplett-Ersetzung 
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] Alle vier Lektorats-Bereiche (*Rechtschreibung*, *Korrektur*, *Stil & Synonyme*, *Mikrotypografie*) sind unter dem einzigen rechten Rand-Reiter **„Lektorat“** gebündelt.
-- [ ] `spellbook` prüft über `prosa_lexer.rs` mit lokal abgelegten/heruntergeladenen Hunspell-Wörterbüchern sowie `ProjectVocabulary` (`woerterbuch.txt`) ohne spürbare Tippverzögerung.
-- [ ] `#ins`, `#del`, `#sub`, `#mark` und `#notiz` (inkl. 3-stufiger Dringlichkeit `hoch`/`mittel`/`info`) lassen sich per Button einfügen, im Tab filtern/annehmen/ablehnen und über den linken Import-&-Export-Drawer sauber als **Reinschrift** oder **Korrekturfahne** exportieren.
-- [ ] Eine `#notiz(...)` direkt über einem Bild, einer Tabelle oder einem Diagramm erscheint als farbige Post-it-Blase an der jeweiligen Karte.
-- [ ] OpenThesaurus liefert offline Synonyme per Rechtsklick und im Sub-Tab; Füllwörter und Wortwiederholungen werden ohne KI erkannt.
-- [ ] Der Sub-Tab *Mikrotypografie* erlaubt gezieltes Springen, einzelnes Übernehmen/Ignorieren und überschreibt keine Anführungszeichen blind.
-- [ ] Rechtsklick → *„Nachschlagen…“* öffnet das gewählte Wort in Duden/DWDS/Wiktionary/Wikipedia im Standardbrowser und liest eigene Quellen aus `settings.toml`.
+- [x] Alle vier Lektorats-Bereiche (*Rechtschreibung*, *Korrektur*, *Stil & Synonyme*, *Mikrotypografie*) sind unter dem einzigen rechten Rand-Reiter **„Lektorat“** gebündelt.
+- [x] `spellbook` prüft über `prosa_lexer.rs` mit lokal abgelegten/heruntergeladenen Hunspell-Wörterbüchern sowie `ProjectVocabulary` (`woerterbuch.txt`) ohne spürbare Tippverzögerung.
+- [x] `#ins`, `#del`, `#sub`, `#mark` und `#notiz` (inkl. 3-stufiger Dringlichkeit `hoch`/`mittel`/`info`) lassen sich per Button einfügen, im Tab filtern/annehmen/ablehnen und über den linken Import-&-Export-Drawer sauber als **Reinschrift** oder **Korrekturfahne** exportieren.
+- [x] Eine `#notiz(...)` direkt über einem Bild, einer Tabelle oder einem Diagramm erscheint als farbige Post-it-Blase an der jeweiligen Karte.
+- [x] OpenThesaurus liefert offline Synonyme per Rechtsklick und im Sub-Tab; Füllwörter und Wortwiederholungen werden ohne KI erkannt.
+- [x] Der Sub-Tab *Mikrotypografie* erlaubt gezieltes Springen, einzelnes Übernehmen/Ignorieren und überschreibt keine Anführungszeichen blind.
+- [x] Rechtsklick → *„Nachschlagen…“* öffnet das gewählte Wort in Duden/DWDS/Wiktionary/Wikipedia im Standardbrowser und liest eigene Quellen aus `settings.toml`.
 
 ---
 

@@ -21,6 +21,7 @@ function matchesShortcut(event, shortcut) {
 export function createPluginHost({
   createEditorFacade,
   drawers,
+  openLektoratTab = null,
   mechanics = null,
   notify,
   configStore,
@@ -137,6 +138,13 @@ export function createPluginHost({
         },
         toggleDrawer(id) {
           drawers.toggle(`plugin-${meta.id}-${id}`);
+        },
+        openLektoratTab(tab) {
+          if (typeof openLektoratTab === "function") {
+            openLektoratTab(tab);
+          } else {
+            drawers.open("lektorat");
+          }
         },
       },
       editor: createEditorFacade(track),

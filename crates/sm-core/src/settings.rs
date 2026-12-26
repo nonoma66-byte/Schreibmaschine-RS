@@ -211,6 +211,92 @@ impl Default for ThemeSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LookupSource {
+    pub name: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LektoratSettings {
+    pub spell_lang: String,
+    pub spell_squiggles: bool,
+    pub repeat_window_words: u32,
+    pub max_sentence_words: u32,
+    pub lookup: Vec<LookupSource>,
+}
+
+impl Default for LektoratSettings {
+    fn default() -> Self {
+        Self {
+            spell_lang: "de_DE".to_string(),
+            spell_squiggles: true,
+            repeat_window_words: 25,
+            max_sentence_words: 35,
+            lookup: vec![
+                LookupSource {
+                    name: "Duden".to_string(),
+                    url: "https://www.duden.de/suchen/dudenonline/{wort}".to_string(),
+                },
+                LookupSource {
+                    name: "DWDS".to_string(),
+                    url: "https://www.dwds.de/wb/{wort}".to_string(),
+                },
+                LookupSource {
+                    name: "Wiktionary".to_string(),
+                    url: "https://de.wiktionary.org/wiki/{wort}".to_string(),
+                },
+                LookupSource {
+                    name: "Wikipedia".to_string(),
+                    url: "https://de.wikipedia.org/wiki/Spezial:Suche?search={wort}".to_string(),
+                },
+            ],
+        }
+    }
+}
+
+fn percent_encode_component(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len() * 2);
+    for b in raw.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char);
+            }
+            _ => {
+                out.push('%');
+                out.push_str(&format!("{b:02X}"));
+            }
+        }
+    }
+    out
+}
+
+/// Baut eine sichere `http://`/`https://`-Nachschlage-URL mit Prozent-Kodierung für `{wort}` / `{word}`.
+pub fn build_lookup_url(template: &str, word: &str) -> Result<String, CoreError> {
+    let trimmed = template.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err(CoreError::InvalidPath(
+            "Nur http://- und https://-URLs sind für Nachschlagewerke erlaubt.".to_string(),
+        ));
+    }
+    let clean_word = word.trim();
+    if clean_word.is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Bitte zuerst ein Wort markieren.".to_string(),
+        ));
+    }
+    let encoded = percent_encode_component(clean_word);
+    let url = if trimmed.contains("{wort}") || trimmed.contains("{word}") {
+        trimmed
+            .replace("{wort}", &encoded)
+            .replace("{word}", &encoded)
+    } else {
+        format!("{trimmed}{encoded}")
+    };
+    Ok(url)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -221,6 +307,7 @@ pub struct AppSettings {
     pub ui: UiSettings,
     pub theme: ThemeSettings,
     pub ruler: RulerSettings,
+    pub lektorat: LektoratSettings,
 }
 
 impl Default for AppSettings {
@@ -233,6 +320,7 @@ impl Default for AppSettings {
             ui: UiSettings::default(),
             theme: ThemeSettings::default(),
             ruler: RulerSettings::default(),
+            lektorat: LektoratSettings::default(),
         }
     }
 }
@@ -412,5 +500,19 @@ active_theme = "nacht"
         assert!(decoded.atmosphere.ui_clicks_enabled);
         assert_eq!(decoded.ruler.buttons.left[0].command, "core.saveFile");
         assert_eq!(decoded.ruler.buttons.left[0].label, "S");
+    }
+
+    #[test]
+    fn lektorat_settings_defaults_and_lookup_url_encoding() {
+        let settings: AppSettings = toml::from_str("active_theme = \"papier-hell\"\n").unwrap();
+        assert_eq!(settings.lektorat.lookup.len(), 4);
+        assert_eq!(settings.lektorat.lookup[0].name, "Duden");
+
+        let url = build_lookup_url("https://www.duden.de/suchen/dudenonline/{wort}", "Übergang Straße").unwrap();
+        assert_eq!(
+            url,
+            "https://www.duden.de/suchen/dudenonline/%C3%9Cbergang%20Stra%C3%9Fe"
+        );
+        assert!(build_lookup_url("javascript:alert(1)", "Test").is_err());
     }
 }

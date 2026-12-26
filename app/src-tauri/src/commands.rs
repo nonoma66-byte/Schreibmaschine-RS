@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use audio_core::{
     list_ambience_presets, normalize_ambience_preset, scan_sound_profiles, AmbiencePresetInfo,
@@ -12,30 +14,36 @@ use audio_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    add_project_chapter, compile_inline, compile_staged,
-    create_snapshot as core_create_snapshot, create_project_with_template,
+    add_project_chapter, add_word_to_file, analyze_microtypography as core_analyze_microtypography,
+    analyze_style as core_analyze_style, build_lookup_url, check_text_spelling, compile_inline,
+    compile_staged, create_project_with_template, create_snapshot as core_create_snapshot,
     delete_note as core_delete_note, export_project_zip as core_export_project_zip,
-    import_csv as core_import_csv, import_image as core_import_image,
+    find_thesaurus_file, import_csv as core_import_csv, import_image as core_import_image,
     import_project_zip as core_import_project_zip, install_verified_resource_from_file,
-    list_notes as core_list_notes, list_resources_with_status,
+    list_available_dictionaries, list_notes as core_list_notes, list_resources_with_status,
     list_snapshot_files as core_list_snapshot_files, list_snapshots as core_list_snapshots,
-    load_presets_from_dir, load_project, load_resource_manifest, load_settings,
-    load_theme_css as core_load_theme_css, maybe_create_auto_snapshot, move_project_chapter,
-    push_recent_item, read_csv_full as core_read_csv_full,
-    read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
-    read_plugin_config as core_read_plugin_config, remove_project_chapter,
-    remove_resource as core_remove_resource, rename_note as core_rename_note,
-    rename_project_chapter, replace_in_project as core_replace_in_project,
-    restore_snapshot as core_restore_snapshot, rewrite_theme_css_urls, save_settings,
-    scan_plugins, scan_themes, search_project as core_search_project, to_typst_root_relative,
+    load_dictionary, load_filler_words, load_presets_from_dir, load_project,
+    load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
+    maybe_create_auto_snapshot, move_project_chapter, push_recent_item,
+    read_csv_full as core_read_csv_full, read_csv_preview as core_read_csv_preview,
+    read_manuscript, read_note as core_read_note, read_plugin_config as core_read_plugin_config,
+    remove_project_chapter, remove_resource as core_remove_resource, remove_word_from_file,
+    rename_note as core_rename_note, rename_project_chapter,
+    replace_in_project as core_replace_in_project, restore_snapshot as core_restore_snapshot,
+    rewrite_theme_css_urls, save_settings, scan_plugins, scan_themes,
+    search_project as core_search_project, suggest_word, to_typst_root_relative,
     update_project_settings, write_csv_full as core_write_csv_full, write_manuscript,
     write_note as core_write_note, write_plugin_config as core_write_plugin_config,
-    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DiscoveredTheme, EditorSettings,
-    ExportOverrides, LoadedProject, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
+    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme,
+    EditorSettings, ExportOverrides, LektoratSettings, LoadedProject, MicrotypoMatch,
+    MicrotypoOptions, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
     ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectReplaceResult, ProjectSearchOptions,
-    ProjectUiConfig, RecentEntry, ResourceStatusDto, RulerButtonsSettings, SnapshotInfo,
-    StagedCompileRequest, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler,
-    ThemeSettings, TypstCompiler, UiSettings, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
+    ProjectUiConfig, ProjectVocabulary, RecentEntry, ResourceResolver, ResourceStatusDto,
+    RulerButtonsSettings, SnapshotInfo, SpellDictionary, SpellIssue, StagedCompileRequest,
+    StyleIssue,
+    StyleOptions, SynonymGroup, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview,
+    ThemeRuler, ThemeSettings, ThesaurusIndex, TypstCompiler, UiSettings, VocabularyDto,
+    ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME, VOCABULARY_FILE_NAME,
 };
 
 use crate::paths::{
@@ -875,6 +883,10 @@ pub async fn download_resource(app: tauri::AppHandle, id: String) -> Result<Stri
     let installed_dir = install_verified_resource_from_file(&entry, &tmp_file, &data_dir.path)
         .map_err(|e| e.to_string())?;
 
+    if let Some(lektorat) = app.try_state::<LektoratState>() {
+        lektorat.invalidate();
+    }
+
     let _ = app.emit(
         "sm://resource-progress",
         ResourceProgressPayload {
@@ -893,7 +905,355 @@ pub async fn download_resource(app: tauri::AppHandle, id: String) -> Result<Stri
 pub fn remove_resource(app: tauri::AppHandle, id: String) -> Result<(), String> {
     let assets_dir = resolve_assets_dir(&app)?;
     let data_dir = resolve_data_dir(&app)?;
-    core_remove_resource(&assets_dir, &data_dir.path, &id).map_err(|e| e.to_string())
+    core_remove_resource(&assets_dir, &data_dir.path, &id).map_err(|e| e.to_string())?;
+    if let Some(lektorat) = app.try_state::<LektoratState>() {
+        lektorat.invalidate();
+    }
+    Ok(())
+}
+
+// =============================================================================
+// Spec 011: Lektorat Basis (Rechtschreibung, Vocabulary, OpenThesaurus, Stil,
+//           Mikrotypografie & Browser-Nachschlagen)
+// =============================================================================
+
+#[derive(Default)]
+struct SpellCacheEntry {
+    key: String,
+    info: Option<DictInfo>,
+    dict: Option<Arc<SpellDictionary>>,
+}
+
+#[derive(Default)]
+struct ThesaurusCacheEntry {
+    path: Option<PathBuf>,
+    index: Option<Arc<ThesaurusIndex>>,
+}
+
+#[derive(Default)]
+pub struct LektoratState {
+    spell: Mutex<SpellCacheEntry>,
+    thesaurus: Mutex<ThesaurusCacheEntry>,
+}
+
+impl LektoratState {
+    pub fn invalidate(&self) {
+        if let Ok(mut s) = self.spell.lock() {
+            *s = SpellCacheEntry::default();
+        }
+        if let Ok(mut t) = self.thesaurus.lock() {
+            *t = ThesaurusCacheEntry::default();
+        }
+    }
+
+    fn get_or_load_dict(
+        &self,
+        resolver: &ResourceResolver,
+        project_dir: Option<&str>,
+        lang: &str,
+    ) -> Result<Option<(DictInfo, Arc<SpellDictionary>)>, String> {
+        let key = format!("{}::{}", project_dir.unwrap_or(""), lang.trim());
+        {
+            let guard = self.spell.lock().map_err(|_| "Spellcheck-Lock fehlgeschlagen.".to_string())?;
+            if guard.key == key {
+                return Ok(match (&guard.info, &guard.dict) {
+                    (Some(info), Some(dict)) => Some((info.clone(), Arc::clone(dict))),
+                    _ => None,
+                });
+            }
+        }
+        let loaded = load_dictionary(resolver, lang).map_err(|e| e.to_string())?;
+        let wrapped = loaded.map(|(info, dict)| (info, Arc::new(dict)));
+        let mut guard = self.spell.lock().map_err(|_| "Spellcheck-Lock fehlgeschlagen.".to_string())?;
+        guard.key = key;
+        match &wrapped {
+            Some((info, dict)) => {
+                guard.info = Some(info.clone());
+                guard.dict = Some(Arc::clone(dict));
+            }
+            None => {
+                guard.info = None;
+                guard.dict = None;
+            }
+        }
+        Ok(wrapped)
+    }
+
+    fn get_or_load_thesaurus(
+        &self,
+        resolver: &ResourceResolver,
+    ) -> Result<Option<Arc<ThesaurusIndex>>, String> {
+        let found = find_thesaurus_file(resolver).map_err(|e| e.to_string())?;
+        let Some(path) = found else {
+            return Ok(None);
+        };
+        {
+            let guard = self
+                .thesaurus
+                .lock()
+                .map_err(|_| "Thesaurus-Lock fehlgeschlagen.".to_string())?;
+            if guard.path.as_ref() == Some(&path) {
+                return Ok(guard.index.clone());
+            }
+        }
+        let index = Arc::new(ThesaurusIndex::from_file(&path).map_err(|e| e.to_string())?);
+        let mut guard = self
+            .thesaurus
+            .lock()
+            .map_err(|_| "Thesaurus-Lock fehlgeschlagen.".to_string())?;
+        guard.path = Some(path);
+        guard.index = Some(Arc::clone(&index));
+        Ok(Some(index))
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SpellcheckResponseDto {
+    pub dict_found: bool,
+    pub dict_info: Option<DictInfo>,
+    pub issues: Vec<SpellIssue>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SynonymLookupDto {
+    pub thesaurus_found: bool,
+    pub groups: Vec<SynonymGroup>,
+}
+
+fn build_resolver(app: &tauri::AppHandle, project_dir: Option<&str>) -> Result<ResourceResolver, String> {
+    let assets_dir = resolve_assets_dir(app)?;
+    let data_dir = resolve_data_dir(app)?;
+    let proj = project_dir
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    Ok(ResourceResolver::new(proj, data_dir.path, assets_dir))
+}
+
+#[tauri::command]
+pub fn get_lektorat_settings(app: tauri::AppHandle) -> Result<LektoratSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.lektorat)
+}
+
+#[tauri::command]
+pub fn save_lektorat_settings(
+    app: tauri::AppHandle,
+    lektorat: LektoratSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    settings.lektorat = lektorat;
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_dictionaries(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<Vec<DictInfo>, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    list_available_dictionaries(&resolver).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn spellcheck_document(
+    app: tauri::AppHandle,
+    text: String,
+    lang: String,
+    project_dir: Option<String>,
+) -> Result<SpellcheckResponseDto, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    let data_dir = resolve_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<LektoratState>();
+        let loaded = state.get_or_load_dict(&resolver, project_dir.as_deref(), &lang)?;
+        let Some((info, dict)) = loaded else {
+            return Ok(SpellcheckResponseDto {
+                dict_found: false,
+                dict_info: None,
+                issues: Vec::new(),
+            });
+        };
+        let proj = project_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let vocab = ProjectVocabulary::load(proj.as_deref(), &data_dir.path)
+            .map_err(|e| e.to_string())?;
+        let issues = check_text_spelling(&dict, &vocab, &text, 400);
+        Ok(SpellcheckResponseDto {
+            dict_found: true,
+            dict_info: Some(info),
+            issues,
+        })
+    })
+    .await
+    .map_err(|e| format!("Rechtschreibprüfung fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn spellcheck_suggest(
+    app: tauri::AppHandle,
+    word: String,
+    lang: String,
+    project_dir: Option<String>,
+) -> Result<Vec<String>, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<LektoratState>();
+        let loaded = state.get_or_load_dict(&resolver, project_dir.as_deref(), &lang)?;
+        let Some((_info, dict)) = loaded else {
+            return Ok(Vec::new());
+        };
+        Ok(suggest_word(&dict, &word, 6))
+    })
+    .await
+    .map_err(|e| format!("Vorschlagssuche fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_vocabulary(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<VocabularyDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let vocab =
+        ProjectVocabulary::load(proj.as_deref(), &data_dir.path).map_err(|e| e.to_string())?;
+    Ok(vocab.to_dto())
+}
+
+#[tauri::command]
+pub fn add_vocabulary_word(
+    app: tauri::AppHandle,
+    scope: String,
+    word: String,
+    project_dir: Option<String>,
+) -> Result<VocabularyDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let target = if scope == "project" {
+        let dir = proj
+            .as_ref()
+            .ok_or_else(|| "Kein Projektordner für Projektwörterbuch geöffnet.".to_string())?;
+        dir.join(VOCABULARY_FILE_NAME)
+    } else {
+        data_dir.path.join(VOCABULARY_FILE_NAME)
+    };
+    add_word_to_file(&target, &word).map_err(|e| e.to_string())?;
+    let vocab =
+        ProjectVocabulary::load(proj.as_deref(), &data_dir.path).map_err(|e| e.to_string())?;
+    Ok(vocab.to_dto())
+}
+
+#[tauri::command]
+pub fn remove_vocabulary_word(
+    app: tauri::AppHandle,
+    scope: String,
+    word: String,
+    project_dir: Option<String>,
+) -> Result<VocabularyDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let target = if scope == "project" {
+        let dir = proj
+            .as_ref()
+            .ok_or_else(|| "Kein Projektordner geöffnet.".to_string())?;
+        dir.join(VOCABULARY_FILE_NAME)
+    } else {
+        data_dir.path.join(VOCABULARY_FILE_NAME)
+    };
+    remove_word_from_file(&target, &word).map_err(|e| e.to_string())?;
+    let vocab =
+        ProjectVocabulary::load(proj.as_deref(), &data_dir.path).map_err(|e| e.to_string())?;
+    Ok(vocab.to_dto())
+}
+
+#[tauri::command]
+pub async fn lookup_synonyms(
+    app: tauri::AppHandle,
+    word: String,
+    project_dir: Option<String>,
+) -> Result<SynonymLookupDto, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<LektoratState>();
+        let Some(index) = state.get_or_load_thesaurus(&resolver)? else {
+            return Ok(SynonymLookupDto {
+                thesaurus_found: false,
+                groups: Vec::new(),
+            });
+        };
+        Ok(SynonymLookupDto {
+            thesaurus_found: true,
+            groups: index.lookup(&word),
+        })
+    })
+    .await
+    .map_err(|e| format!("Synonym-Suche fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn analyze_style(
+    app: tauri::AppHandle,
+    text: String,
+    project_dir: Option<String>,
+    opts: StyleOptions,
+) -> Result<Vec<StyleIssue>, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let fillers = load_filler_words(&resolver);
+        Ok(core_analyze_style(&text, &fillers, &opts))
+    })
+    .await
+    .map_err(|e| format!("Stilprüfung fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn analyze_microtypography(
+    text: String,
+    opts: MicrotypoOptions,
+) -> Result<Vec<MicrotypoMatch>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(core_analyze_microtypography(&text, &opts)))
+        .await
+        .map_err(|e| format!("Mikrotypografie-Prüfung fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub fn open_lookup_url(
+    app: tauri::AppHandle,
+    template: String,
+    word: String,
+) -> Result<(), String> {
+    let url = build_lookup_url(&template, &word).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(|e| format!("Browser konnte nicht geöffnet werden: {e}"))
+}
+
+#[tauri::command]
+pub fn open_dicts_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let dicts = data_dir.path.join("dicts");
+    std::fs::create_dir_all(&dicts).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dicts.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| format!("Wörterbuch-Ordner konnte nicht geöffnet werden: {e}"))
 }
 
 #[tauri::command]

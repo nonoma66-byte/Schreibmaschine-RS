@@ -1,10 +1,21 @@
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 
+import {
+  attachOrEditCardNotiz,
+  createCardNotizBadge,
+  findAttachedNotizBefore,
+  openNotizPopover,
+} from "./lektoratMarks.js";
+
 export const refreshBlockWidgetsEffect = StateEffect.define();
 
+function notizSig(n) {
+  return n ? `${n.from}:${n.to}:${n.prio}:${n.erledigt}:${n.body1}` : "";
+}
+
 class BlockPluginWidget extends WidgetType {
-  constructor({ language, code, render, version, editPos, codeFrom, codeTo, blockFrom, blockTo }) {
+  constructor({ language, code, render, version, editPos, codeFrom, codeTo, blockFrom, blockTo, attachedNotiz = null }) {
     super();
     this.language = language;
     this.code = code;
@@ -15,6 +26,7 @@ class BlockPluginWidget extends WidgetType {
     this.codeTo = codeTo;
     this.blockFrom = blockFrom;
     this.blockTo = blockTo;
+    this.attachedNotiz = attachedNotiz;
   }
 
   eq(other) {
@@ -24,7 +36,8 @@ class BlockPluginWidget extends WidgetType {
       other.code === this.code &&
       other.version === this.version &&
       other.blockFrom === this.blockFrom &&
-      other.blockTo === this.blockTo
+      other.blockTo === this.blockTo &&
+      notizSig(other.attachedNotiz) === notizSig(this.attachedNotiz)
     );
   }
 
@@ -70,10 +83,30 @@ class BlockPluginWidget extends WidgetType {
       focusCode();
     });
 
-    header.append(badge, editBtn);
+    const notizBtn = document.createElement("button");
+    notizBtn.type = "button";
+    notizBtn.className = "sm-card-btn sm-card-notiz-btn";
+    if (this.attachedNotiz) notizBtn.classList.add("is-active");
+    notizBtn.textContent = "💬";
+    notizBtn.title = this.attachedNotiz ? "Karten-Notiz bearbeiten" : "Notiz an diese Karte heften";
+    notizBtn.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    notizBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      attachOrEditCardNotiz(view, this.blockFrom, notizBtn, openNotizPopover);
+    });
+
+    header.append(badge, notizBtn, editBtn);
 
     const content = document.createElement("div");
     content.className = "cm-block-widget-body";
+    if (this.attachedNotiz) {
+      const postit = createCardNotizBadge(this.attachedNotiz, view, openNotizPopover);
+      if (postit) wrapper.append(postit);
+    }
     wrapper.append(header, content);
 
     wrapper.addEventListener("dblclick", (event) => {
@@ -148,6 +181,7 @@ function buildBlockDecorations(state, registry) {
   }
 
   const doc = state.doc;
+  const docText = doc.toString();
   const decorations = [];
   let lineNo = 1;
 
@@ -191,6 +225,11 @@ function buildBlockDecorations(state, registry) {
       const closeLine = doc.line(endLineNo);
       const codeTo = closeLine.from > codeFrom ? closeLine.from - 1 : codeFrom;
 
+      const rawNotiz = findAttachedNotizBefore(docText, blockFrom);
+      const notizActive = rawNotiz && selectionTouchesBlock(state.selection, rawNotiz.from, rawNotiz.to);
+      const replaceStart = rawNotiz && !notizActive ? rawNotiz.from : blockFrom;
+      const widgetNotiz = rawNotiz && !notizActive ? rawNotiz : null;
+
       decorations.push(
         Decoration.replace({
           block: true,
@@ -204,8 +243,9 @@ function buildBlockDecorations(state, registry) {
             codeTo,
             blockFrom,
             blockTo,
+            attachedNotiz: widgetNotiz,
           }),
-        }).range(blockFrom, blockTo),
+        }).range(replaceStart, blockTo),
       );
     }
 

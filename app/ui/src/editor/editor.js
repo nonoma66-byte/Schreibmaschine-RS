@@ -19,10 +19,25 @@ import {
   createMathWidgetsExtension,
   refreshMathWidgetsEffect,
 } from "./mathWidgets.js";
+import {
+  createLektoratEditorExtension,
+  setFillerHighlightsEffect,
+  setSpellErrorsEffect,
+} from "./lektoratMarks.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
 export { setShowInvisibleChars };
+
+export function setSpellErrors(view, issues) {
+  if (!view) return;
+  view.dispatch({ effects: setSpellErrorsEffect.of(issues || []) });
+}
+
+export function setFillerHighlights(view, issues) {
+  if (!view) return;
+  view.dispatch({ effects: setFillerHighlightsEffect.of(issues || []) });
+}
 
 export function refreshMathWidgets(view) {
   if (!view) return;
@@ -353,6 +368,7 @@ export function createProsaEditor({
     createFloatingToolbarExtension(),
     focusDimCompartment.of([]),
     searchHighlightCompartment.of([]),
+    createLektoratEditorExtension(),
     createWhitelistPasteExtension({ onLargeTablePaste }),
     keyStrokeHandler,
     updateListener,

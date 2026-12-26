@@ -1,0 +1,55 @@
+# Kuratierte deutsche Füllwörter für den regelbasierten Stil-Helfer (Spec 011)
+# UTF-8, ein Wort pro Zeile. Zeilen mit '#' sind Kommentare.
+# Benutzer-Überschreibung unter <data_dir>/dicts/fuellwoerter.txt oder <projekt>/dicts/fuellwoerter.txt.
+
+aber
+allerdings
+also
+an sich
+auf jeden Fall
+bekanntlich
+besonders
+bloß
+doch
+durchaus
+eben
+eigentlich
+einfach
+etwa
+etwas
+förmlich
+ganz
+gerade
+geradezu
+gewissermaßen
+halt
+immerhin
+irgendwie
+irgendwo
+ja
+jedenfalls
+kaum
+mal
+natürlich
+nun
+nur
+offenbar
+offensichtlich
+praktisch
+quasi
+recht
+richtig
+schlicht
+schon
+sehr
+selbstverständlich
+sicherlich
+sogar
+sozusagen
+überhaupt
+übrigens
+vielleicht
+wirklich
+wohl
+ziemlich
+zwar

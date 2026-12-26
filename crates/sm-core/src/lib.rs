@@ -14,7 +14,11 @@ pub mod resources;
 pub mod search;
 pub mod settings;
 pub mod snapshots;
+pub mod spellcheck;
+pub mod style_check;
 pub mod theme;
+pub mod thesaurus;
+pub mod vocabulary;
 
 pub use archive::{
     create_zip_from_dir, export_project_zip, extract_single_file_safe, extract_zip_safe,
@@ -64,17 +68,30 @@ pub use search::{
     ProjectSearchMatch, ProjectSearchOptions,
 };
 pub use settings::{
-    load_settings, push_recent_item, read_plugin_config, save_settings, validate_id,
-    write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings, RecentEntry,
-    RulerButtonSlot, RulerButtonsSettings, RulerSettings, ThemeSettings, UiSettings,
-    PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    build_lookup_url, load_settings, push_recent_item, read_plugin_config, save_settings,
+    validate_id, write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings,
+    LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot, RulerButtonsSettings,
+    RulerSettings, ThemeSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,
     restore_snapshot, SnapshotInfo, SNAPSHOTS_DIR_NAME,
 };
+pub use spellcheck::{
+    check_text_spelling, list_available_dictionaries, load_dictionary, read_hunspell_text,
+    suggest_word, DictInfo, SpellDictionary, SpellIssue,
+};
+pub use style_check::{
+    analyze_microtypography, analyze_style, load_filler_words, MicrotypoMatch, MicrotypoOptions,
+    StyleIssue, StyleOptions,
+};
 pub use theme::{
     load_theme_css, resolve_theme_asset, rewrite_theme_css_urls, scan_themes, DiscoveredTheme,
     ThemeAtmosphere, ThemeDesk, ThemeDeskCorners, ThemeDeskProp, ThemeGear, ThemeManifest,
     ThemeMechanics, ThemePreview, ThemeRuler, THEME_CSS_NAME, THEME_MANIFEST_NAME,
+};
+pub use thesaurus::{find_thesaurus_file, SynonymEntry, SynonymGroup, ThesaurusIndex};
+pub use vocabulary::{
+    add_word_to_file, remove_word_from_file, ProjectVocabulary, VocabularyDto,
+    VOCABULARY_FILE_NAME,
 };

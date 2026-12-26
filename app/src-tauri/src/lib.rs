@@ -12,7 +12,9 @@ pub fn run() {
         .manage(audio_core::AudioEngine::new())
         .manage(typst_compiler)
         .manage(commands::SplashState::default())
+        .manage(commands::LektoratState::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // System-Fensterrahmen anwenden, falls benutzerdefinierte Titelleiste deaktiviert ist.
             if let Ok(data_dir) = paths::resolve_data_dir(app.handle()) {
@@ -100,6 +102,19 @@ pub fn run() {
             commands::import_project_zip,
             commands::search_project,
             commands::replace_in_project,
+            commands::get_lektorat_settings,
+            commands::save_lektorat_settings,
+            commands::list_dictionaries,
+            commands::spellcheck_document,
+            commands::spellcheck_suggest,
+            commands::get_vocabulary,
+            commands::add_vocabulary_word,
+            commands::remove_vocabulary_word,
+            commands::lookup_synonyms,
+            commands::analyze_style,
+            commands::analyze_microtypography,
+            commands::open_lookup_url,
+            commands::open_dicts_folder,
             commands::get_atmosphere_settings,
             commands::save_atmosphere_settings,
             commands::export_pdf,
