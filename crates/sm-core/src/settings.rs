@@ -224,6 +224,9 @@ pub struct LektoratSettings {
     pub spell_squiggles: bool,
     pub repeat_window_words: u32,
     pub max_sentence_words: u32,
+    pub smart_quotes_typing: bool,
+    pub quote_ratio_warn_percent: u32,
+    pub quote_min_words: u32,
     pub lookup: Vec<LookupSource>,
 }
 
@@ -234,6 +237,9 @@ impl Default for LektoratSettings {
             spell_squiggles: true,
             repeat_window_words: 25,
             max_sentence_words: 35,
+            smart_quotes_typing: true,
+            quote_ratio_warn_percent: 30,
+            quote_min_words: 3,
             lookup: vec![
                 LookupSource {
                     name: "Duden".to_string(),

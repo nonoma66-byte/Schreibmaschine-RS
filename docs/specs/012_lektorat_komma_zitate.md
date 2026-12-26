@@ -1,6 +1,6 @@
 # Spec 012: Lektorat Erweiterung — Kommavorschläge, Anführungszeichen & Zitate-Prüfer
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 006 (`prosa_lexer.rs`), Spec 010 (`projekt.toml` / `// @sm`-Kaskade), Spec 011 (Lektorats-Drawer & Korrekturmarkierungen)  
 **Ziel:** KI-freie 80/20-Kommavorschläge im Lektorats-Tab (mit sauberer Weiche für spätere KI-Regeln in Spec 021), mehrzeilenfeste Anführungszeichen mit 3-Stufen-Kaskade (Sprache → Projekt → Override) sowie ein interaktiver Redaktions- und Zitate-Prüfer inklusive Zitat-Anteil-Balken, kontrolliertem Kursivsetzen und Beleg-/Fußnoten-Hinweis.
 
@@ -91,11 +91,11 @@ Jeder Treffer zeigt Textanfang, Wortanzahl und Status-Badges (`Nicht kursiv`, `�
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **80/20-Kommavorschläge:** Erkennt die konservativen Komma-Regeln zuverlässig, ignoriert Typst-Syntax und bietet `[Komma setzen]` / `[Ignorieren]` im Lektorats-Tab; Datenstruktur ist für `HintSource::Ai` (Spec 021) vorbereitet.
-- [ ] **Anführungszeichen-Kaskade:** Sprachstandard, `projekt.toml` und lokale Overrides (`// @sm ...`, `#lang("...")`) greifen sauber ineinander; `universal.typ` übernimmt den Stil über `smartquote`.
-- [ ] **Mehrzeilen-Zustandsautomat:** Erkennt mehrzeilige und mehrabsätzige Zitate fehlerfrei, meldet fehlende schließende Zeichen an der exakten Öffnungsstelle und fasst `"` in Typst-Parametern niemals an.
-- [ ] **Zitate-Prüfer:** Zitat-Anteil-Balken, Mindestlängen-Filter (Standard ≥ 3 Wörter), Text-Hervorhebung sowie einzelnes und Checkbox-basiertes Kursivsetzen (1 Undo-Schritt) funktionieren zuverlässig.
-- [ ] **Beleg-Prüfung:** Erkennt fehlende `#footnote[...]` / `@zitat`-Belege ohne automatische Änderung und bietet `[→ Springen]`, `[💬 Beleg anfordern]` (`#notiz(prio: "hoch")`), `[+ Fußnote]` und `[Ignorieren]`.
+- [x] **80/20-Kommavorschläge:** Erkennt die konservativen Komma-Regeln zuverlässig, ignoriert Typst-Syntax und bietet `[Komma setzen]` / `[Ignorieren]` im Lektorats-Tab; Datenstruktur ist für `HintSource::Ai` (Spec 021) vorbereitet.
+- [x] **Anführungszeichen-Kaskade:** Sprachstandard, `projekt.toml` und lokale Overrides (`// @sm ...`, `#lang("...")`) greifen sauber ineinander; `universal.typ` übernimmt den Stil über `smartquote`.
+- [x] **Mehrzeilen-Zustandsautomat:** Erkennt mehrzeilige und mehrabsätzige Zitate fehlerfrei, meldet fehlende schließende Zeichen an der exakten Öffnungsstelle und fasst `"` in Typst-Parametern niemals an.
+- [x] **Zitate-Prüfer:** Zitat-Anteil-Balken, Mindestlängen-Filter (Standard ≥ 3 Wörter), Text-Hervorhebung sowie einzelnes und Checkbox-basiertes Kursivsetzen (1 Undo-Schritt) funktionieren zuverlässig.
+- [x] **Beleg-Prüfung:** Erkennt fehlende `#footnote[...]` / `@zitat`-Belege ohne automatische Änderung und bietet `[→ Springen]`, `[💬 Beleg anfordern]` (`#notiz(prio: "hoch")`), `[+ Fußnote]` und `[Ignorieren]`.
 
 ---
 

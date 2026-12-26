@@ -74,6 +74,7 @@ pub struct TypographyConfig {
     pub caption_italic: bool,
     pub oldstyle_figures: bool,
     pub pure_black_text: bool,
+    pub quotes: Option<String>,
 }
 
 impl Default for TypographyConfig {
@@ -89,6 +90,7 @@ impl Default for TypographyConfig {
             caption_italic: true,
             oldstyle_figures: false,
             pure_black_text: false,
+            quotes: None,
         }
     }
 }
@@ -162,6 +164,7 @@ pub struct ExportOverrides {
     pub lang: Option<String>,
     pub caption_size: Option<String>,
     pub caption_italic: Option<bool>,
+    pub quotes: Option<String>,
     pub proof_mode: Option<String>,
     pub proof_watermark: Option<bool>,
 }
@@ -349,6 +352,12 @@ impl Preset {
         }
         if let Some(caption_italic) = overrides.caption_italic {
             typography.caption_italic = caption_italic;
+        }
+        if let Some(ref quotes) = overrides.quotes {
+            let trimmed = quotes.trim();
+            if !trimmed.is_empty() {
+                typography.quotes = Some(trimmed.to_string());
+            }
         }
 
         let mut structure = self.structure.clone();

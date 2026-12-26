@@ -13,6 +13,7 @@ pub struct DocHeaderConfig {
     pub orientation: Option<String>,
     pub binding: Option<String>,
     pub font_size: Option<String>,
+    pub quotes: Option<String>,
     pub extra: BTreeMap<String, String>,
 }
 
@@ -75,6 +76,7 @@ pub fn parse_sm_header(content: &str) -> Option<DocHeaderConfig> {
             "orientation" => cfg.orientation = Some(value),
             "binding" => cfg.binding = Some(value),
             "font_size" => cfg.font_size = Some(value),
+            "quotes" => cfg.quotes = Some(value),
             _ => {
                 cfg.extra.insert(key, value);
             }
@@ -101,6 +103,7 @@ pub fn format_sm_header(cfg: &DocHeaderConfig) -> String {
     push_opt(&mut parts, "orientation", &cfg.orientation);
     push_opt(&mut parts, "binding", &cfg.binding);
     push_opt(&mut parts, "font_size", &cfg.font_size);
+    push_opt(&mut parts, "quotes", &cfg.quotes);
     for (k, v) in &cfg.extra {
         let clean = v.trim().replace('"', "\\\"");
         if !clean.is_empty() {

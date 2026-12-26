@@ -89,6 +89,13 @@ impl Default for ProjectUiConfig {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectTypography {
+    pub quotes: Option<String>,
+    pub italicize_quote_marks: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectManifest {
     #[serde(alias = "meta")]
@@ -97,6 +104,8 @@ pub struct ProjectManifest {
     pub chapters: Vec<ChapterEntry>,
     #[serde(default)]
     pub layout: ProjectLayout,
+    #[serde(default)]
+    pub typography: ProjectTypography,
     #[serde(default)]
     pub bibliography: ProjectBibliography,
     #[serde(default)]
@@ -307,6 +316,7 @@ pub fn create_project_with_template(
             preset,
             overrides: ProjectLayoutOverrides::default(),
         },
+        typography: ProjectTypography::default(),
         bibliography: ProjectBibliography {
             mode: bib_mode.to_string(),
             ..ProjectBibliography::default()
@@ -329,6 +339,7 @@ pub fn update_project_settings(
     bibliography: Option<ProjectBibliography>,
     footnotes: Option<ProjectFootnotes>,
     project_ui: Option<ProjectUiConfig>,
+    typography: Option<ProjectTypography>,
 ) -> Result<LoadedProject, CoreError> {
     let mut loaded = load_project(manifest_path)?;
     if let Some(m) = meta {
@@ -348,6 +359,9 @@ pub fn update_project_settings(
     }
     if let Some(u) = project_ui {
         loaded.manifest.project_ui = u;
+    }
+    if let Some(t) = typography {
+        loaded.manifest.typography = t;
     }
     save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
     Ok(loaded)

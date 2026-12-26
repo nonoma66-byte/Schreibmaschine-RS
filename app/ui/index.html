@@ -600,10 +600,11 @@
       </div>
 
       <div class="lek-tabs" role="tablist" aria-label="Lektorats-Bereiche">
-        <button id="lek-tab-spell" class="lek-tab is-active" type="button" role="tab" aria-selected="true" data-lek-tab="spell">Rechtschr.</button>
-        <button id="lek-tab-correction" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="correction">Korrektur</button>
+        <button id="lek-tab-spell" class="lek-tab is-active" type="button" role="tab" aria-selected="true" data-lek-tab="spell">Rechts.</button>
+        <button id="lek-tab-correction" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="correction">Korr.</button>
         <button id="lek-tab-style" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="style">Stil</button>
         <button id="lek-tab-microtypo" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="microtypo">Mikro</button>
+        <button id="lek-tab-quotes" class="lek-tab" type="button" role="tab" aria-selected="false" data-lek-tab="quotes">Zitate</button>
       </div>
 
       <!-- Sub-Tab 1: Rechtschreibung -->
@@ -713,9 +714,9 @@
         <ul id="lek-style-list" class="lek-list"></ul>
       </section>
 
-      <!-- Sub-Tab 4: Mikrotypografie -->
+      <!-- Sub-Tab 4: Mikrotypografie & 80/20-Kommavorschläge -->
       <section id="lek-pane-microtypo" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
-        <p class="field-hint">Prüft nur Fließtext (<code>prosa_lexer</code>). Anführungszeichen folgen in Spec 012.</p>
+        <p class="field-hint">Prüft nur Fließtext (<code>prosa_lexer</code>). Anführungszeichen liegen im Reiter <em>Zitate</em>.</p>
         <label class="check-row"><input id="lek-micro-nbsp" type="checkbox" checked /><span>Schmale Leerzeichen (z. B., 10 cm, 50 %)</span></label>
         <label class="check-row"><input id="lek-micro-dashes" type="checkbox" checked /><span>Gedankenstriche (<code> - </code> → <code> – </code>)</span></label>
         <label class="check-row"><input id="lek-micro-ellipsis" type="checkbox" checked /><span>Auslassungspunkte (<code>...</code> → <code>…</code>)</span></label>
@@ -729,6 +730,74 @@
           <span id="lek-micro-count" class="field-hint">—</span>
         </div>
         <ul id="lek-micro-list" class="lek-list"></ul>
+
+        <div class="section-label-row" style="margin-top: 12px;">
+          <span class="section-label">Kommavorschläge (80/20)</span>
+          <span id="lek-comma-count" class="field-hint">—</span>
+        </div>
+        <div class="action-grid">
+          <button id="lek-btn-comma-scan" class="btn sm-btn" type="button">Kommas prüfen</button>
+          <label class="check-row" style="margin: 0;"><input id="lek-comma-dots" type="checkbox" checked /><span>Punkte</span></label>
+        </div>
+        <ul id="lek-comma-list" class="lek-list"></ul>
+      </section>
+
+      <!-- Sub-Tab 5: Zitate & Belege (Spec 012) -->
+      <section id="lek-pane-quotes" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
+        <div class="lek-quote-meter">
+          <div class="lek-item-head">
+            <span class="section-label">Zitat-Anteil</span>
+            <span id="lek-quote-summary" class="field-hint">0 Zitate · 0 %</span>
+          </div>
+          <div class="lek-quote-bar-track">
+            <div id="lek-quote-bar-fill" class="lek-quote-bar-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top: 6px;">Anführungszeichen-Stil</div>
+        <label class="field-row" for="lek-quote-style">
+          <span>Stil</span>
+          <select id="lek-quote-style" class="field-control sm-select-compact">
+            <option value="auto">Nach Sprache (Auto)</option>
+            <option value="de-standard">Deutsch („…“)</option>
+            <option value="de-guillemets">Guillemets (»…«)</option>
+            <option value="ch-guillemets">Schweiz («…»)</option>
+            <option value="en">Englisch (“…”)</option>
+            <option value="fr">Französisch (« … »)</option>
+          </select>
+        </label>
+        <label class="check-row"><input id="lek-smart-quotes" type="checkbox" checked /><span>Kontext-Tippen (<code>"</code> → typografisch)</span></label>
+        <label class="check-row"><input id="lek-italicize-qmarks" type="checkbox" /><span>Anführungszeichen mit kursiv</span></label>
+        <div class="action-grid">
+          <button id="lek-btn-quote-save-style" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm sichern">Stil sichern</button>
+          <button id="lek-btn-quote-convert-doc" class="btn sm-btn" type="button" title="Dokument auf gewählten Stil umstellen">Dok. umstellen</button>
+        </div>
+        <button id="lek-btn-quote-convert-proj" class="btn sm-btn btn-full" type="button" title="Vorschau &amp; sichere Projekt-Umstellung">Projekt-Stil umstellen…</button>
+        <div id="lek-quote-conv-preview" class="lek-banner" hidden></div>
+
+        <div id="lek-quote-unclosed" class="lek-banner lek-quote-unclosed-box" hidden></div>
+
+        <div class="section-label" style="margin-top: 8px;">Prüfung &amp; Filter</div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="lek-quote-min-words">
+            <span>Mind. Wörter</span>
+            <input id="lek-quote-min-words" class="field-control field-number" type="number" min="1" max="50" value="3" />
+          </label>
+          <label class="field-row" for="lek-quote-filter">
+            <span>Filter</span>
+            <select id="lek-quote-filter" class="field-control sm-select-compact">
+              <option value="all">Alle</option>
+              <option value="not-italic">Nicht kursiv</option>
+              <option value="no-cite">Ohne Beleg</option>
+            </select>
+          </label>
+        </div>
+        <label class="check-row"><input id="lek-quote-hl" type="checkbox" /><span>Zitate im Text hervorheben</span></label>
+        <div class="action-grid">
+          <button id="lek-btn-quote-scan" class="btn sm-btn" type="button">Prüfen</button>
+          <button id="lek-btn-quote-italic-selected" class="btn btn-primary sm-btn" type="button">Auswahl kursiv</button>
+        </div>
+        <ul id="lek-quote-list" class="lek-list"></ul>
       </section>
     </aside>
 

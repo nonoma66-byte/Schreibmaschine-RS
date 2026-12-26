@@ -21,7 +21,7 @@ export async function createProjectFolder(dirPath, title, author, template, defa
   return invoke("create_project", { dirPath, title, author, template, defaultPreset });
 }
 
-export async function saveProjectSettings({ manifestPath, meta, layout, bibliography, footnotes, projectUi }) {
+export async function saveProjectSettings({ manifestPath, meta, layout, bibliography, footnotes, projectUi, typography }) {
   return invoke("save_project_settings", {
     manifestPath,
     meta: meta || null,
@@ -29,6 +29,7 @@ export async function saveProjectSettings({ manifestPath, meta, layout, bibliogr
     bibliography: bibliography || null,
     footnotes: footnotes || null,
     projectUi: projectUi || null,
+    typography: typography || null,
   });
 }
 
@@ -126,6 +127,26 @@ export async function openLookupUrl(template, word) {
 
 export async function openDictsFolder() {
   return invoke("open_dicts_folder");
+}
+
+export async function analyzeCommas(text) {
+  return invoke("analyze_commas", { text });
+}
+
+export async function analyzeQuotes(text, lang = null, projectQuotes = null) {
+  return invoke("analyze_quotes", {
+    text,
+    lang: lang || null,
+    projectQuotes: projectQuotes || null,
+  });
+}
+
+export async function previewProjectQuotes(manifestPath, targetStyle) {
+  return invoke("preview_project_quotes", { manifestPath, targetStyle });
+}
+
+export async function convertProjectQuotes(manifestPath, targetStyle) {
+  return invoke("convert_project_quotes", { manifestPath, targetStyle });
 }
 
 export async function addChapter(manifestPath, title) {

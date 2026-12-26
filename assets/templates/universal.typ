@@ -47,6 +47,36 @@
 #let caption_italic = _typo.at("caption_italic", default: true)
 #let use_oldstyle_figures = _typo.at("oldstyle_figures", default: false)
 #let use_pure_black = _typo.at("pure_black_text", default: false)
+#let quotes_key = _typo.at("quotes", default: none)
+
+// Typografische Anführungszeichen (Spec 012: 3-Stufen-Kaskade)
+#let _smartquote_for(key, fallback_lang) = {
+  let k = if key != none and key != "" {
+    lower(key)
+  } else {
+    let fl = lower(fallback_lang)
+    if fl.starts-with("de-ch") or fl.starts-with("de_ch") {
+      "ch-guillemets"
+    } else if fl.starts-with("en") {
+      "en"
+    } else if fl.starts-with("fr") {
+      "fr"
+    } else {
+      "de-standard"
+    }
+  }
+  if k == "de-guillemets" {
+    (double: ("»", "«"), single: ("›", "‹"))
+  } else if k == "ch-guillemets" {
+    (double: ("«", "»"), single: ("‹", "›"))
+  } else if k == "en" {
+    (double: ("“", "”"), single: ("‘", "’"))
+  } else if k == "fr" {
+    (double: ("«\u{202f}", "\u{202f}»"), single: ("‹\u{202f}", "\u{202f}›"))
+  } else {
+    (double: ("„", "“"), single: ("‚", "‘"))
+  }
+}
 
 // --- 3. Struktur & Metadaten ---
 #let chapter_start = _struct.at("chapter_start", default: "flow")
@@ -187,7 +217,7 @@
   size: font_size,
   fill: if use_pure_black { cmyk(0%, 0%, 0%, 100%) } else { luma(20) },
   lang: doc_lang,
-  region: if doc_lang == "de" { "DE" } else { auto },
+  region: if doc_lang == "de" { "DE" } else { none },
   hyphenate: true,
   number-type: if use_oldstyle_figures { "old-style" } else { "lining" },
   costs: (
@@ -195,6 +225,8 @@
     orphan: 100%,
   ),
 )
+
+#set smartquote(enabled: true, quotes: _smartquote_for(quotes_key, doc_lang))
 
 // In Tabellen immer tabellarische Versalziffern erzwingen
 #show table: set text(number-type: "lining", number-width: "tabular")
@@ -759,6 +791,15 @@
   }
 }
 
+#let lang(code, body) = {
+  let parts = code.replace("_", "-").split("-")
+  let base = parts.at(0, default: "de")
+  let reg = if parts.len() > 1 { upper(parts.at(1)) } else { none }
+  set text(lang: base, region: reg)
+  set smartquote(enabled: true, quotes: _smartquote_for(none, code))
+  body
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -779,6 +820,7 @@
   sub: sub,
   mark: mark,
   notiz: notiz,
+  lang: lang,
 )
 
 // --- 10. Manuskript einbinden (mit Prosa-Bausteinen im Scope) ---

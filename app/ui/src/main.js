@@ -4,13 +4,16 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   addChapter,
   addVocabularyWord,
+  analyzeCommas,
   analyzeMicrotypography,
+  analyzeQuotes,
   analyzeStyle,
   audioListAmbiencePresets,
   audioListProfiles,
   audioTriggerKey,
   audioTriggerUiClick,
   closeSplashscreen,
+  convertProjectQuotes,
   createProjectFolder,
   deleteNote,
   exportPdf,
@@ -51,6 +54,7 @@ import {
   pickSaveFile,
   pickSavePdf,
   pickSaveZip,
+  previewProjectQuotes,
   readCsvFull,
   readCsvPreview,
   readNote,
@@ -1212,6 +1216,11 @@ function collectLayoutOverridesFromForm() {
     din5008_fold_marks: Boolean(document.getElementById("opt-din-fold-marks")?.checked),
     din5008_footer_mm: parseMm(document.getElementById("opt-din-footer")?.value, 20),
     din5008_unlock_margins: Boolean(document.getElementById("opt-din-unlock")?.checked),
+    quotes:
+      (document.getElementById("lek-quote-style")?.value &&
+        document.getElementById("lek-quote-style").value !== "auto"
+        ? document.getElementById("lek-quote-style").value
+        : state.project?.typography?.quotes) || undefined,
     proof_mode: document.getElementById("opt-proof-mode")?.value || "clean",
     proof_watermark: Boolean(document.getElementById("opt-proof-watermark")?.checked),
   };
@@ -2015,6 +2024,8 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.openMicrotypography", title: "Lektorat: Mikrotypografie prüfen", run: () => lektoratDrawer?.openTab("microtypo") });
   pluginHost.registerCoreCommand({ id: "core.openCorrection", title: "Lektorat: Korrekturmarkierungen", run: () => lektoratDrawer?.openTab("correction") });
   pluginHost.registerCoreCommand({ id: "core.openStyle", title: "Lektorat: Stil & Synonyme", run: () => lektoratDrawer?.openTab("style") });
+  pluginHost.registerCoreCommand({ id: "core.openCommas", title: "Lektorat: Kommavorschläge (80/20)", run: () => lektoratDrawer?.openTab("microtypo") });
+  pluginHost.registerCoreCommand({ id: "core.openQuotes", title: "Lektorat: Zitate & Belege", run: () => lektoratDrawer?.openTab("quotes") });
   pluginHost.registerCoreCommand({ id: "core.openDiagramWorkshop", title: "Diagramm-Werkstatt öffnen…", run: () => diagramModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openTableWorkshop", title: "Tabellen-Werkstatt öffnen…", run: () => tableModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openFormulaWorkshop", title: "Formel-Werkstatt öffnen", run: () => workshopsDrawer?.openFormulaEditor(null, null) });
@@ -2283,6 +2294,12 @@ async function init() {
     mathConfig,
     showInvisibleChars: Boolean(state.editorSettings.show_invisible_chars),
     getTypographyChars,
+    getSmartQuotesConfig: () =>
+      lektoratDrawer?.getSmartQuotesConfig?.() || {
+        enabled: true,
+        lang: state.project?.meta?.lang || "de",
+        projectQuotes: state.project?.typography?.quotes || null,
+      },
     onChange: (text) => {
       if (!state.dirty) {
         state.dirty = true;
@@ -2365,6 +2382,32 @@ async function init() {
   lektoratDrawer = setupLektoratDrawer({
     getEditorView: () => editorView,
     getProjectDir: getActiveProjectDir,
+    getProjectLang: () => state.project?.meta?.lang || "de",
+    getProjectTypography: () => state.project?.typography || null,
+    getManifestPath: () => state.project?.manifest_path || null,
+    saveQuoteStylePreference: async ({ quotes, italicize_quote_marks }) => {
+      if (state.project?.manifest_path && isTauriRuntime()) {
+        try {
+          state.project = await saveProjectSettings({
+            manifestPath: state.project.manifest_path,
+            typography: {
+              quotes: quotes || null,
+              italicize_quote_marks: Boolean(italicize_quote_marks),
+            },
+          });
+          showToast("Anführungszeichen-Stil in projekt.toml gespeichert.");
+        } catch (err) {
+          showToast(`Speichern fehlgeschlagen: ${err}`, true);
+        }
+        return;
+      }
+      if (!editorView) return;
+      const cur = editorView.state.doc.toString();
+      const existing = parseDocHeader(cur) || {};
+      const next = upsertDocHeader(cur, { ...existing, quotes: quotes || "" });
+      editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: next } });
+      showToast("Anführungszeichen-Stil in // @sm-Kopfzeile gesichert.");
+    },
     isTauriRuntime,
     drawers,
     api: {
@@ -2379,6 +2422,10 @@ async function init() {
       lookupSynonyms,
       analyzeStyle,
       analyzeMicrotypography,
+      analyzeCommas,
+      analyzeQuotes,
+      previewProjectQuotes,
+      convertProjectQuotes,
       openLookupUrl,
       openDictsFolder,
     },

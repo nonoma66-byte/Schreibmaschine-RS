@@ -14,8 +14,10 @@ use audio_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    add_project_chapter, add_word_to_file, analyze_microtypography as core_analyze_microtypography,
-    analyze_style as core_analyze_style, build_lookup_url, check_text_spelling, compile_inline,
+    add_project_chapter, add_word_to_file, analyze_commas as core_analyze_commas,
+    analyze_microtypography as core_analyze_microtypography,
+    analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
+    apply_project_quote_conversion, build_lookup_url, check_text_spelling, compile_inline,
     compile_staged, create_project_with_template, create_snapshot as core_create_snapshot,
     delete_note as core_delete_note, export_project_zip as core_export_project_zip,
     find_thesaurus_file, import_csv as core_import_csv, import_image as core_import_image,
@@ -24,26 +26,28 @@ use sm_core::{
     list_snapshot_files as core_list_snapshot_files, list_snapshots as core_list_snapshots,
     load_dictionary, load_filler_words, load_presets_from_dir, load_project,
     load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
-    maybe_create_auto_snapshot, move_project_chapter, push_recent_item,
-    read_csv_full as core_read_csv_full, read_csv_preview as core_read_csv_preview,
-    read_manuscript, read_note as core_read_note, read_plugin_config as core_read_plugin_config,
-    remove_project_chapter, remove_resource as core_remove_resource, remove_word_from_file,
+    maybe_create_auto_snapshot, move_project_chapter, preview_project_quote_conversion,
+    push_recent_item, read_csv_full as core_read_csv_full,
+    read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
+    read_plugin_config as core_read_plugin_config, remove_project_chapter,
+    remove_resource as core_remove_resource, remove_word_from_file,
     rename_note as core_rename_note, rename_project_chapter,
     replace_in_project as core_replace_in_project, restore_snapshot as core_restore_snapshot,
     rewrite_theme_css_urls, save_settings, scan_plugins, scan_themes,
     search_project as core_search_project, suggest_word, to_typst_root_relative,
     update_project_settings, write_csv_full as core_write_csv_full, write_manuscript,
     write_note as core_write_note, write_plugin_config as core_write_plugin_config,
-    AtmosphereSettings, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme,
+    AtmosphereSettings, CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme,
     EditorSettings, ExportOverrides, LektoratSettings, LoadedProject, MicrotypoMatch,
     MicrotypoOptions, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
-    ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectReplaceResult, ProjectSearchOptions,
-    ProjectUiConfig, ProjectVocabulary, RecentEntry, ResourceResolver, ResourceStatusDto,
-    RulerButtonsSettings, SnapshotInfo, SpellDictionary, SpellIssue, StagedCompileRequest,
-    StyleIssue,
-    StyleOptions, SynonymGroup, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview,
-    ThemeRuler, ThemeSettings, ThesaurusIndex, TypstCompiler, UiSettings, VocabularyDto,
-    ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME, VOCABULARY_FILE_NAME,
+    ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectQuoteConvertResult,
+    ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions, ProjectTypography,
+    ProjectUiConfig, ProjectVocabulary, QuoteReport, RecentEntry, ResourceResolver,
+    ResourceStatusDto, RulerButtonsSettings, SnapshotInfo, SpellDictionary, SpellIssue,
+    StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, ThemeAtmosphere, ThemeDesk,
+    ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, ThesaurusIndex, TypstCompiler,
+    UiSettings, VocabularyDto, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
+    VOCABULARY_FILE_NAME,
 };
 
 use crate::paths::{
@@ -73,6 +77,7 @@ pub struct ProjectDto {
     pub meta: ProjectMeta,
     pub chapters: Vec<ChapterDto>,
     pub layout: ProjectLayout,
+    pub typography: ProjectTypography,
     pub bibliography: ProjectBibliography,
     pub footnotes: ProjectFootnotes,
     pub project_ui: ProjectUiConfig,
@@ -261,6 +266,7 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
         meta: loaded.manifest.project,
         chapters,
         layout: loaded.manifest.layout,
+        typography: loaded.manifest.typography,
         bibliography: loaded.manifest.bibliography,
         footnotes: loaded.manifest.footnotes,
         project_ui: loaded.manifest.project_ui,
@@ -307,6 +313,7 @@ pub fn save_project_settings(
     bibliography: Option<ProjectBibliography>,
     footnotes: Option<ProjectFootnotes>,
     project_ui: Option<ProjectUiConfig>,
+    typography: Option<ProjectTypography>,
 ) -> Result<ProjectDto, String> {
     let loaded = update_project_settings(
         PathBuf::from(&manifest_path).as_path(),
@@ -315,6 +322,7 @@ pub fn save_project_settings(
         bibliography,
         footnotes,
         project_ui,
+        typography,
     )
     .map_err(|e| e.to_string())?;
     project_to_dto(loaded)
@@ -1254,6 +1262,69 @@ pub fn open_dicts_folder(app: tauri::AppHandle) -> Result<(), String> {
     app.opener()
         .open_path(dicts.to_string_lossy().into_owned(), None::<&str>)
         .map_err(|e| format!("Wörterbuch-Ordner konnte nicht geöffnet werden: {e}"))
+}
+
+// =============================================================================
+// Spec 012: 80/20-Kommavorschläge, Anführungszeichen-Zustandsautomat &
+//           interaktiver Zitate- & Beleg-Prüfer
+// =============================================================================
+
+#[tauri::command]
+pub async fn analyze_commas(text: String) -> Result<Vec<CommaHint>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(core_analyze_commas(&text)))
+        .await
+        .map_err(|e| format!("Komma-Prüfung fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn analyze_quotes(
+    text: String,
+    lang: Option<String>,
+    project_quotes: Option<String>,
+) -> Result<QuoteReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(core_analyze_quotes(
+            &text,
+            lang.as_deref(),
+            project_quotes.as_deref(),
+        ))
+    })
+    .await
+    .map_err(|e| format!("Zitate-Prüfung fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn preview_project_quotes(
+    manifest_path: String,
+    target_style: String,
+) -> Result<Vec<ProjectQuoteFilePreview>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let loaded =
+            load_project(PathBuf::from(&manifest_path).as_path()).map_err(|e| e.to_string())?;
+        preview_project_quote_conversion(&loaded, &target_style).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("Projekt-Vorschau fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn convert_project_quotes(
+    app: tauri::AppHandle,
+    manifest_path: String,
+    target_style: String,
+) -> Result<ProjectQuoteConvertResult, String> {
+    let max_keep = resolve_data_dir(&app)
+        .ok()
+        .and_then(|d| load_settings(&d.path).ok())
+        .map(|s| s.editor.snapshot_max_count as usize)
+        .unwrap_or(20);
+    tauri::async_runtime::spawn_blocking(move || {
+        let loaded =
+            load_project(PathBuf::from(&manifest_path).as_path()).map_err(|e| e.to_string())?;
+        apply_project_quote_conversion(&loaded, &target_style, max_keep).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("Projekt-Umstellung fehlgeschlagen: {e}"))?
 }
 
 #[tauri::command]

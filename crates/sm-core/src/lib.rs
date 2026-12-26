@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod comma_check;
 pub mod compiler;
 pub mod doc_header;
 pub mod document;
@@ -9,6 +10,7 @@ pub mod plugin;
 pub mod preset;
 pub mod project;
 pub mod prosa_lexer;
+pub mod quotes;
 pub mod resolver;
 pub mod resources;
 pub mod search;
@@ -24,6 +26,7 @@ pub use archive::{
     create_zip_from_dir, export_project_zip, extract_single_file_safe, extract_zip_safe,
     import_project_zip, list_zip_entries, ZipSummary,
 };
+pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{
     compile_inline, compile_staged, to_typst_root_relative, CliTypstCompiler, CompileRequest,
     CompileResult, StagedCompileRequest, TypstCompiler,
@@ -53,10 +56,16 @@ pub use project::{
     add_project_chapter, create_project, create_project_with_template, load_project,
     move_project_chapter, remove_project_chapter, rename_project_chapter, save_project_manifest,
     update_project_settings, ChapterEntry, LoadedProject, ProjectBibliography, ProjectFootnotes,
-    ProjectLayout, ProjectLayoutOverrides, ProjectManifest, ProjectMeta, ProjectUiConfig,
-    PROJECT_MANIFEST_NAME,
+    ProjectLayout, ProjectLayoutOverrides, ProjectManifest, ProjectMeta, ProjectTypography,
+    ProjectUiConfig, PROJECT_MANIFEST_NAME,
 };
 pub use prosa_lexer::{lex_prosa_typst, prose_spans, LexSpan, SpanKind};
+pub use quotes::{
+    analyze_quotes, apply_project_quote_conversion, convert_text_quotes,
+    preview_project_quote_conversion, resolve_quote_style, DetectedQuote,
+    ProjectQuoteConvertResult, ProjectQuoteFilePreview, QuoteConversionEdit, QuotePair,
+    QuoteReport, UnclosedQuote,
+};
 pub use resolver::{ResolvedResource, ResourceLayer, ResourceResolver};
 pub use resources::{
     install_verified_resource_from_file, list_resources_with_status, load_resource_manifest,

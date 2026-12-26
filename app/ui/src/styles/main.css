@@ -3276,9 +3276,9 @@ body.reduced-effects .app-modal {
 
 .lek-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 8px 14px 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  padding: 8px 10px 4px;
   border-bottom: 1px solid var(--paper-border);
 }
 
@@ -3726,4 +3726,89 @@ body.is-focus-mode .cm-style-filler {
   height: 1px;
   margin: 4px 6px;
   background: var(--paper-border);
+}
+
+/* ============================================================================
+   Spec 012: Komma-Punkte, Zitat-Hervorhebung & Zitate-Anteil-Balken
+   ============================================================================ */
+
+.cm-comma-hint {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0d9488;
+  vertical-align: -0.15em;
+  margin: 0 1px;
+  cursor: help;
+}
+
+body.is-focus-mode .cm-comma-hint {
+  display: none;
+}
+
+.cm-quote-highlight {
+  background: color-mix(in srgb, #3b82f6 14%, transparent);
+  border-radius: 2px;
+}
+
+body.is-focus-mode .cm-quote-highlight {
+  background: transparent;
+}
+
+.cm-quote-unclosed {
+  background: rgba(245, 158, 11, 0.28);
+  text-decoration: underline wavy #b45309;
+  text-underline-offset: 2px;
+  border-radius: 2px;
+}
+
+.lek-quote-meter {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--paper-border);
+  background: color-mix(in srgb, var(--paper-bg) 92%, var(--paper-border) 8%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lek-quote-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-border) 65%, transparent);
+  overflow: hidden;
+}
+
+.lek-quote-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--paper-accent, #2563eb);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.lek-quote-bar-fill.is-warn {
+  background: #d97706;
+}
+
+.lek-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--paper-border);
+  color: var(--paper-muted);
+  background: color-mix(in srgb, var(--paper-bg) 88%, var(--paper-border) 12%);
+}
+
+.lek-badge.is-warn {
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.5);
+  background: rgba(254, 243, 199, 0.7);
+}
+
+.lek-quote-unclosed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }

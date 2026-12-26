@@ -1,4 +1,11 @@
-import { jumpToEditorPos, setFillerHighlights, setSpellErrors } from "../editor/editor.js";
+import {
+  jumpToEditorPos,
+  setCommaHints,
+  setFillerHighlights,
+  setQuoteHighlights,
+  setSpellErrors,
+  setUnclosedQuotes,
+} from "../editor/editor.js";
 import {
   applyAllMarksResolution,
   applyMarkResolution,
@@ -6,6 +13,7 @@ import {
   scanCorrectionMarks,
   updateMarkAttrs,
 } from "../editor/lektoratMarks.js";
+import { analyzeQuotesLocal, resolveQuotePair } from "../editor/smartQuotes.js";
 
 const DEFAULT_LOOKUP_SOURCES = [
   { name: "Duden", url: "https://www.duden.de/suchen/dudenonline/{wort}" },
@@ -48,6 +56,10 @@ function matchCase(source, target) {
 export function setupLektoratDrawer({
   getEditorView,
   getProjectDir,
+  getProjectLang,
+  getProjectTypography,
+  saveQuoteStylePreference,
+  getManifestPath,
   isTauriRuntime,
   drawers,
   api,
@@ -59,6 +71,9 @@ export function setupLektoratDrawer({
     spell_squiggles: true,
     repeat_window_words: 25,
     max_sentence_words: 35,
+    smart_quotes_typing: true,
+    quote_ratio_warn_percent: 30,
+    quote_min_words: 3,
     lookup: [...DEFAULT_LOOKUP_SOURCES],
   };
   let activeTab = "spell";
@@ -66,7 +81,12 @@ export function setupLektoratDrawer({
   let lastSpellIssues = [];
   let lastStyleIssues = [];
   let lastMicroMatches = [];
+  let lastCommaHints = [];
   let ignoredMicroIds = new Set();
+  let ignoredCommaIds = new Set();
+  let lastQuoteReport = null;
+  let ignoredQuoteIds = new Set();
+  let selectedQuoteIds = new Set();
   let prioFilter = new Set(["hoch", "mittel", "info"]);
   let hideDoneMarks = false;
   let spellDebounceTimer = null;
@@ -82,6 +102,7 @@ export function setupLektoratDrawer({
     correction: document.getElementById("lek-pane-correction"),
     style: document.getElementById("lek-pane-style"),
     microtypo: document.getElementById("lek-pane-microtypo"),
+    quotes: document.getElementById("lek-pane-quotes"),
   };
 
   function setTab(tabId) {
@@ -96,7 +117,11 @@ export function setupLektoratDrawer({
       if (el) el.hidden = id !== tabId;
     }
     if (tabId === "correction") renderCorrectionList();
-    if (tabId === "microtypo") runMicrotypoScan();
+    if (tabId === "microtypo") {
+      runMicrotypoScan();
+      runCommaScan();
+    }
+    if (tabId === "quotes") runQuoteScan();
     if (tabId === "style") {
       syncSynonymFromCursor();
       runStyleScan();
@@ -676,6 +701,343 @@ export function setupLektoratDrawer({
     runMicrotypoScan();
   }
 
+  // --- Spec 012: 80/20-Kommavorschläge ---
+  function renderCommaHints() {
+    const view = getEditorView?.();
+    const list = document.getElementById("lek-comma-list");
+    const countEl = document.getElementById("lek-comma-count");
+    if (!list || !view) return;
+    const visible = lastCommaHints.filter((h) => !ignoredCommaIds.has(h.id));
+    const showDots = document.getElementById("lek-comma-dots")?.checked ?? true;
+    setCommaHints(view, showDots && !focusModeActive ? visible : []);
+    if (countEl) {
+      countEl.textContent = visible.length === 0 ? "Keine Vorschläge" : `${visible.length} Vorschlag`;
+    }
+    list.innerHTML = "";
+    for (const h of visible) {
+      const li = document.createElement("li");
+      li.className = "lek-item lek-comma-item";
+      const head = document.createElement("div");
+      head.className = "lek-item-head";
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.className = "lek-jump-btn";
+      jump.textContent = h.message;
+      jump.addEventListener("click", () => jumpToEditorPos(view, h.start, h.end, { focus: true }));
+      const loc = document.createElement("span");
+      loc.className = "field-hint";
+      loc.textContent = `Z. ${h.line}`;
+      head.append(jump, loc);
+
+      const ctx = document.createElement("div");
+      ctx.className = "lek-preview";
+      ctx.textContent = `${h.context_before}[,]${h.context_after}`;
+
+      const actions = document.createElement("div");
+      actions.className = "lek-item-actions";
+      const applyBtn = document.createElement("button");
+      applyBtn.type = "button";
+      applyBtn.className = "sm-card-btn";
+      applyBtn.textContent = "Komma setzen";
+      applyBtn.addEventListener("click", () => {
+        view.dispatch({
+          changes: { from: h.start, to: h.end, insert: h.suggestion || "," },
+          selection: { anchor: h.start + 1 },
+        });
+        view.focus();
+        runCommaScan();
+      });
+      const ignBtn = document.createElement("button");
+      ignBtn.type = "button";
+      ignBtn.className = "sm-card-btn";
+      ignBtn.textContent = "Ignorieren";
+      ignBtn.addEventListener("click", () => {
+        ignoredCommaIds.add(h.id);
+        renderCommaHints();
+      });
+      actions.append(applyBtn, ignBtn);
+
+      li.append(head, ctx, actions);
+      list.append(li);
+    }
+  }
+
+  async function runCommaScan() {
+    const view = getEditorView?.();
+    if (!view || !isTauriRuntime()) {
+      renderCommaHints();
+      return;
+    }
+    try {
+      lastCommaHints = await api.analyzeCommas(view.state.doc.toString());
+      renderCommaHints();
+    } catch (err) {
+      notify?.(`Komma-Prüfung fehlgeschlagen: ${err}`, true);
+    }
+  }
+
+  // --- Spec 012: Zitate & Belege ---
+  function getEffectiveQuoteStyleChoice() {
+    const val = document.getElementById("lek-quote-style")?.value || "auto";
+    return val === "auto" ? null : val;
+  }
+
+  function italicizeQuotesChangeList(docText, quotes, italicizeMarks) {
+    const sorted = [...quotes].sort((a, b) => b.from_utf16 - a.from_utf16);
+    const changes = [];
+    for (const q of sorted) {
+      if (q.is_italic) continue;
+      if (q.is_multiline) {
+        if (italicizeMarks) {
+          changes.push({
+            from: q.from_utf16,
+            to: q.to_utf16,
+            insert: `#emph[${docText.slice(q.from_utf16, q.to_utf16)}]`,
+          });
+        } else {
+          changes.push({
+            from: q.inner_from_utf16,
+            to: q.inner_to_utf16,
+            insert: `#emph[${docText.slice(q.inner_from_utf16, q.inner_to_utf16)}]`,
+          });
+        }
+      } else if (italicizeMarks) {
+        changes.push({
+          from: q.from_utf16,
+          to: q.to_utf16,
+          insert: `_${docText.slice(q.from_utf16, q.to_utf16)}_`,
+        });
+      } else {
+        changes.push({
+          from: q.inner_from_utf16,
+          to: q.inner_to_utf16,
+          insert: `_${docText.slice(q.inner_from_utf16, q.inner_to_utf16)}_`,
+        });
+      }
+    }
+    return changes;
+  }
+
+  function renderQuoteReport() {
+    const view = getEditorView?.();
+    const list = document.getElementById("lek-quote-list");
+    const summaryEl = document.getElementById("lek-quote-summary");
+    const fillEl = document.getElementById("lek-quote-bar-fill");
+    const unclosedBox = document.getElementById("lek-quote-unclosed");
+    if (!view || !list) return;
+
+    const report = lastQuoteReport;
+    if (!report) {
+      list.innerHTML = "";
+      return;
+    }
+
+    const ratio = Number(report.quote_ratio_percent) || 0;
+    const warnThreshold = Number(settings.quote_ratio_warn_percent) || 30;
+    if (summaryEl) {
+      summaryEl.textContent = `${report.quotes.length} Zitate · ${report.quoted_words} von ${report.total_words} Wörtern (${ratio.toFixed(1).replace(".", ",")} %)`;
+    }
+    if (fillEl) {
+      fillEl.style.width = `${Math.min(100, ratio)}%`;
+      fillEl.classList.toggle("is-warn", ratio >= warnThreshold);
+    }
+
+    // Offene Anführungszeichen (mehrzeilenfester Zustandsautomat)
+    if (unclosedBox) {
+      const unclosed = report.unclosed || [];
+      setUnclosedQuotes(view, unclosed);
+      if (unclosed.length === 0) {
+        unclosedBox.hidden = true;
+        unclosedBox.innerHTML = "";
+      } else {
+        unclosedBox.hidden = false;
+        unclosedBox.innerHTML = "";
+        for (const u of unclosed) {
+          const row = document.createElement("div");
+          row.className = "lek-item-head";
+          const txt = document.createElement("span");
+          txt.className = "field-hint";
+          txt.textContent = `⚠ Fehlendes schließendes Zeichen (geöffnet Z. ${u.line}: ${u.open_char})`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sm-card-btn";
+          btn.textContent = "→ Öffnung";
+          btn.addEventListener("click", () => jumpToEditorPos(view, u.from_utf16, u.to_utf16, { focus: true }));
+          row.append(txt, btn);
+          unclosedBox.append(row);
+        }
+      }
+    }
+
+    const hlActive = document.getElementById("lek-quote-hl")?.checked ?? false;
+    setQuoteHighlights(view, hlActive && !focusModeActive ? report.quotes : []);
+
+    const minWords = Math.max(1, parseInt(document.getElementById("lek-quote-min-words")?.value || "3", 10) || 1);
+    const filter = document.getElementById("lek-quote-filter")?.value || "all";
+
+    const visible = (report.quotes || []).filter((q) => {
+      if (ignoredQuoteIds.has(q.id)) return false;
+      if (q.word_count < minWords) return false;
+      if (filter === "not-italic" && q.is_italic) return false;
+      if (filter === "no-cite" && q.has_citation) return false;
+      return true;
+    });
+
+    list.innerHTML = "";
+    if (visible.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "field-hint";
+      empty.textContent = "Keine passenden Zitate gefunden.";
+      list.append(empty);
+      return;
+    }
+
+    const italicizeMarks = document.getElementById("lek-italicize-qmarks")?.checked ?? false;
+    for (const q of visible) {
+      const li = document.createElement("li");
+      li.className = "lek-item lek-quote-item";
+
+      const head = document.createElement("div");
+      head.className = "lek-item-head";
+      const left = document.createElement("label");
+      left.className = "check-row";
+      left.style.margin = "0";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = selectedQuoteIds.has(q.id);
+      cb.disabled = q.is_italic;
+      cb.addEventListener("change", () => {
+        if (cb.checked) selectedQuoteIds.add(q.id);
+        else selectedQuoteIds.delete(q.id);
+      });
+      const lbl = document.createElement("span");
+      lbl.textContent = `Z. ${q.line}${q.is_multiline ? `–${q.end_line}` : ""} · ${q.word_count} W.`;
+      left.append(cb, lbl);
+
+      const badges = document.createElement("div");
+      badges.className = "lek-chip-row";
+      if (!q.is_italic) {
+        const b = document.createElement("span");
+        b.className = "lek-badge";
+        b.textContent = "Nicht kursiv";
+        badges.append(b);
+      }
+      if (!q.has_citation) {
+        const b = document.createElement("span");
+        b.className = "lek-badge is-warn";
+        b.textContent = "⚠ Kein Beleg";
+        badges.append(b);
+      }
+      head.append(left, badges);
+
+      const prev = document.createElement("div");
+      prev.className = "lek-preview";
+      prev.textContent = `${q.open_char}${q.preview}${q.close_char}`;
+
+      const actions = document.createElement("div");
+      actions.className = "lek-item-actions";
+      const jumpBtn = document.createElement("button");
+      jumpBtn.type = "button";
+      jumpBtn.className = "sm-card-btn";
+      jumpBtn.textContent = "→ Springen";
+      jumpBtn.addEventListener("click", () => jumpToEditorPos(view, q.from_utf16, q.to_utf16, { focus: true }));
+      actions.append(jumpBtn);
+
+      if (!q.is_italic) {
+        const itBtn = document.createElement("button");
+        itBtn.type = "button";
+        itBtn.className = "sm-card-btn";
+        itBtn.textContent = "Kursiv";
+        itBtn.addEventListener("click", () => {
+          const changes = italicizeQuotesChangeList(view.state.doc.toString(), [q], italicizeMarks);
+          if (changes.length > 0) view.dispatch({ changes });
+          view.focus();
+          runQuoteScan();
+        });
+        actions.append(itBtn);
+      }
+
+      if (!q.has_citation) {
+        const reqBtn = document.createElement("button");
+        reqBtn.type = "button";
+        reqBtn.className = "sm-card-btn";
+        reqBtn.textContent = "💬 Beleg anfordern";
+        reqBtn.addEventListener("click", () => {
+          const note = `#notiz(prio: "hoch")[Quellenbeleg fehlt]`;
+          view.dispatch({
+            changes: { from: q.to_utf16, to: q.to_utf16, insert: note },
+            selection: { anchor: q.to_utf16 + note.length },
+          });
+          view.focus();
+          runQuoteScan();
+        });
+        const fnBtn = document.createElement("button");
+        fnBtn.type = "button";
+        fnBtn.className = "sm-card-btn";
+        fnBtn.textContent = "+ Fußnote";
+        fnBtn.addEventListener("click", () => {
+          const snippet = "#footnote[]";
+          view.dispatch({
+            changes: { from: q.to_utf16, to: q.to_utf16, insert: snippet },
+            selection: { anchor: q.to_utf16 + "#footnote[".length },
+          });
+          view.focus();
+        });
+        actions.append(reqBtn, fnBtn);
+      }
+
+      const ignBtn = document.createElement("button");
+      ignBtn.type = "button";
+      ignBtn.className = "sm-card-btn";
+      ignBtn.textContent = "Ignorieren";
+      ignBtn.addEventListener("click", () => {
+        ignoredQuoteIds.add(q.id);
+        selectedQuoteIds.delete(q.id);
+        renderQuoteReport();
+      });
+      actions.append(ignBtn);
+
+      li.append(head, prev, actions);
+      list.append(li);
+    }
+  }
+
+  async function runQuoteScan() {
+    const view = getEditorView?.();
+    if (!view) return;
+    const text = view.state.doc.toString();
+    const lang = getProjectLang?.() || "de";
+    const choice = getEffectiveQuoteStyleChoice() || getProjectTypography?.()?.quotes || null;
+    if (!isTauriRuntime()) {
+      const pair = resolveQuotePair({ lang, projectQuotes: choice, docText: text });
+      lastQuoteReport = analyzeQuotesLocal(text, pair);
+      renderQuoteReport();
+      return;
+    }
+    try {
+      lastQuoteReport = await api.analyzeQuotes(text, lang, choice);
+      renderQuoteReport();
+    } catch (err) {
+      notify?.(`Zitate-Prüfung fehlgeschlagen: ${err}`, true);
+    }
+  }
+
+  function convertDocumentQuotes() {
+    const view = getEditorView?.();
+    if (!view || !lastQuoteReport) return;
+    const convs = [...(lastQuoteReport.conversions || [])].sort((a, b) => b.from_utf16 - a.from_utf16);
+    if (convs.length === 0) {
+      notify?.("Alle Anführungszeichen entsprechen bereits dem gewählten Stil.");
+      return;
+    }
+    const changes = convs.map((c) => ({ from: c.from_utf16, to: c.to_utf16, insert: c.after }));
+    // 1 Undo-Schritt
+    view.dispatch({ changes });
+    view.focus();
+    notify?.(`${Math.round(convs.length / 2)} Zitat(e) auf ${lastQuoteReport.target_style?.label || "Stil"} umgestellt.`);
+    runQuoteScan();
+  }
+
   // Controls binden
   document.getElementById("lek-spell-lang")?.addEventListener("change", (e) => {
     settings.spell_lang = e.target.value;
@@ -766,6 +1128,106 @@ export function setupLektoratDrawer({
     runMicrotypoScan();
   });
   document.getElementById("lek-btn-micro-apply-all")?.addEventListener("click", applyAllSafeMicrotypo);
+  document.getElementById("lek-btn-comma-scan")?.addEventListener("click", () => {
+    ignoredCommaIds.clear();
+    runCommaScan();
+  });
+  document.getElementById("lek-comma-dots")?.addEventListener("change", renderCommaHints);
+
+  // Zitate & Belege (Spec 012)
+  document.getElementById("lek-quote-style")?.addEventListener("change", () => runQuoteScan());
+  document.getElementById("lek-smart-quotes")?.addEventListener("change", (e) => {
+    settings.smart_quotes_typing = e.target.checked;
+    persistSettings();
+  });
+  document.getElementById("lek-italicize-qmarks")?.addEventListener("change", () => {
+    // Im Projekt bei „Stil sichern“ dauerhaft geschrieben
+  });
+  document.getElementById("lek-btn-quote-save-style")?.addEventListener("click", async () => {
+    const style = getEffectiveQuoteStyleChoice() || "";
+    const italicize = document.getElementById("lek-italicize-qmarks")?.checked ?? false;
+    await saveQuoteStylePreference?.({ quotes: style || null, italicize_quote_marks: italicize });
+    runQuoteScan();
+  });
+  document.getElementById("lek-btn-quote-convert-doc")?.addEventListener("click", convertDocumentQuotes);
+  document.getElementById("lek-btn-quote-convert-proj")?.addEventListener("click", async () => {
+    const manifestPath = getManifestPath?.();
+    const previewBox = document.getElementById("lek-quote-conv-preview");
+    if (!manifestPath || !isTauriRuntime()) {
+      notify?.("Bitte zuerst ein Projekt öffnen, um projektweit umzustellen.", true);
+      return;
+    }
+    const target = getEffectiveQuoteStyleChoice() || lastQuoteReport?.target_style?.id || "de-standard";
+    try {
+      const files = await api.previewProjectQuotes(manifestPath, target);
+      if (!previewBox) return;
+      if (!files || files.length === 0) {
+        previewBox.hidden = false;
+        previewBox.textContent = "Alle Kapitel nutzen bereits diesen Stil.";
+        return;
+      }
+      previewBox.hidden = false;
+      previewBox.innerHTML = "";
+      const info = document.createElement("div");
+      info.className = "field-hint";
+      info.textContent = `${files.length} Datei(en) würden auf „${target}“ umgestellt (vorher Auto-Snapshot):`;
+      const ul = document.createElement("ul");
+      ul.className = "lek-list";
+      for (const f of files) {
+        const li = document.createElement("li");
+        li.className = "field-hint";
+        li.textContent = `${f.file}: ${f.changes} Zitat(e)`;
+        ul.append(li);
+      }
+      const goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "btn btn-primary sm-btn";
+      goBtn.textContent = "Jetzt umstellen";
+      goBtn.addEventListener("click", async () => {
+        try {
+          const res = await api.convertProjectQuotes(manifestPath, target);
+          previewBox.hidden = true;
+          notify?.(`Projekt umgestellt: ${res.replacements} Zitat(e) in ${res.files_changed} Datei(en) (Snapshot ${res.snapshot_id}).`);
+          runQuoteScan();
+        } catch (err) {
+          notify?.(`Umstellung fehlgeschlagen: ${err}`, true);
+        }
+      });
+      previewBox.append(info, ul, goBtn);
+    } catch (err) {
+      notify?.(`Vorschau fehlgeschlagen: ${err}`, true);
+    }
+  });
+  document.getElementById("lek-btn-quote-scan")?.addEventListener("click", () => {
+    ignoredQuoteIds.clear();
+    runQuoteScan();
+  });
+  document.getElementById("lek-quote-min-words")?.addEventListener("change", (e) => {
+    settings.quote_min_words = Math.max(1, parseInt(e.target.value, 10) || 3);
+    persistSettings();
+    renderQuoteReport();
+  });
+  document.getElementById("lek-quote-filter")?.addEventListener("change", renderQuoteReport);
+  document.getElementById("lek-quote-hl")?.addEventListener("change", renderQuoteReport);
+  document.getElementById("lek-btn-quote-italic-selected")?.addEventListener("click", () => {
+    const view = getEditorView?.();
+    if (!view || !lastQuoteReport) return;
+    const chosen = (lastQuoteReport.quotes || []).filter((q) => selectedQuoteIds.has(q.id) && !q.is_italic);
+    if (chosen.length === 0) {
+      notify?.("Bitte zuerst mindestens ein Zitat auswählen.");
+      return;
+    }
+    const italicizeMarks = document.getElementById("lek-italicize-qmarks")?.checked ?? false;
+    const changes = italicizeQuotesChangeList(view.state.doc.toString(), chosen, italicizeMarks);
+    if (changes.length > 0) {
+      // Einzelne Transaktion -> 1× Strg+Z macht alles rückgängig
+      view.dispatch({ changes });
+      view.focus();
+      selectedQuoteIds.clear();
+      notify?.(`${chosen.length} Zitat(e) kursiv gesetzt.`);
+      runQuoteScan();
+    }
+  });
 
   async function init() {
     if (isTauriRuntime()) {
@@ -781,6 +1243,10 @@ export function setupLektoratDrawer({
       if (win) win.value = String(settings.repeat_window_words || 25);
       const maxLen = document.getElementById("lek-style-maxlen");
       if (maxLen) maxLen.value = String(settings.max_sentence_words || 35);
+      const sqTyping = document.getElementById("lek-smart-quotes");
+      if (sqTyping) sqTyping.checked = settings.smart_quotes_typing !== false;
+      const minW = document.getElementById("lek-quote-min-words");
+      if (minW) minW.value = String(settings.quote_min_words || 3);
       await refreshDictionaries();
       await refreshVocabulary();
     }
@@ -795,9 +1261,21 @@ export function setupLektoratDrawer({
     },
     refreshDocument() {
       ignoredMicroIds.clear();
+      ignoredCommaIds.clear();
+      ignoredQuoteIds.clear();
+      selectedQuoteIds.clear();
+      const projTypo = getProjectTypography?.();
+      const qsEl = document.getElementById("lek-quote-style");
+      if (qsEl) qsEl.value = projTypo?.quotes || "auto";
+      const iqEl = document.getElementById("lek-italicize-qmarks");
+      if (iqEl) iqEl.checked = Boolean(projTypo?.italicize_quote_marks);
       refreshVocabulary();
       if (activeTab === "correction") renderCorrectionList();
-      if (activeTab === "microtypo") runMicrotypoScan();
+      if (activeTab === "microtypo") {
+        runMicrotypoScan();
+        runCommaScan();
+      }
+      if (activeTab === "quotes") runQuoteScan();
       if (activeTab === "style") runStyleScan();
       scheduleSpellcheck(350);
     },
@@ -820,11 +1298,22 @@ export function setupLektoratDrawer({
       focusModeActive = Boolean(active);
       applySpellSquiggles();
       renderStyleIssues();
+      renderCommaHints();
+      renderQuoteReport();
+    },
+    getSmartQuotesConfig() {
+      return {
+        enabled: settings.smart_quotes_typing !== false,
+        lang: getProjectLang?.() || "de",
+        projectQuotes: getEffectiveQuoteStyleChoice() || getProjectTypography?.()?.quotes || null,
+      };
     },
     addVocabWord,
     getSpellErrors: () => lastSpellIssues,
     getLookupSources: () => settings.lookup || DEFAULT_LOOKUP_SOURCES,
     runSpellcheck,
     runMicrotypoScan,
+    runCommaScan,
+    runQuoteScan,
   };
 }

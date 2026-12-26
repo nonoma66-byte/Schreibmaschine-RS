@@ -24,6 +24,13 @@ import {
   setFillerHighlightsEffect,
   setSpellErrorsEffect,
 } from "./lektoratMarks.js";
+import {
+  createQuoteAndCommaDecorationsExtension,
+  createSmartQuotesExtension,
+  setCommaHintsEffect,
+  setQuoteHighlightsEffect,
+  setUnclosedQuotesEffect,
+} from "./smartQuotes.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
@@ -37,6 +44,21 @@ export function setSpellErrors(view, issues) {
 export function setFillerHighlights(view, issues) {
   if (!view) return;
   view.dispatch({ effects: setFillerHighlightsEffect.of(issues || []) });
+}
+
+export function setCommaHints(view, hints) {
+  if (!view) return;
+  view.dispatch({ effects: setCommaHintsEffect.of(hints || []) });
+}
+
+export function setQuoteHighlights(view, quotes) {
+  if (!view) return;
+  view.dispatch({ effects: setQuoteHighlightsEffect.of(quotes || []) });
+}
+
+export function setUnclosedQuotes(view, unclosed) {
+  if (!view) return;
+  view.dispatch({ effects: setUnclosedQuotesEffect.of(unclosed || []) });
 }
 
 export function refreshMathWidgets(view) {
@@ -216,6 +238,7 @@ export function createProsaEditor({
   mathConfig = null,
   showInvisibleChars = false,
   getTypographyChars = null,
+  getSmartQuotesConfig = null,
   onChange,
   onSave,
   onOpen,
@@ -369,6 +392,8 @@ export function createProsaEditor({
     focusDimCompartment.of([]),
     searchHighlightCompartment.of([]),
     createLektoratEditorExtension(),
+    createQuoteAndCommaDecorationsExtension(),
+    createSmartQuotesExtension({ getConfig: getSmartQuotesConfig }),
     createWhitelistPasteExtension({ onLargeTablePaste }),
     keyStrokeHandler,
     updateListener,
