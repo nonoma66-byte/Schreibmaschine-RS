@@ -13,7 +13,7 @@
 
 ### B. Ablenkungsarm 2.0 (UI-Philosophie)
 - Im Normalzustand sieht der Autor ausschließlich den Schreibtisch, das zentrierte Papierblatt und seinen Text. Keine dauerhaften Menüleisten, keine überladenen Toolbars.
-- **Halbtransparente Rand-Reiter (Overlay-Drawers):** Struktur (links: Projektbaum/Kapitel) und Werkzeuge (rechts: Export/Presets, später Notizen/KI) sind über dezente, halbtransparente Reiter am linken und rechten Fensterrand erreichbar.
+- **Halbtransparente Rand-Reiter (Overlay-Drawers):** Links „Das Buch“ (Projekt/Buch-Bauplan, Notizkasten/Quellen, Import & Export) und rechts „Die Werkbank“ (Werkstätten, Lektorat, Atmosphäre & Themes, später Diktat/KI) sind über dezente, halbtransparente Reiter am linken und rechten Fensterrand erreichbar.
 - Beim Öffnen gleitet das Panel als Overlay über den Schreibtischrand, **ohne das Papierblatt in der Mitte zu verschieben**. Ein Klick ins Papier oder `Esc` schließt das Panel wieder (optional anpinnbar).
 
 ## 3. Tech-Stack & Architektur
@@ -57,4 +57,4 @@ schreibmaschine-rs/
 
 - Sauberer Code: Keine riesigen Monolith-Dateien. Halte Rust-Module und JS-Dateien klein, lesbar und gut gekapselt.
 
-- Aktive Spezifikation: Siehe `docs/specs/005_alltag_beta.md` (abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`).
+- Aktive Spezifikation: Siehe `docs/specs/006_fundament_typografie_glyphen.md` (Gesamtplan: `docs/ROADMAP.md`; abgeschlossen: `docs/specs/001_mvp.md`, `docs/specs/002_plugins_themes.md`, `docs/specs/003_interaktive_karten.md`, `docs/specs/004_atmosphaere_audio.md`, `docs/specs/005_alltag_beta.md`).

@@ -1,29 +1,65 @@
-# Spec 006: Typografie, Semantik, interaktive Mikrotypografie & Glyphen-Plugin
+# Spec 006: Fundamente, Typografie, Semantik & Glyphen-Plugin
 
-## Ziel
-Autoren erhalten ablenkungsarme, präzise Werkzeuge für semantische Gliederung und klassischen Buchsatz – ohne die Ruhe der Schreibfläche zu opfern und unter strikter Wahrung von **Prosa-Typst** und **UTF-8-Plaintext-First**. Bestehende Mikrotypografie wird von einer stillen Komplett-Ersetzung auf einen interaktiven Prüf-Drawer umgestellt, und ein neues Glyphen-Plugin macht seltene und historische Unicode-Zeichen (z. B. `Ↄ` / `U+2183`) mühelos zugänglich.
+**Status:** Bereit zur Umsetzung  
+**Baut auf:** Spec 001–005 (`sm-core`, `sm-typst`, Plugin-API v3.0, CodeMirror 6)  
+**Ziel:** Drei schlanke Architektur-Weichen vorab legen (finale Links/Rechts-Randaufteilung, generischer 3-Ebenen-`ResourceResolver`, zentraler Prosa-Typst-Lexer) und Autoren ablenkungsarme, präzise Werkzeuge für semantische Gliederung, klassischen Buchsatz sowie seltene und historische Unicode-Zeichen (z. B. `Ↄ` / `U+2183`) geben — strikt unter Wahrung von **Prosa-Typst** und **UTF-8-Plaintext-First**.
 
 ---
 
-## 1. Prosa-Typst-Erweiterungen in `assets/templates/universal.typ` & Presets
-- **Relative Schriftgrößen-Stufen (LaTeX-Nomenklatur):**
+## 1. Architektur-Weichen (vorab für Spec 007–025)
+
+### 1.1 Finale Rand-Aufteilung (Links = „Das Buch“, Rechts = „Die Werkbank“)
+Um spätere Drawer-Umzüge zu sparen, wird die klare Trennung sofort eingeführt:
+
+* **Linker Rand — „Das Buch“ (Projekt, Wissen & Ein-/Ausgabe):**
+  1. **Projekt & Buch-Bauplan** (Kapitel, Titelei, Reihenfolge, Gliederung; ab Spec 010 Snapshots; ab Spec 013 `[[book]]`)
+  2. **Notizkasten / Quellen** (Platzhalter-Anker für TaxoLang in Spec 014 und Quellen-Werkstatt in Spec 015)
+  3. **Import & Export** (PDF-/Fremdformat-Ausgabe, Presets, Ränder, Bildunterschrift-Optionen, Korrekturfahne, Preflight, Dokument-Import)
+* **Rechter Rand — „Die Werkbank“ (Arbeit am Text & Atmosphäre):**
+  1. **Werkstätten** (Diagramme, Tabellen, Formeln — ab Spec 007; Bilder-Integration)
+  2. **Lektorat** (Rechtschreibung, Korrekturmarkierungen, Stil & Synonyme, Mikrotypografie — Spec 011; Kommas, Anführungszeichen & Zitate — Spec 012)
+  3. **Atmosphäre & Themes** (Schreibtisch, Themengalerie, Ton & Ruhe — Spec 008/009)
+  4. *(Reserviert für spätere Specs: Diktat / Whisper in Spec 020 und KI / `text_core` in Spec 021)*
+
+### 1.2 Generischer 3-Ebenen-`ResourceResolver` (`crates/sm-core/src/resolver.rs`)
+Eine einzige Hilfsfunktion für sämtliche erweiterbaren Ressourcen-Kategorien (`themes`, `dicts`, `csl`, `icc`, `setzkasten`, `templates`), die in fester Reihenfolge auflöst:
+1. `<projekt>/<kategorie>/<name>` (projektspezifischer Override, falls Projekt aktiv)
+2. `<data_dir>/<kategorie>/<name>` (Benutzer- oder heruntergeladene Dateien; portable-sicher bei `portable.flag` → `./data/`)
+3. `assets/<kategorie>/<name>` (mitgelieferte Basis-Dateien)
+
+Inklusive striktem Path-Traversal-Schutz (keine `..`-Komponenten, kanonisierte Zielprüfung).
+
+### 1.3 Zentraler Prosa-Typst-Lexer (`crates/sm-core/src/prosa_lexer.rs`)
+Ein leichter, deterministischer Scanner, der ein `.typ`-Dokument in typisierte Spans zerlegt und **Fließtext** zuverlässig trennt von:
+* Zeilen- und Blockkommentaren (`// ...`, `/* ... */`)
+* Raw-/Codeblöcken (`` `...` ``, ```` ```...``` ````)
+* Typst-Aufrufen und ihren String-Parametern (`#bild("...")`, `#reg("...")`, `#anker("...")`)
+* Math-Blöcken (`$...$`)
+
+Dieser eine Lexer wird anschließend von **Mikrotypografie & Hunspell (Spec 011)**, **Komma-Check & Anführungszeichen-Automat (Spec 012)**, **Zitate-/Quellen-Prüfung (Spec 015)** und dem **KI-Syntax-Schutzschild (Spec 021)** gemeinsam genutzt.
+
+---
+
+## 2. Prosa-Typst-Erweiterungen in `assets/templates/universal.typ` & Presets
+- **Verbindliche relative Schriftgrößen-Stufen (LaTeX-Nomenklatur):**
   Definition relativer `em`-Wrapper in `universal.typ`, damit alle Größen beim Preset-Wechsel (z. B. Taschenbuch ↔ DIN A4) sauber mitskalieren:
   - `#tiny[...]` (`0.7em`), `#scriptsize[...]` (`0.78em`), `#footnotesize[...]` (`0.82em`), `#small[...]` (`0.88em`), `#large[...]` (`1.18em`), `#Large[...]` (`1.38em`), `#LARGE[...]` (`1.6em`), `#huge[...]` (`1.85em`), `#Huge[...]` (`2.1em`).
+  *(Diese englische LaTeX-Nomenklatur gilt verbindlich in allen Specs, UI-Dropdowns und Spickzetteln — keine parallelen `#klein`–`#riesig`-Aliase.)*
 - **Typografische Textauszeichnung:**
   - Natives Typst für `#underline[...]`, `#strike[...]` und `#smallcaps[...]` (echte OpenType-Kapitälchen).
-  - Neuer Baustein `#gesperrt[...]` in `universal.typ` (`#let gesperrt(body) = text(tracking: 0.12em, body)`).
+  - Neuer Baustein `#gesperrt[...]` in `universal.typ` (`#let gesperrt(body) = text(tracking: 0.12em, body)` — wird in Spec 024 um optionalen Zwangsligatur-Schutz erweitert).
 - **Halbe & ganze Leerzeilen:**
   - Nutzung von nativem Typst `#v(0.5em)` (halbe Leerzeile) und `#v(1em)` (ganze Leerzeile) — funktioniert sogar ohne Vorlage.
 - **Globale Bildunterschrift-Optionen:**
   - Neue Preset-Parameter in `assets/presets/*.toml` und `sm-core`: `caption_size` (Standard: `"small"`) und `caption_italic` (Standard: `true`).
   - Umsetzung in `universal.typ` über `#show figure.caption: ...`.
-  - Zwei kompakte Bedienelemente im rechten **Export-Drawer** (Größe-Dropdown `tiny`–`normal` + Kursiv-Toggle), die den Preset-Wert für den aktuellen Export überschreiben können.
+  - Zwei kompakte Bedienelemente im **linken Import-&-Export-Drawer** (Größe-Dropdown `tiny`–`normal` + Kursiv-Toggle), die den Preset-Wert für den aktuellen Export überschreiben können.
 - **Unicode-Fallback-Schriftkette:**
   - In `universal.typ` wird der gewählten Hauptschrift automatisch eine historische/erweiterte Fallback-Kette nachgeschaltet (z. B. `(cfg.font, "Libertinus Serif", "Noto Serif")`), damit seltene UTF-8-Glyphen wie `Ↄ` (`U+2183`) im PDF nicht als fehlende Kästchen erscheinen.
 
 ---
 
-## 2. Schwebende Auswahl-Leiste & Live-Preview (`app/ui/src/editor/`)
+## 3. Schwebende Auswahl-Leiste & Live-Preview (`app/ui/src/editor/`)
 - **Floating-Bubble-Toolbar (nur bei aktiver Textmarkierung):**
   - Erscheint dezent und schwebend über markiertem Text und verschwindet sofort beim Weitertippen oder `Esc` (keine dauerhafte Symbolleiste).
   - **Semantik-Buttons:** `H1` (`= `), `H2` (`== `), `H3` (`=== `), `H4` (`==== `), `¶` (Überschrift entfernen).
@@ -37,7 +73,7 @@ Autoren erhalten ablenkungsarme, präzise Werkzeuge für semantische Gliederung 
 
 ---
 
-## 3. Feste/schmale Leerzeichen & bedingte Trenner
+## 4. Feste/schmale Leerzeichen & bedingte Trenner
 - **Direkte Eingabe per Tastenkürzel & Befehlspalette:**
   - **Festes Leerzeichen (NBSP):** `Strg+Umschalt+Leertaste` → fügt natives Typst `~` (oder `U+00A0`, konfigurierbar; Standard: `~`) ein.
   - **Schmales festes Leerzeichen:** `Strg+Alt+Leertaste` → fügt `U+202F` ein.
@@ -45,23 +81,6 @@ Autoren erhalten ablenkungsarme, präzise Werkzeuge für semantische Gliederung 
 - **Dezente Visualisierung im Editor:**
   - CodeMirror-Dekoration zeigt diese Sonderzeichen im Textfluss hauchzart und farblich gedimmt an: festes Leerzeichen (`°`), schmales festes Leerzeichen (`·`), bedingter Trenner (`¬`).
   - Über die Befehlspalette (`Unsichtbare Typografie-Zeichen ein-/ausblenden`) jederzeit umschaltbar und in `settings.toml` gespeichert.
-
----
-
-## 4. Interaktives Mikrotypografie-Plugin (`assets/plugins/mikrotypografie/`)
-Umbau des bestehenden Plugins aus Spec 002 von einer stillen Komplett-Ersetzung auf einen **interaktiven Prüf-Drawer** (rechts, über `ctx.ui.addDrawer` und `Strg+Umschalt+M`):
-- **Regel-Filter (Checkboxen oben im Drawer):**
-  - *Typografische Anführungszeichen* (`"..."` → `„…“` / `‚…‘` — bewusst getrennt schaltbar, da Anführungszeichen über Zeilenumbrüche hinweg kontextabhängig sind)
-  - *Schmale Leerzeichen* (`z. B.`, `u. a.`, `d. h.`, Einheiten wie `10 cm`, `50 %`)
-  - *Gedankenstriche* (` - ` → ` – `)
-  - *Auslassungspunkte* (`...` → `…`) und *Mehrfachleerzeichen*
-- **Trefferliste mit Kontext:**
-  - Scannt das aktive Dokument (Codeblöcke und rohe Typst-Parameter bleiben unangetastet).
-  - Zeigt je Fund die Zeilennummer und einen kurzen Kontextausschnitt (`Vorher → Nachher`).
-  - Klick auf einen Treffer springt direkt zur Fundstelle im Editor und markiert sie.
-- **Kontrolliertes Anwenden:**
-  - Einzel-Buttons `[Übernehmen]` und `[Ignorieren]` pro Fund.
-  - Sammel-Button `[Alle sicheren anwenden]` (wendet nur unkritische Regeln wie Abkürzungen, Auslassungspunkte und Mehrfachleerzeichen an; Anführungszeichen nur, wenn explizit angehakt).
 
 ---
 
@@ -81,15 +100,17 @@ Eigenständiges Built-in-Plugin auf Basis von API v3.0, erreichbar über **`Strg
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
+- [ ] Finale Rand-Aufteilung aktiv: *Projekt* und *Import & Export* sitzen links, *Werkstätten*, *Lektorat* (noch leer/Platzhalter) und *Atmosphäre & Themes* sitzen rechts.
+- [ ] `ResourceResolver` (3-Ebenen-Auflösung inkl. Traversal-Schutz) und `prosa_lexer.rs` sind mit Unit-Tests in `sm-core` vorhanden.
 - [ ] Markierter Text zeigt die schwebende Auswahl-Leiste mit `H1`–`H4`, `B/I/U/S`, `Kap`, `Gesp` und LaTeX-Größen (`tiny`–`Huge`); alle Formatierungen werden in der Live-Preview sichtbar und sauber ins PDF exportiert.
-- [ ] Globale Bildunterschrift-Einstellungen (Größe + Kursiv) lassen sich im Export-Drawer steuern und wirken sich auf das exportierte PDF aus.
+- [ ] Globale Bildunterschrift-Einstellungen (Größe + Kursiv) lassen sich im linken Import-&-Export-Drawer steuern und wirken sich auf das exportierte PDF aus.
 - [ ] Halbe (`#v(0.5em)`) und ganze (`#v(1em)`) Leerzeilen lassen sich per Kürzel einfügen und erscheinen im Editor als dezente Abstands-Markierung.
 - [ ] Feste/schmale Leerzeichen und bedingte Trenner sind per Tastenkürzel einfügbar und werden dezent (umschaltbar) im Editor markiert.
-- [ ] Das Mikrotypografie-Plugin öffnet den interaktiven Prüf-Drawer, erlaubt gezieltes Springen, einzelnes Übernehmen/Ignorieren und überschreibt keine Anführungszeichen mehr blind.
 - [ ] `Strg+G` öffnet das Glyphen-Plugin; Suche nach `2183` liefert `Ↄ`, fügt es als UTF-8 ein und Typst exportiert es dank Fallback-Schrift ohne fehlendes Kästchen ins PDF.
 
 ---
 
 ## Explizite Nicht-Ziele für Spec 006
-- Noch keine interaktive Mermaid-Werkstatt (Schraffuren/Stile/CSV-Generator), kein Tabellen-Ausbau (`colspan`/`rowspan`/Verschachtelung) und keine Formel-Werkstatt — folgen in **Spec 007**.
-- Noch keine Schreibtisch-Deko, 1–2-Grafiken-Eckenrahmen, Chassis-Overlay oder WebP-Sprite-Sheet-Typenhebel — folgen in **Spec 008**.
+- Interaktive Mikrotypografie zieht gebündelt in **Spec 011** (*Lektorat*) — hier kein provisorischer eigener Drawer und keine Regex-Anführungszeichen-Ersetzung (Zustandsautomat folgt in **Spec 012**).
+- Werkstätten (Mermaid, Tabellen 2.0, Formeln) folgen in **Spec 007**.
+- Material-Theming, Titelleiste, Schreibtisch-Deko und Mechanik 2.0 folgen in **Spec 008** und **Spec 009**.

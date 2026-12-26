@@ -1,14 +1,17 @@
-# Spec 024 (Post-v1.0): Wissenschafts- & Fachsatz-Erweiterungen
+# Spec 025 (Post-v1.0): Wissenschafts- & Fachsatz-Erweiterungen
 
-## Ziel
-Modulare Fachsatz-Bausteine für `assets/templates/universal.typ`, `sm-core` und das Plugin-System, damit sich **Geistes-, Rechts- und Literaturwissenschaft**, **MINT & Biologie**, **Kunstgeschichte & Archäologie** sowie **Musikwissenschaft** gleichermaßen in **Schreibmaschine RS** zu Hause fühlen — ohne den normalen Roman- oder Jahrbuch-Alltag mit zusätzlichen Menüs zu belasten. Alle Bausteine bleiben schlichtes, im Texteditor lesbares **Prosa-Typst**.
+**Status:** Post-v1.0 / Konzept  
+**Baut auf:** Spec 002 (Plugin-API v3.0), Spec 013 (Buch-Bauplan), Spec 014 (TaxoLang), Spec 024 (Marginalienspalte)  
+**Ziel:** Modulare Fachsatz-Bausteine für `assets/templates/universal.typ`, `sm-core` und das Plugin-System, damit sich **Geistes-, Rechts- und Literaturwissenschaft**, **MINT & Biologie**, **Kunstgeschichte & Archäologie** sowie **Musikwissenschaft** gleichermaßen in **Schreibmaschine RS** zu Hause fühlen — ohne den normalen Roman- oder Jahrbuch-Alltag mit zusätzlichen Menüs zu belasten. Alle Bausteine bleiben schlichtes, im Texteditor lesbares **Prosa-Typst**.
+
+> **Modularisierungs-Hinweis für die spätere Umsetzung:** Um `universal.typ` schlank zu halten, sollten die 4 Fachbereiche bei der Implementierung als **4 unabhängige optionale Teilpakete/Plugins** (z. B. `fachsatz_geisteswiss`, `fachsatz_mint`, `fachsatz_kunst`, `abcjs`) ausgerollt werden, die nur bei Bedarf im Preset/Projekt aktiviert werden.
 
 ---
 
-## 1. Geistes-, Rechts- & Literaturwissenschaft
+## 1. Modul A — Geistes-, Rechts- & Literaturwissenschaft
 
 ### 1.1 Randnummern (`Rn.`) & Klassiker-Zählung
-In Kombination mit der Außenrand-Spalte aus **Spec 023**:
+In Kombination mit der Außenrand-Spalte aus **Spec 024**:
 - **Automatische Randnummern (`[layout.margin_column] paragraph_numbers = true`):** Zählt Absätze automatisch durch und setzt dezente Randnummern (`Rn. 1, 2, 3 …`) außen neben die erste Zeile.
 - **Klassiker- & Parallelstellen-Marker:** `#stelle("245c")` oder `#stelle("§ 242 BGB")` setzt Stephanus-/Bekker-Zählungen oder Querverweise bündig in den Außenrand.
 
@@ -38,7 +41,7 @@ Für Linguistik, Altphilologie und historische Übersetzungen:
 
 ---
 
-## 2. MINT, Technik & Biologie
+## 2. Modul B — MINT, Technik & Biologie
 
 ### 2.1 SI-Einheiten & Chemie-Formeln
 - **SI-Einheiten (`#si("9.81(2) m/s^2")`):** Setzt Einheiten automatisch aufrecht, fügt schmale geschützte Leerzeichen zwischen Zahl und Einheit ein, formatiert deutsche Dezimalkommas und wandelt `x` in `×`.
@@ -48,16 +51,16 @@ Für Linguistik, Altphilologie und historische Übersetzungen:
 - Einheitlich nummerierte Blöcke (`#satz(titel: "...")[...]`, `#definition[...]`, `#beispiel[...]`, `#beweis[...]` mit automatischem QED-Zeichen `□` am Ende), deren Optik (linke Farbleiste, Rahmen oder rein typografisch) zentral vom Preset gesteuert wird.
 
 ### 2.3 Rand-Elemente & native CSV-Datenplots
-- **Variablen-Legende am Rand:** Kompakte Erklärung von Formelzeichen direkt neben abgesetzten Gleichungen in der Marginalienspalte (Spec 023).
+- **Variablen-Legende am Rand:** Kompakte Erklärung von Formelzeichen direkt neben abgesetzten Gleichungen in der Marginalienspalte (Spec 024).
 - **Sparklines & Daten-Diagramme aus `<projekt>/daten/*.csv`:** Rendert Balken-, Linien- und Streudiagramme sowie winzige Rand-Sparklines direkt aus Projekt-CSVs in Typst (in Schriftart und Farben des aktiven Presets) — komplett offline ohne Excel-Screenshots.
 - **Biologie-Helfer:** `#art("Quercus robur", autor: "L.")` (lateinischer Artname kursiv, Autorenkürzel aufrecht) sowie dichotome Bestimmungsschlüssel mit gepunkteten Führungszeilen.
 
 ---
 
-## 3. Kunstgeschichte & Archäologie
+## 3. Modul C — Kunstgeschichte & Archäologie
 
 ### 3.1 Strukturierte Werk- & Fund-Legenden (`#werk(...)` / `#fund(...)`)
-Statt manueller Tipp-Lotterie bei Kommas und Kursivstellungen werden Metadaten strukturiert übergeben (oder direkt aus einem TaxoLang-Profil unter `<projekt>/taxo/` gezogen):
+Statt manueller Tipp-Lotterie bei Kommas und Kursivstellungen werden Metadaten strukturiert übergeben (oder direkt aus einem TaxoLang-Profil unter `<projekt>/taxo/`, Spec 014, gezogen):
 ```typst
 #werk(
   "bilder/wanderer.jpg",
@@ -84,10 +87,10 @@ Statt manueller Tipp-Lotterie bei Kommas und Kursivstellungen werden Metadaten s
 
 ---
 
-## 4. Musikwissenschaft (Offline-Noten-Incipits ohne Notensatz-Engine)
+## 4. Modul D — Musikwissenschaft (Offline-Noten-Incipits ohne Notensatz-Engine)
 
 ### 4.1 `abcjs`-Plugin für kleine Notenbeispiele (Mermaid-Architektur)
-Statt einer schweren externen Notensatz-Engine (LilyPond) wird das kompakte, offline lauffähige JS-Modul **`abcjs` (MIT)** nach exakt demselben Muster wie das Mermaid-Plugin (Spec 002) eingebunden (`registerBlockWidget` + `beforeCompile` → SVG → `#image(...)`):
+Statt einer schweren externen Notensatz-Engine (LilyPond) wird das kompakte, offline lauffähige JS-Modul **`abcjs` (MIT)** nach exakt demselben Muster wie das Mermaid-Plugin (Spec 002/007) eingebunden (`registerBlockWidget` + `beforeCompile` → SVG → `#image(...)`):
 ````typst
 ```abc
 X:1
@@ -113,6 +116,6 @@ C D E F | G2 G2 |
 - [ ] `#vergleich(...)` skaliert zwei unterschiedlich proportionierte Bilder auf identische Höhe; `#massstab(...)` zeichnet einen exakten Vektor-Maßstabsbalken.
 - [ ] Das `abcjs`-Plugin rendert ` ```abc `-Blöcke komplett offline als Live-Vorschau im Editor und als Vektor-SVG im PDF-/EPUB-Export.
 
-## Explizite Nicht-Ziele für Spec 024
+## Explizite Nicht-Ziele für Spec 025
 - Kein vollwertiger mehrstimmiger Partitur-Notensatz (dafür bleiben MuseScore / LilyPond mit SVG-Export zuständig).
 - Kein interaktiver Statistik-Editor (für komplexe Berechnungen bleiben R/Python/CSV-Werkzeuge zuständig).

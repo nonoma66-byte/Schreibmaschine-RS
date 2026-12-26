@@ -1,7 +1,8 @@
 # Spec 007: Werkstätten — Interaktive Diagramme, Tabellen 2.0 & Formel-Editor
 
-## Ziel
-Autoren erhalten drei vollwertige, ablenkungsarme Werkstätten für **Diagramme**, **Tabellen** und **Formeln** – vollständig offline, auf Basis von reinem **Prosa-Typst** und **Standard-Mermaid**. Um die rechte Randleiste („Ablenkungsarm 2.0“) übersichtlich zu halten und Platz für künftige Reiter (z. B. *Lektorat*) freizulassen, werden alle drei Werkstätten unter **einem einzigen rechten Rand-Reiter („Werkstätten“)** gebündelt und lassen sich zusätzlich direkt per Klick auf Karten im Editor öffnen.
+**Status:** Bereit zur Umsetzung  
+**Baut auf:** Spec 001–006 (`sm-core`, `sm-typst`, Plugin-API v3.0, rechte Werkbank)  
+**Ziel:** Autoren erhalten drei vollwertige, ablenkungsarme Werkstätten für **Diagramme**, **Tabellen** und **Formeln** — vollständig offline, auf Basis von reinem **Prosa-Typst** und **Standard-Mermaid**. Alle drei Werkstätten werden unter **einem einzigen rechten Rand-Reiter („Werkstätten“)** gebündelt und lassen sich zusätzlich direkt per Klick auf Karten im Editor öffnen.
 
 ---
 
@@ -69,5 +70,5 @@ Natives Offline-Mathe-Rendering über das bereits einkompilierte **Typst 0.15.1*
 ---
 
 ## Explizite Nicht-Ziele für Spec 007
-- Noch kein Lektorats-Tab (Kommentare, Einfügungen/Streichungen, Hunspell-Rechtschreibung) — folgt als eigene Spec.
-- Noch keine Schreibtisch-Deko, Eckenrahmen, Lineal-Knopf-Rohlinge oder Blender-Sprite-Sheet-Typenhebel — liegen in **Spec 008**.
+- Noch kein Lektorats-Tab (Kommentare, Einfügungen/Streichungen, Hunspell-Rechtschreibung) — folgt in **Spec 011**.
+- Noch kein Material-Theming, keine Schreibtisch-Deko, Eckenrahmen, Lineal-Knopf-Rohlinge oder Sprite-Sheet-Typenhebel — folgen in **Spec 008** und **Spec 009**.

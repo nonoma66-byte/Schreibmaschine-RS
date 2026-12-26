@@ -1,13 +1,12 @@
-# Spec 016 — Quellen-Werkstatt (BibTeX, URL/DOI/ISBN), `stadtarchiv.csl` & Buchsatz-Einzüge
+# Spec 015: Quellen-Werkstatt (BibTeX, URL/DOI/ISBN), `stadtarchiv.csl` & SSRF-Schutz
 
-**Status:** Entwurf / Bereit zur Umsetzung  
-**Baut auf:** Spec 001–015 (`sm-core`, `sm-typst` mit `hayagriva`, CodeMirror 6, Linker Projekt-/Wissens-Rand, Buch-Bauplan, Import-Assistent)  
-**Ziel:** Vollwertige, offline-fähige Quellen-Werkstatt auf Basis von `literatur.bib` (Formular ↔ Rohtext & Live-CSL-Vorschau), feste Integration von `stadtarchiv.csl` (inkl. Langversion & Archivalien-Zweig), SSRF-sicheres Opt-in-Abrufen von URLs/DOIs/ISBNs, interaktiver Assistent zur Übernahme manueller Literaturverzeichnisse und Fußnoten in echtes BibTeX sowie umschaltbarer Fußnoten-Einzug und `#ohne-einzug[...]` / `#einzug[...]`-Blöcke in `universal.typ`.
+**Status:** Bereit zur Umsetzung  
+**Baut auf:** Spec 006 (`ResourceResolver`, `prosa_lexer.rs`), Spec 010 (Ressourcen-Downloader), Spec 013 (Buch-Bauplan & `hayagriva`-Staging)  
+**Ziel:** Vollwertige, offline-fähige Quellen-Werkstatt am linken Rand auf Basis von `literatur.bib` (Formular ↔ Rohtext & Live-CSL-Vorschau), feste Integration von `stadtarchiv.csl` (inkl. Langversion & Archivalien-Zweig), SSRF-sicheres Opt-in-Abrufen von URLs/DOIs/ISBNs, ein 3-Schritt-Assistent zur Übernahme manueller Literaturverzeichnisse und Fußnoten in echtes BibTeX sowie eine wiederverwendbare `bib_hygiene`-Funktion für den Preflight (Spec 017).
 
 ---
 
 ## 1. Quellen-Werkstatt im linken Rand (`literatur.bib`)
-
 Die Quellen-Werkstatt dockt als eigener Bereich am **linken Rand („Das Buch“)** neben Projekt und TaxoLang-Notizkasten an und lässt sich für längere Quellenarbeit als ruhiges Overlay maximieren.
 
 ### 1.1 BibTeX-Editor (Formular ↔ Rohtext)
@@ -29,8 +28,7 @@ Die Quellen-Werkstatt dockt als eigener Bereich am **linken Rand („Das Buch“
 ---
 
 ## 2. Eingebaute Hausstile (`assets/csl/`) & `hayagriva`-Referenztests
-
-* **3-Ebenen-Auflösung:** `sm-core` sucht CSL-Stile in der Reihenfolge `<projekt>/` → `<data_dir>/csl/` → `assets/csl/`.
+* **3-Ebenen-Auflösung:** Via `ResourceResolver` (Spec 006): `<projekt>/csl/` bzw. `<projekt>/` → `<data_dir>/csl/` → `assets/csl/`.
 * **Fest an Bord (`assets/csl/`):**
   * `stadtarchiv.csl` (Kurzbeleg-Hausstil: Vollbeleg beim Erstzitat, `Ebd., (wie Anm. X)`, Folgebeleg mit `shorttitle`) — optional direkt als Standard im `jahrbuch.toml`-Preset.
   * `stadtarchiv_lang.csl` (Langversion des Hausstils).
@@ -41,7 +39,6 @@ Die Quellen-Werkstatt dockt als eigener Bereich am **linken Rand („Das Buch“
 ---
 
 ## 3. URL-to-Bib, DOI & ISBN (strikt Opt-in & SSRF-sicher)
-
 Es erfolgen **niemals** automatische Netzwerkzugriffe im Hintergrund. Erst ein expliziter Klick auf **`[Abrufen]`** startet eine einzelne Anfrage aus dem Rust-Backend (`crates/sm-core/src/bib_fetch.rs`).
 
 ### 3.1 Harte Sicherheits-Schleuse (SSRF-Schutz & URL-Hygiene)
@@ -62,9 +59,10 @@ Es erfolgen **niemals** automatische Netzwerkzugriffe im Hintergrund. Erst ein e
 
 ---
 
-## 4. Interaktiver Assistent: Fließtext-Literaturverzeichnis & Fußnoten → BibTeX
+## 4. Interaktiver 3-Schritt-Assistent: Fließtext-Literaturverzeichnis & Fußnoten → BibTeX
+*(Zentrale Heimat für diese Funktion — der Dokument-Import in Spec 017 verweist direkt hierher.)*
 
-Für eingesandte Beiträge mit manuell getipptem Literaturverzeichnis oder reinen Text-Fußnoten bietet die Quellen-Werkstatt einen **3-Schritt-Assistenten**, um echtes `Ebd., (wie Anm. X)` über `hayagriva` zu ermöglichen:
+Für eingesandte Beiträge mit manuell getipptem Literaturverzeichnis oder reinen Text-Fußnoten, um echtes `Ebd., (wie Anm. X)` über `hayagriva` zu ermöglichen:
 
 1. **Text-Literaturverzeichnis einlesen:**
    * Der Nutzer markiert die manuelle Literaturliste am Kapitelende (oder wählt einen automatisch erkannten Abschnitt `== Literatur` / `== Quellen`) und klickt **`[In Quellen-Werkstatt einlesen]`**.
@@ -77,55 +75,22 @@ Für eingesandte Beiträge mit manuell getipptem Literaturverzeichnis oder reine
 
 ---
 
-## 5. Quellen-Radar & Hygiene-Checks
-
-* **Verwendungs-Radar:** Zeigt zu jeder Quelle in `literatur.bib`, in welchen Kapiteln `@schluessel` zitiert wird — inkl. Klick-Sprung zur exakten Textstelle.
-* **Qualitäts-Prüfung:** Warnt vor doppelten Schlüsseln, identischen DOIs/ISBNs, sehr ähnlichen Titeln, fehlenden Pflichtfeldern (z. B. fehlendes `urldate` bei `@online`) sowie vor **toten `@`-Verweisen** im Text.
-* **Filter:** *Alle* | *Im Text zitiert* | *Ungenutzt* | *Unvollständig*.
-
----
-
-## 6. Buchsatz-Feinschliff in `universal.typ` & CodeMirror 6
-
-### 6.1 Umschaltbarer Fußnoten-Einzug (`projekt.toml` → `universal.typ`)
-Da `stadtarchiv.csl` den hängenden Einzug nur für das Literaturverzeichnis setzt, wird der Fußnoten-Stil flexibel pro Projekt/Preset gesteuert:
-
-```toml
-[footnotes]
-numbering = "chapter"        # "project" | "chapter" | "page" (aus Spec 011)
-style = "hanging"            # "hanging" (hängender Einzug) | "block" (bündig) | "indent" (Erstzeileneinzug)
-hanging_indent = "1.5em"     # Breite der Nummernspalte bei "hanging"
-```
-
-* **`"hanging"` (Standard im `jahrbuch.toml`):** `universal.typ` setzt jede `footnote.entry` als sauberes 2-Spalten-Raster (feste Nummernspalte links, bündiger Fließtext rechts).
-
-### 6.2 Erste Zeile nach Überschriften & am Kapitelstart ohne Einzug
-* `universal.typ` setzt als Buchsatz-Standard `#set par(first-line-indent: (amount: 1.2em, all: false))` (optional per Preset überschreibbar).
-* Damit startet der erste Absatz direkt am Kapitelanfang (auch nach dem Jahrbuch-Beitragskopfblock), nach jeder Überschrift sowie nach Bildern, Tabellen und Infoboxen automatisch bündig ohne Einzug.
-
-### 6.3 Abschnitte ohne Einzug (`#ohne-einzug[...]`) & gezielte Einrückung (`#einzug[...]`)
-Für Quellentranskriptionen, historische Briefe, Urkunden oder Gedichte:
-
-```typst
-#ohne-einzug[
-  Dessau, den 12. Mai 1819
-
-  #einzug[die Sendung aus Leipzig ist wohlbehalten eingetroffen.]
-  #einzug(stufe: 2)[Vermerk am Rande: Beilage geprüft.]
-]
-```
-
-* **`universal.typ`:** `#ohne-einzug[...]` setzt für seinen Inhalt `#set par(first-line-indent: 0pt)`; `#einzug(stufe: 1)[...]` rückt den Block per `#pad(left: ...)` gestuft ein.
-* **Komfort-Eingabe in CodeMirror 6:** Tippt der Nutzer am Zeilenanfang `> ` (oder `>> `), wandelt der Editor die Zeile automatisch in `#einzug[...]` (bzw. `#einzug(stufe: 2)[...]`) um und zeigt sie in der Live-Preview ruhig eingerückt mit einer hauchzarten grauen Randlinie an.
-* **Altprojekt-Import (Spec 013):** Djot-Blöcke (`::: kein-einzug` + `>`) werden beim Import automatisch in `#ohne-einzug[...]` und `#einzug[...]` übersetzt.
+## 5. Quellen-Radar & wiederverwendbare `bib_hygiene`-Funktion
+* **Verwendungs-Radar:** Zeigt zu jeder Quelle in `literatur.bib`, in welchen Kapiteln `@schluessel` (erkannt über `prosa_lexer.rs`) zitiert wird — inkl. Klick-Sprung zur exakten Textstelle.
+* **Gemeinsame `bib_hygiene`-Funktion (`crates/sm-core/src/bib_hygiene.rs`):**
+  * Prüft einmalig und wird in **Spec 017 (`preflight.rs`)** direkt wiederverwendet: doppelte Schlüssel, identische DOIs/ISBNs, sehr ähnliche Titel, fehlende Pflichtfelder (z. B. fehlendes `urldate` bei `@online`) sowie **tote `@`-Verweise** im Text.
+* **Filter in der Quellen-Werkstatt:** *Alle* | *Im Text zitiert* | *Ungenutzt* | *Unvollständig*.
 
 ---
 
-## 7. Akzeptanzkriterien (Definition of Done)
-
+## Akzeptanzkriterien (Definition of Done)
 - [ ] **BibTeX-Editor:** Formular-Masken (inkl. `shorttitle` & Archivalien), verlustfreier Formular↔Rohtext-Umschalter, Zitierschlüssel-Generator, Live-CSL-Vorschau via `hayagriva` und Direkt-Zitieren funktionieren zuverlässig.
 - [ ] **Hausstile & Tests:** `stadtarchiv.csl` und `stadtarchiv_lang.csl` (inkl. `manuscript`-Zweig) liegen in `assets/csl/` und bestehen alle `hayagriva`-Referenztests (`cargo test`).
 - [ ] **SSRF-Schutz:** Unit-Tests belegen, dass Nicht-HTTP(S)-Schemata, Loopback-/LAN-/Link-Local-IPs (auch nach Redirects) blockiert und Tracking-Parameter aus URLs entfernt werden; Web-URLs erzeugen stets `@online` mit `urldate`.
 - [ ] **Literaturverzeichnis-/Fußnoten-Assistent:** Übernimmt manuelle Literaturlisten in `literatur.bib` und ersetzt passende Fußnoten-Verweise interaktiv ohne Blindflug (mit 1 Undo-Schritt).
-- [ ] **Quellen-Radar:** Zeigt Verwendungen pro Kapitel, warnt vor Dubletten/toten `@`-Verweisen und aktualisiert `@`-Autocomplete sofort nach dem Speichern.
-- [ ] **Buchsatz-Feinschliff:** Hängender Fußnoten-Einzug (`style = "hanging" | "block" | "indent"`), einzugsfreie erste Absätze nach Überschriften (`all: false`) sowie `#ohne-einzug[...]` / `#einzug[...]` inkl. `> `-Eingabeautomatik funktionieren in Editor und PDF-Export sauber.
+- [ ] **Quellen-Radar & `bib_hygiene`:** Zeigt Verwendungen pro Kapitel, warnt vor Dubletten/toten `@`-Verweisen, aktualisiert `@`-Autocomplete sofort nach dem Speichern und liefert wiederverwendbare Befunde für `preflight.rs` (Spec 017).
+
+---
+
+## Explizite Nicht-Ziele für Spec 015
+- Buchsatz-Einzüge (`hanging`, `#ohne-einzug`, `#einzug`) liegen bereits zentral in **Spec 013**.

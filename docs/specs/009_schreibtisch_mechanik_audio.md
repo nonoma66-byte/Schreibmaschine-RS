@@ -1,18 +1,12 @@
-# Spec 008: Schreibtisch, Deko, Lineal-Knöpfe & Mechanik 2.0
+# Spec 009: Schreibtisch-Deko, Lineal-Knöpfe, Mechanik 2.0 & Neue Ambience-Sounds
 
-## Ziel
-Die Schreibmaschinen-Atmosphäre aus Spec 004 wird zur vollwertigen, komplett deklarativen **Theme- & Mechanik-Engine** ausgebaut. Themes können ohne eine einzige Zeile JavaScript eigene Schreibtisch-Hintergründe, 1–2-Grafik-Eckenrahmen, Chassis-Blenden, tipp-gekoppelte Zahnräder, fotorealistische **WebP-Sprite-Sheet-Typenhebel**, einen **Sci-Fi-Laser-Modus** (inkl. halbtransparentem Datenpad) sowie **Rohlinge für 3+3 frei belegbare Lineal-Knöpfe** mitbringen. Im Ruhezustand bleibt die CPU-Last bei 0 %.
-
----
-
-## 1. Sicheres Theme-Asset-Protokoll (`sm-theme://`)
-- Erweiterung des Rust-Backends (`app/src-tauri`) um ein Custom URI-Scheme `sm-theme` (analog zu `sm-plugin` und `sm-asset`, mit Path-Traversal-Schutz, korrekten MIME-Types für `.webp`, `.png`, `.svg`, `.woff2` und 2-Ebenen-Auflösung: `<data_dir>/themes/<id>/` überschreibt `assets/themes/<id>/`).
-- Ermöglicht den direkten Bezug von Theme-Grafiken sowohl in `style.css` (`url(...)`) als auch im 60-FPS-Canvas (`mechanics.js`) und im Lineal (`ruler.js`).
-- Alle neuen Optionen in `theme.toml` sind **optional** — bestehende schlichte Themes (*Papier Hell*, *Nacht*) funktionieren ohne Anpassung weiter.
+**Status:** Bereit zur Umsetzung  
+**Baut auf:** Spec 004 (`audio-core`, `mechanics.js`, `ruler.js`), Spec 008 (`sm-theme://`, Material-CSS-Variablen, Titelleiste & Themengalerie)  
+**Ziel:** Die Schreibmaschinen-Atmosphäre wird zur vollwertigen, deklarativen **Theme- & Mechanik-Engine** ausgebaut: Schreibtisch-Hintergründe, 1–2-Grafik-Eckenrahmen, Requisiten, 3+3 frei belegbare Lineal-Knöpfe, Chassis-Blenden, tipp-gekoppelte Zahnräder, fotorealistische **WebP-Sprite-Sheet-Typenhebel**, einen **Sci-Fi-Laser-Modus**, drei neue prozedurale Ambientesounds sowie die beiden fertigen Showcase-Themes (*Steampunk*, *Sci-Fi*) in einem Guss. Im Ruhezustand bleibt die CPU-Last bei 0 %.
 
 ---
 
-## 2. Schreibtisch-Deko & 1–2-Grafik-Eckenrahmen (`app/ui/src/desk.js`)
+## 1. Schreibtisch-Deko & 1–2-Grafik-Eckenrahmen (`app/ui/src/desk.js`)
 - **Hintergrund & Papiertextur:** Themes können Hintergrundbilder für den Schreibtisch und Texturen (oder halbtransparente Glas-/Plastik-Effekte via `backdrop-filter: blur(...)`) für `.paper` über `style.css` und `theme.toml` definieren.
 - **4-Ecken-Rahmen aus 1 oder 2 Grafiken:**
   - Ein leichtgewichtiges, nicht-blockierendes Deko-Overlay (`pointer-events: none`) platziert die Ecken am Fensterrand.
@@ -29,11 +23,11 @@ Die Schreibmaschinen-Atmosphäre aus Spec 004 wird zur vollwertigen, komplett de
     ```
 - **Optionale Schreibtisch-Requisiten (`[[desk.props]]`):**
   - Dekorative Einzelgrafiken (z. B. Federhalter, Taschenuhr, Kaffeetasse) mit relativer Position (`x`, `y`, `width`, `opacity`), die im Fokus-Modus (`F8`) automatisch ausgeblendet werden.
-- **Ruhe- & Fokus-Integration:** Der globale Ruhe-Schalter (`Strg+Alt+A`) oder ein eigener Toggle im Drawer „Ton & Ruhe“ erlaubt das Ausblenden von Deko-Elementen auf kleinen Bildschirmen.
+- **Ruhe- & Fokus-Integration:** Der globale Ruhe-Schalter (`Strg+Alt+A`) oder ein eigener Toggle im Drawer „Atmosphäre & Themes“ erlaubt das Ausblenden von Deko-Elementen auf kleinen Bildschirmen.
 
 ---
 
-## 3. 3+3 frei belegbare Lineal-Knöpfe mit Theme-Rohling (`app/ui/src/ruler.js`)
+## 2. 3+3 frei belegbare Lineal-Knöpfe mit Theme-Rohling (`app/ui/src/ui/ruler.js`)
 - **Layout:** Am linken und rechten Ende des Theme-Lineals sitzen je **3 kompakte Knopf-Slots** (insgesamt 6). Unbelegte Slots werden dezent ausgeblendet.
 - **Theme-Rohling (`ruler_button.webp`):**
   - Jedes Theme kann einen einzelnen Knopf-Rohling in `theme.toml` angeben:
@@ -66,10 +60,10 @@ Die Schreibmaschinen-Atmosphäre aus Spec 004 wird zur vollwertigen, komplett de
 
 ---
 
-## 4. Mechanik 2.0 im 60-FPS-Canvas (`app/ui/src/mechanics.js`)
+## 3. Mechanik 2.0 im 60-FPS-Canvas (`app/ui/src/mechanics.js`)
 Ausbau des bestehenden Canvas-Overlays (weiterhin `pointer-events: none`, 0 % CPU-Last im Ruhezustand):
 
-### A. Chassis-Blende & tipp-gekoppelte Zahnräder
+### 3.1 Chassis-Blende & tipp-gekoppelte Zahnräder
 - **Chassis (`chassis.webp`):** Statische, einmalig gecachte Frontblende am unteren Rand (darf transparente Sichtfenster/Ausschnitte enthalten). Reagiert auf Wunsch weiterhin mit dem 1-px-Rückstoß bei `Enter`.
 - **Zahnräder (`[[mechanics.gears]]`):**
   - Statisches `.webp` pro Zahnrad, wird im Canvas rotiert.
@@ -92,7 +86,7 @@ Ausbau des bestehenden Canvas-Overlays (weiterhin `pointer-events: none`, 0 % CP
     layer = "behind"               # "behind" | "front"
     ```
 
-### B. Fotorealistische WebP-Sprite-Sheet-Typenhebel
+### 3.2 Fotorealistische WebP-Sprite-Sheet-Typenhebel
 - Lädt ein horizontales Filmstreifen-`.webp` (`typebar_sprite.webp`) einmalig in den Grafikspeicher.
 - Bei jedem Tastendruck startet ein unabhängiges Typenhebel-Objekt am passenden Tastenwinkel (mehrere Hebel gleichzeitig bei schnellem Tippen):
   - **Anschlag (`strike_ms`, z. B. 35 ms):** Spielt Frames `0 → N-1` vorwärts ab.
@@ -109,7 +103,7 @@ Ausbau des bestehenden Canvas-Overlays (weiterhin `pointer-events: none`, 0 % CP
   return_ms = 95
   ```
 
-### C. Sci-Fi-Laser-Modus (`mode = "laser"`)
+### 3.3 Sci-Fi-Laser-Modus (`mode = "laser"`)
 - Additiver Lichtstrahl (`globalCompositeOperation = "lighter"`) von der unteren Emitter-Position zur aktuellen Cursor-X-Position: weiß-heißer Kern + farbiger Glow (`shadowBlur`).
 - **Nachglühen am Einschlagpunkt:** Für `afterglow_ms` (z. B. 220 ms) glimmt ein kleiner Lichtpunkt (optional 2–3 Mikro-Funken) an der Einschlagstelle nach und verglimmt sanft.
 - **Schema in `theme.toml`:**
@@ -124,27 +118,83 @@ Ausbau des bestehenden Canvas-Overlays (weiterhin `pointer-events: none`, 0 % CP
 
 ---
 
-## 5. Mitgelieferte Referenz-Themes (Showcase)
-- **Steampunk / Werkstatt (`assets/themes/steampunk/`):** Beispiel-Konfiguration mit `theme.toml` für Chassis, Zahnräder, Sprite-Sheet-Typenhebel, Eckenrahmen und Messing-Lineal-Rohling (mit sauberen Platzhalter-/Vektor-Assets, die direkt durch eigene Blender-Renders ersetzt werden können).
-- **Sci-Fi / 23. Jahrhundert (`assets/themes/scifi/`):**
-  - Leicht getöntes, halbtransparentes **Datenpad-Papier** (`rgba(8, 18, 30, 0.74)` + `backdrop-filter: blur(8px) saturate(130%)`, feine Cyan-Lichtkante, dezenter diagonaler Glasglanz).
-  - Aktiviert `mode = "laser"` mit Nachglühen, `scifi_hum`-Ambience und dezenten Hover-Glows an Rand-Reitern und Lineal-Knöpfen.
+## 4. Prozedurale Ambientesounds & UI-Mikro-Klicks (`crates/audio-core`)
+Erweiterung des bestehenden Rust-DSP-Crates `crates/audio-core` (0 KB externe Audiodateien, einmalig im RAM als nahtlose ~24-Sekunden-Loops vorgerendert, dadurch ~0 % Extra-CPU im Betrieb):
+
+1. **Meeresrauschen (`ocean`):** Gefiltertes Rosa-/Braunrauschen, dessen Amplitude und Tiefpass-Grenzfrequenz von zwei leicht gegeneinander verschobenen, langsamen LFO-Wellen (~7 s und ~11 s) moduliert werden — organisches An- und Abschwellen ohne hörbares Loop-Muster.
+2. **Nachtzug (`night_train`):** Tiefes, weiches Rollgeräusch (Tiefpass-Braunrauschen) kombiniert mit sehr dezentem, rhythmischem Schienenstoß-Pulsen im Hintergrund.
+3. **Wind am Fenster (`window_wind`):** Bandpass-gefiltertes Rauschen mit langsamer, unregelmäßiger Böen-Modulation.
+4. **Optionale UI-Mikro-Klicks (`audio.ui_clicks = false`):** Winziger, gedämpfter Impuls beim Öffnen/Schließen eines Drawers oder Umlegen eines Kippschalters (pro Theme wählbar: mechanisches *Klack* vs. weicher Sci-Fi-Impuls).
+
+* Alle neuen Klänge erscheinen im Drawer *Atmosphäre & Themes* mit dem gewohnten Lautstärkeregler und gehorchen strikt dem globalen Ruhe-Schalter (`Strg+Alt+A`).
+
+---
+
+## 5. Mitgelieferte Referenz-Themes (Showcase, inkl. Material-CSS)
+
+### 5.1 Steampunk / Werkstatt (`assets/themes/steampunk/`)
+* Beispiel-Konfiguration mit `theme.toml` für Chassis, Zahnräder, Sprite-Sheet-Typenhebel, Eckenrahmen und Messing-Lineal-Rohling (mit sauberen Platzhalter-/Vektor-Assets, die direkt durch eigene Blender-Renders ersetzt werden können).
+* **Referenz-`style.css`:**
+  ```css
+  :root {
+    --font-ui: 'Georgia', serif;
+    --ui-text-color: #2b1d04;
+    --ui-text-shadow: 0 1px 0 rgba(255, 240, 170, 0.5);
+    --material-bg:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.04) 0px, rgba(0,0,0,0.04) 1px, transparent 1px, transparent 3px),
+      linear-gradient(135deg, #f3e098 0%, #c59b38 35%, #8f6819 100%);
+    --material-backdrop: none;
+    --border-top: 2px solid #fff3bd;
+    --border-bottom: 2px solid #4a3306;
+    --element-shadow: 2px 4px 10px rgba(0, 0, 0, 0.55);
+    --radius: 8px;
+    --accent: #d97706;
+    --motion-duration: 240ms;
+    --motion-easing: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --desk-vignette: radial-gradient(circle at 50% 45%, rgba(255, 220, 150, 0.12) 0%, rgba(10, 6, 2, 0.65) 100%);
+    --indicator-style: "glow";
+  }
+  ```
+
+### 5.2 Sci-Fi / 23. Jahrhundert (`assets/themes/scifi/`)
+* Leicht getöntes, halbtransparentes **Datenpad-Papier** (`rgba(8, 18, 30, 0.74)` + `backdrop-filter: blur(8px) saturate(130%)`, feine Cyan-Lichtkante, dezenter diagonaler Glasglanz).
+* Aktiviert `mode = "laser"` mit Nachglühen, `scifi_hum`-Ambience und dezenten Hover-Glows an Rand-Reitern und Lineal-Knöpfen.
+* **Referenz-`style.css`:**
+  ```css
+  :root {
+    --font-ui: 'Orbitron', system-ui, sans-serif;
+    --ui-text-color: #e0f7fa;
+    --ui-text-shadow: 0 0 8px rgba(0, 229, 255, 0.55);
+    --material-bg: rgba(10, 25, 47, 0.68);
+    --material-backdrop: blur(12px);
+    --border-top: 1px solid rgba(0, 229, 255, 0.6);
+    --border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+    --element-shadow: 0 0 14px rgba(0, 229, 255, 0.2);
+    --radius: 2px;
+    --accent: #00e5ff;
+    --motion-duration: 150ms;
+    --motion-easing: cubic-bezier(0.16, 1, 0.3, 1);
+    --selection-bg: rgba(0, 229, 255, 0.28);
+    --indicator-style: "led";
+  }
+  ```
 
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] `sm-theme://` liefert lokale Theme-Grafiken aus Built-in- und Benutzerordnern sicher und ohne `file://`-Sperre aus.
 - [ ] Ein 4-Ecken-Rahmen lässt sich in `theme.toml` mit nur 1 oder 2 Grafiken (`mirror` / `rotate`) sauber darstellen.
 - [ ] Alle 3+3 Lineal-Knöpfe zeigen den Theme-Rohling mit graviertem Label, lassen sich per Rechtsklick frei mit jedem Befehl belegen und überleben einen Neustart über `settings.toml`.
 - [ ] Ein WebP-Sprite-Sheet-Typenhebel animiert flüssig bei 60 FPS (auch bei schnellem Tippen mehrerer Tasten gleichzeitig) und verbraucht im Leerlauf 0 % CPU.
 - [ ] Zahnräder drehen sich tipp-gekoppelt im exakten Zähnezahl-Verhältnis (sowohl hinter als auch vor dem Chassis) und kommen im Leerlauf sanft zur Ruhe.
-- [ ] Das Sci-Fi-Theme zeigt das halbtransparente Milchglas-Datenpad und den Laser-Strahl samt Nachglühen; der globale Ruhe-Schalter (`Strg+Alt+A`) schaltet alle Effekte sofort stumm.
+- [ ] `crates/audio-core` generiert *Meeresrauschen* (`ocean`), *Nachtzug* (`night_train`) und *Wind am Fenster* (`window_wind`) nahtlos ohne hörbare Loop-Klicks; optionale UI-Mikro-Klicks funktionieren.
+- [ ] Die Referenz-Themes *Steampunk* und *Sci-Fi* (inkl. halbtransparentem Datenpad und Laser-Strahl samt Nachglühen) greifen sauber mit Spec 008 zusammen; `Strg+Alt+A` schaltet alle Effekte sofort stumm.
 
 ---
 
-## Explizite Nicht-Ziele für Spec 008
-- Kein visuelles Theme-Studio mit Farbwähler-Dialogen (Themes bleiben bewusst schlank und deklarativ in `theme.toml` + `style.css`).
-- Keine Änderungen an der Typst-Export-Pipeline oder den Werkstätten aus Spec 007.
+## Explizite Nicht-Ziele für Spec 009
+- Kein visuelles Theme-Studio mit Farbwähler-Dialogen (folgt in **Spec 022**).
+- Keine externen MP3/WAV-Dateien für die neuen Ambientesounds (alles bleibt prozedural in `crates/audio-core`).
+- Kein Typenrad-Renderer (`daisy_wheel`, folgt in **Spec 022**).
 
 ---
 
