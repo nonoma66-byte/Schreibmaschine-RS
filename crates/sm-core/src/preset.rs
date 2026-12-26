@@ -58,6 +58,8 @@ pub struct TypographyConfig {
     pub justify: bool,
     pub par_style: String,
     pub lang: String,
+    pub caption_size: String,
+    pub caption_italic: bool,
 }
 
 impl Default for TypographyConfig {
@@ -69,6 +71,8 @@ impl Default for TypographyConfig {
             justify: true,
             par_style: "halfskip".to_string(),
             lang: "de".to_string(),
+            caption_size: "small".to_string(),
+            caption_italic: true,
         }
     }
 }
@@ -123,6 +127,8 @@ pub struct ExportOverrides {
     pub subtitle: Option<String>,
     pub author: Option<String>,
     pub lang: Option<String>,
+    pub caption_size: Option<String>,
+    pub caption_italic: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -164,6 +170,18 @@ impl Preset {
             if !trimmed.is_empty() {
                 typography.lang = trimmed.to_string();
             }
+        }
+        if let Some(ref caption_size) = overrides.caption_size {
+            let trimmed = caption_size.trim();
+            if matches!(
+                trimmed,
+                "tiny" | "scriptsize" | "footnotesize" | "small" | "normal"
+            ) {
+                typography.caption_size = trimmed.to_string();
+            }
+        }
+        if let Some(caption_italic) = overrides.caption_italic {
+            typography.caption_italic = caption_italic;
         }
 
         let mut structure = self.structure.clone();

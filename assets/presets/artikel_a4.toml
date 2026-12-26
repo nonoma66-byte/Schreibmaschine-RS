@@ -17,6 +17,8 @@ line_leading_em = 0.65
 justify = true
 par_style = "halfskip"
 lang = "de"
+caption_size = "small"
+caption_italic = true
 
 [structure]
 chapter_start = "flow"

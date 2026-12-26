@@ -1,5 +1,5 @@
 /**
- * Extrahiert = / == / === Überschriften (ignoriert ```-Codeblöcke) für die Gliederung.
+ * Extrahiert = / == / === / ==== Überschriften (ignoriert ```-Codeblöcke) für die Gliederung.
  */
 export function extractHeadings(docText) {
   const lines = String(docText || "").split(/\r?\n/);
@@ -13,7 +13,7 @@ export function extractHeadings(docText) {
     if (trimmed.startsWith("```")) {
       inFence = !inFence;
     } else if (!inFence) {
-      const m = line.match(/^(={1,3})\s+(.+?)\s*$/);
+      const m = line.match(/^(={1,4})\s+(.+?)\s*$/);
       if (m) {
         headings.push({
           level: m[1].length,
@@ -35,7 +35,7 @@ export function renderOutline(listEl, headings, onJump) {
   if (!headings || headings.length === 0) {
     const empty = document.createElement("li");
     empty.className = "field-hint";
-    empty.textContent = "Noch keine Überschriften (=, ==, ===).";
+    empty.textContent = "Noch keine Überschriften (= bis ====).";
     listEl.append(empty);
     return;
   }

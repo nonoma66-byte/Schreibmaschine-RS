@@ -169,7 +169,7 @@ export function setupDrawers({ onCloseFocus } = {}) {
     registry.delete(id);
   }
 
-  // Eingebaute Drawer registrieren
+  // Eingebaute Drawer registrieren (Links = Das Buch, Rechts = Die Werkbank)
   bindPanel({
     id: "left",
     side: "left",
@@ -178,18 +178,18 @@ export function setupDrawers({ onCloseFocus } = {}) {
     pin: document.getElementById("pin-left"),
   });
   bindPanel({
-    id: "right",
-    side: "right",
-    tab: document.getElementById("tab-right"),
-    drawer: document.getElementById("drawer-right"),
-    pin: document.getElementById("pin-right"),
+    id: "notes",
+    side: "left",
+    tab: document.getElementById("tab-notes"),
+    drawer: document.getElementById("drawer-notes"),
+    pin: document.getElementById("pin-notes"),
   });
   bindPanel({
-    id: "plugins",
-    side: "right",
-    tab: document.getElementById("tab-plugins"),
-    drawer: document.getElementById("drawer-plugins"),
-    pin: document.getElementById("pin-plugins"),
+    id: "export",
+    side: "left",
+    tab: document.getElementById("tab-export"),
+    drawer: document.getElementById("drawer-export"),
+    pin: document.getElementById("pin-export"),
   });
   bindPanel({
     id: "atmosphere",
@@ -199,11 +199,11 @@ export function setupDrawers({ onCloseFocus } = {}) {
     pin: document.getElementById("pin-atmosphere"),
   });
   bindPanel({
-    id: "notes",
+    id: "plugins",
     side: "right",
-    tab: document.getElementById("tab-notes"),
-    drawer: document.getElementById("drawer-notes"),
-    pin: document.getElementById("pin-notes"),
+    tab: document.getElementById("tab-plugins"),
+    drawer: document.getElementById("drawer-plugins"),
+    pin: document.getElementById("pin-plugins"),
   });
 
   const desk = document.getElementById("desk");
@@ -220,12 +220,17 @@ export function setupDrawers({ onCloseFocus } = {}) {
     }
   });
 
+  function resolveAlias(id) {
+    return id === "right" ? "export" : id;
+  }
+
   return {
-    open: (id) => setOpen(id, true),
-    close: (id) => setOpen(id, false),
+    open: (id) => setOpen(resolveAlias(id), true),
+    close: (id) => setOpen(resolveAlias(id), false),
     toggle: (id) => {
-      const p = registry.get(id);
-      if (p) setOpen(id, !p.open);
+      const key = resolveAlias(id);
+      const p = registry.get(key);
+      if (p) setOpen(key, !p.open);
     },
     registerDrawer,
     closeUnpinned,

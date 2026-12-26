@@ -11,8 +11,9 @@ use sm_core::{
     read_plugin_config, remove_project_chapter, rename_note, rename_project_chapter,
     resolve_plugin_asset, save_settings, scan_plugins, scan_themes, serialize_csv,
     to_typst_root_relative, write_csv_full, write_manuscript, write_note, write_plugin_config,
-    AppSettings, ChapterEntry, CliTypstCompiler, CompileRequest, ExportOverrides, RecentEntry,
-    StagedCompileRequest, TypstCompiler,
+    lex_prosa_typst, prose_spans, AppSettings, ChapterEntry, CliTypstCompiler, CompileRequest,
+    ExportOverrides, RecentEntry, ResourceLayer, ResourceResolver, SpanKind, StagedCompileRequest,
+    TypstCompiler,
 };
 
 fn workspace_root() -> PathBuf {
@@ -617,4 +618,161 @@ fn editor_settings_and_recent_items_roundtrip() {
     assert_eq!(reloaded.editor.recent_items[0].label, "doc_5.typ");
 
     let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn resource_resolver_three_layers_and_traversal_protection() {
+    let base = temp_path("resolver");
+    let _ = fs::remove_dir_all(&base);
+    let project = base.join("project");
+    let user = base.join("user");
+    let assets = base.join("assets");
+
+    for dir in [&project, &user, &assets] {
+        fs::create_dir_all(dir.join("dicts")).unwrap();
+    }
+    fs::write(assets.join("dicts/a.txt"), "builtin-a").unwrap();
+    fs::write(assets.join("dicts/b.txt"), "builtin-b").unwrap();
+    fs::write(user.join("dicts/b.txt"), "user-b").unwrap();
+    fs::write(assets.join("dicts/c.txt"), "builtin-c").unwrap();
+    fs::write(user.join("dicts/c.txt"), "user-c").unwrap();
+    fs::write(project.join("dicts/c.txt"), "project-c").unwrap();
+
+    let resolver = ResourceResolver::new(Some(project), user, assets);
+
+    let ra = resolver.resolve("dicts", "a.txt").unwrap().unwrap();
+    assert_eq!(ra.layer, ResourceLayer::Builtin);
+    assert_eq!(fs::read_to_string(ra.path).unwrap(), "builtin-a");
+
+    let rb = resolver.resolve("dicts", "b.txt").unwrap().unwrap();
+    assert_eq!(rb.layer, ResourceLayer::User);
+    assert_eq!(fs::read_to_string(rb.path).unwrap(), "user-b");
+
+    let rc = resolver.resolve("dicts", "c.txt").unwrap().unwrap();
+    assert_eq!(rc.layer, ResourceLayer::Project);
+    assert_eq!(fs::read_to_string(rc.path).unwrap(), "project-c");
+
+    assert!(resolver.resolve("dicts", "missing.txt").unwrap().is_none());
+    assert!(resolver.resolve("dicts", "../evil.txt").is_err());
+    assert!(resolver.resolve("../bad", "a.txt").is_err());
+
+    let dirs = resolver.list_dirs("dicts").unwrap();
+    assert_eq!(dirs.len(), 3);
+    assert_eq!(dirs[0].0, ResourceLayer::Project);
+    assert_eq!(dirs[1].0, ResourceLayer::User);
+    assert_eq!(dirs[2].0, ResourceLayer::Builtin);
+
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn prosa_lexer_covers_document_and_isolates_prose() {
+    let src = concat!(
+        "= Kapitel\n",
+        "Hallo Welt // Kommentar\n",
+        "/* außen /* innen */ noch kommentar */ Text\n",
+        "#bild(\"bilder/test.jpg\", breite: 60%)\n",
+        "#gesperrt[Gesperrter Text] und `raw` sowie $x + y$\n",
+        "```typst\n#let a = 1\n```\n",
+        "Ende mit \\#escape.\n"
+    );
+
+    let spans = lex_prosa_typst(src);
+    assert!(!spans.is_empty());
+    assert_eq!(spans.first().unwrap().start, 0);
+    assert_eq!(spans.last().unwrap().end, src.len());
+    for pair in spans.windows(2) {
+        assert_eq!(pair[0].end, pair[1].start, "Lücke oder Überlappung im Lexer");
+    }
+
+    let prose: String = prose_spans(src)
+        .into_iter()
+        .map(|s| &src[s.start..s.end])
+        .collect();
+
+    assert!(prose.contains("Hallo Welt"));
+    assert!(prose.contains("Gesperrter Text"));
+    assert!(prose.contains("Ende mit \\#escape."));
+    assert!(!prose.contains("Kommentar"));
+    assert!(!prose.contains("innen"));
+    assert!(!prose.contains("bilder/test.jpg"));
+    assert!(!prose.contains("raw"));
+    assert!(!prose.contains("x + y"));
+    assert!(!prose.contains("#let a = 1"));
+    assert!(!prose.contains("#gesperrt"));
+
+    assert!(spans.iter().any(|s| s.kind == SpanKind::TypstString));
+    assert!(spans.iter().any(|s| s.kind == SpanKind::BlockComment));
+    assert!(spans.iter().any(|s| s.kind == SpanKind::RawBlock));
+    assert!(spans.iter().any(|s| s.kind == SpanKind::MathInline));
+}
+
+#[test]
+fn spec006_preset_caption_overrides_and_editor_settings_roundtrip() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a4 = presets.iter().find(|p| p.id == "artikel_a4").unwrap();
+    assert_eq!(a4.typography.caption_size, "small");
+    assert!(a4.typography.caption_italic);
+
+    let eff = a4.to_effective_config(&ExportOverrides {
+        caption_size: Some("footnotesize".to_string()),
+        caption_italic: Some(false),
+        ..Default::default()
+    });
+    assert_eq!(eff.typography.caption_size, "footnotesize");
+    assert!(!eff.typography.caption_italic);
+
+    // Ungültiger Wert wird ignoriert
+    let eff_bad = a4.to_effective_config(&ExportOverrides {
+        caption_size: Some("invalid".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(eff_bad.typography.caption_size, "small");
+
+    // Neue EditorSettings-Felder überleben TOML-Roundtrip & alte Dateien bleiben lesbar
+    let dir = temp_path("spec006_settings");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("settings.toml"),
+        "active_theme = \"papier-hell\"\n[editor]\nautosave_enabled = true\n",
+    )
+    .unwrap();
+    let mut loaded = load_settings(&dir).unwrap();
+    assert!(!loaded.editor.show_invisible_chars);
+    assert_eq!(loaded.editor.nbsp_mode, "tilde");
+    assert_eq!(loaded.editor.soft_hyphen_mode, "typst");
+
+    loaded.editor.show_invisible_chars = true;
+    loaded.editor.nbsp_mode = "unicode".to_string();
+    loaded.editor.soft_hyphen_mode = "unicode".to_string();
+    save_settings(&dir, &loaded).unwrap();
+
+    let reloaded = load_settings(&dir).unwrap();
+    assert!(reloaded.editor.show_invisible_chars);
+    assert_eq!(reloaded.editor.nbsp_mode, "unicode");
+    assert_eq!(reloaded.editor.soft_hyphen_mode, "unicode");
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn discovers_builtin_glyphen_plugin() {
+    let root = workspace_root();
+    let temp_user = temp_path("glyphen_user_plugins");
+    let _ = fs::remove_dir_all(&temp_user);
+    fs::create_dir_all(&temp_user).unwrap();
+
+    let plugins = scan_plugins(
+        &root.join("assets/plugins"),
+        &temp_user,
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let glyphen = plugins.iter().find(|p| p.id == "glyphen");
+    assert!(glyphen.is_some(), "Built-in-Plugin 'glyphen' fehlt");
+    assert!(glyphen.unwrap().enabled);
+
+    let _ = fs::remove_dir_all(temp_user);
 }

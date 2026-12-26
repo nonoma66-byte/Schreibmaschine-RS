@@ -66,6 +66,9 @@ pub struct EditorSettings {
     pub autosave_enabled: bool,
     pub autosave_delay_sec: u32,
     pub open_pdf_after_export: bool,
+    pub show_invisible_chars: bool,
+    pub nbsp_mode: String,
+    pub soft_hyphen_mode: String,
     pub recent_items: Vec<RecentEntry>,
 }
 
@@ -75,6 +78,9 @@ impl Default for EditorSettings {
             autosave_enabled: false,
             autosave_delay_sec: 15,
             open_pdf_after_export: true,
+            show_invisible_chars: false,
+            nbsp_mode: "tilde".to_string(),
+            soft_hyphen_mode: "typst".to_string(),
             recent_items: Vec::new(),
         }
     }

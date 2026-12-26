@@ -1,6 +1,6 @@
 # Spec 006: Fundamente, Typografie, Semantik & Glyphen-Plugin
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 001–005 (`sm-core`, `sm-typst`, Plugin-API v3.0, CodeMirror 6)  
 **Ziel:** Drei schlanke Architektur-Weichen vorab legen (finale Links/Rechts-Randaufteilung, generischer 3-Ebenen-`ResourceResolver`, zentraler Prosa-Typst-Lexer) und Autoren ablenkungsarme, präzise Werkzeuge für semantische Gliederung, klassischen Buchsatz sowie seltene und historische Unicode-Zeichen (z. B. `Ↄ` / `U+2183`) geben — strikt unter Wahrung von **Prosa-Typst** und **UTF-8-Plaintext-First**.
 
@@ -100,13 +100,13 @@ Eigenständiges Built-in-Plugin auf Basis von API v3.0, erreichbar über **`Strg
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] Finale Rand-Aufteilung aktiv: *Projekt* und *Import & Export* sitzen links, *Werkstätten*, *Lektorat* (noch leer/Platzhalter) und *Atmosphäre & Themes* sitzen rechts.
-- [ ] `ResourceResolver` (3-Ebenen-Auflösung inkl. Traversal-Schutz) und `prosa_lexer.rs` sind mit Unit-Tests in `sm-core` vorhanden.
-- [ ] Markierter Text zeigt die schwebende Auswahl-Leiste mit `H1`–`H4`, `B/I/U/S`, `Kap`, `Gesp` und LaTeX-Größen (`tiny`–`Huge`); alle Formatierungen werden in der Live-Preview sichtbar und sauber ins PDF exportiert.
-- [ ] Globale Bildunterschrift-Einstellungen (Größe + Kursiv) lassen sich im linken Import-&-Export-Drawer steuern und wirken sich auf das exportierte PDF aus.
-- [ ] Halbe (`#v(0.5em)`) und ganze (`#v(1em)`) Leerzeilen lassen sich per Kürzel einfügen und erscheinen im Editor als dezente Abstands-Markierung.
-- [ ] Feste/schmale Leerzeichen und bedingte Trenner sind per Tastenkürzel einfügbar und werden dezent (umschaltbar) im Editor markiert.
-- [ ] `Strg+G` öffnet das Glyphen-Plugin; Suche nach `2183` liefert `Ↄ`, fügt es als UTF-8 ein und Typst exportiert es dank Fallback-Schrift ohne fehlendes Kästchen ins PDF.
+- [x] Finale Rand-Aufteilung aktiv: *Projekt* und *Import & Export* sitzen links, *Werkstätten*, *Lektorat* (noch leer/Platzhalter) und *Atmosphäre & Themes* sitzen rechts.
+- [x] `ResourceResolver` (3-Ebenen-Auflösung inkl. Traversal-Schutz) und `prosa_lexer.rs` sind mit Unit-Tests in `sm-core` vorhanden.
+- [x] Markierter Text zeigt die schwebende Auswahl-Leiste mit `H1`–`H4`, `B/I/U/S`, `Kap`, `Gesp` und LaTeX-Größen (`tiny`–`Huge`); alle Formatierungen werden in der Live-Preview sichtbar und sauber ins PDF exportiert.
+- [x] Globale Bildunterschrift-Einstellungen (Größe + Kursiv) lassen sich im linken Import-&-Export-Drawer steuern und wirken sich auf das exportierte PDF aus.
+- [x] Halbe (`#v(0.5em)`) und ganze (`#v(1em)`) Leerzeilen lassen sich per Kürzel einfügen und erscheinen im Editor als dezente Abstands-Markierung.
+- [x] Feste/schmale Leerzeichen und bedingte Trenner sind per Tastenkürzel einfügbar und werden dezent (umschaltbar) im Editor markiert.
+- [x] `Strg+G` öffnet das Glyphen-Plugin; Suche nach `2183` liefert `Ↄ`, fügt es als UTF-8 ein und Typst exportiert es dank Fallback-Schrift ohne fehlendes Kästchen ins PDF.
 
 ---
 

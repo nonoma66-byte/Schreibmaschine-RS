@@ -178,3 +178,58 @@ fn compiles_staged_svg_and_reports_syntax_errors() {
     assert!(matches!(err, CoreError::TypstCompile(_)), "Unerwarteter Fehler: {err:?}");
     let _ = fs::remove_file(out_err);
 }
+
+#[test]
+fn compiles_spec006_typography_captions_and_rare_glyphs() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a4 = presets.iter().find(|p| p.id == "artikel_a4").unwrap();
+    let cfg = a4.to_effective_config(&ExportOverrides {
+        title: Some("Spec 006 Typografie".to_string()),
+        caption_size: Some("footnotesize".to_string()),
+        caption_italic: Some(false),
+        ..Default::default()
+    });
+    let config_json = serde_json::to_string(&cfg).unwrap();
+    let template = root.join("assets/templates/universal.typ");
+    let compiler = EmbeddedTypstCompiler::new();
+
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#ddd"/></svg>"##;
+    let mut assets = HashMap::new();
+    assets.insert("bilder/test.svg".to_string(), svg.as_bytes().to_vec());
+
+    let manuscript = concat!(
+        "= Kapitel 1\n",
+        "== Abschnitt 2\n",
+        "=== Unterabschnitt 3\n",
+        "==== Ebene 4\n\n",
+        "#tiny[tiny] #scriptsize[scriptsize] #footnotesize[footnotesize] #small[small] ",
+        "#large[large] #Large[Large] #LARGE[LARGE] #huge[huge] #Huge[Huge]\n\n",
+        "#underline[unter] #strike[strich] #smallcaps[Kapitaelchen] #gesperrt[Gesperrt]\n\n",
+        "#v(0.5em)\n\n",
+        "Festes~Leerzeichen, schmales\u{202F}Leerzeichen und Be-?dingter Trenner.\n\n",
+        "#v(1em)\n\n",
+        "Historische Glyphen: \u{2183} \u{017F} \u{261E} \u{2766} æ œ Æ Œ\n\n",
+        "#bild(\"bilder/test.svg\", text: [Bildunterschrift in footnotesize aufrecht])\n"
+    );
+
+    let out_pdf = temp_path("spec006_typo.pdf");
+    let _ = fs::remove_file(&out_pdf);
+    let res = compile_staged(
+        &compiler,
+        &StagedCompileRequest {
+            template_path: template,
+            source_root: None,
+            chapters: vec![("manuscript.typ".to_string(), manuscript.to_string())],
+            generated_assets: assets,
+            config_json,
+            output_pdf: out_pdf.clone(),
+        },
+    )
+    .expect("Spec 006 Typografie-Export fehlgeschlagen");
+
+    let bytes = fs::read(&res.output_pdf).unwrap();
+    assert!(bytes.starts_with(b"%PDF-"), "Kein gültiges PDF für Spec 006");
+    assert!(bytes.len() > 2000, "PDF zu klein: {}", bytes.len());
+    let _ = fs::remove_file(out_pdf);
+}

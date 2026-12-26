@@ -43,7 +43,7 @@
 
     <canvas id="mechanics-canvas" class="mechanics-canvas" aria-hidden="true"></canvas>
 
-    <!-- Vertikale Rand-Reiter-Gruppen (für eingebaute und Plugin-Drawer) -->
+    <!-- Vertikale Rand-Reiter-Gruppen (Links = Das Buch, Rechts = Die Werkbank) -->
     <div id="tabs-left" class="edge-tab-stack edge-tab-stack-left">
       <button
         id="tab-left"
@@ -51,22 +51,42 @@
         type="button"
         aria-controls="drawer-left"
         aria-expanded="false"
-        title="Projekt öffnen (Links)"
+        title="Projekt & Buch-Bauplan öffnen (Links)"
       >
         Projekt
+      </button>
+      <button
+        id="tab-notes"
+        class="edge-tab edge-tab-left"
+        type="button"
+        aria-controls="drawer-notes"
+        aria-expanded="false"
+        title="Notizen / Notizkasten öffnen (Links)"
+      >
+        Notizen
+      </button>
+      <button
+        id="tab-export"
+        class="edge-tab edge-tab-left"
+        type="button"
+        aria-controls="drawer-export"
+        aria-expanded="false"
+        title="Import & Export öffnen (Links)"
+      >
+        Export
       </button>
     </div>
 
     <div id="tabs-right" class="edge-tab-stack edge-tab-stack-right">
       <button
-        id="tab-right"
+        id="tab-atmosphere"
         class="edge-tab edge-tab-right"
         type="button"
-        aria-controls="drawer-right"
+        aria-controls="drawer-atmosphere"
         aria-expanded="false"
-        title="Export öffnen (Rechts)"
+        title="Atmosphäre & Themes öffnen (Rechts)"
       >
-        Export
+        Atmosphäre
       </button>
       <button
         id="tab-plugins"
@@ -77,26 +97,6 @@
         title="Plugins verwalten (Rechts)"
       >
         Plugins
-      </button>
-      <button
-        id="tab-atmosphere"
-        class="edge-tab edge-tab-right"
-        type="button"
-        aria-controls="drawer-atmosphere"
-        aria-expanded="false"
-        title="Atmosphäre & Sound (Rechts)"
-      >
-        Ton &amp; Ruhe
-      </button>
-      <button
-        id="tab-notes"
-        class="edge-tab edge-tab-right"
-        type="button"
-        aria-controls="drawer-notes"
-        aria-expanded="false"
-        title="Klartext-Notizen öffnen (Rechts)"
-      >
-        Notizen
       </button>
     </div>
 
@@ -161,17 +161,17 @@
       </section>
     </aside>
 
-    <!-- Rechter Overlay-Drawer: Export & Theme -->
+    <!-- Linker Overlay-Drawer: Import & Export -->
     <aside
-      id="drawer-right"
-      class="drawer drawer-right"
-      aria-label="Typst-Export, Presets und Themes"
+      id="drawer-export"
+      class="drawer drawer-left"
+      aria-label="Import, Export und Presets"
       aria-hidden="true"
     >
       <div class="drawer-header">
-        <h2 class="drawer-title">Export</h2>
+        <h2 class="drawer-title">Import &amp; Export</h2>
         <button
-          id="pin-right"
+          id="pin-export"
           class="pin-btn"
           type="button"
           aria-pressed="false"
@@ -180,12 +180,6 @@
           Pin
         </button>
       </div>
-
-      <section class="drawer-section">
-        <label class="field-label" for="theme-select">Theme</label>
-        <select id="theme-select" class="field-control"></select>
-        <p id="theme-description" class="field-hint"></p>
-      </section>
 
       <section id="export-scope-section" class="drawer-section" hidden>
         <label class="field-label" for="export-scope">Umfang</label>
@@ -229,6 +223,20 @@
           <option value="title">Dokumenttitel</option>
           <option value="section">Kapiteltitel</option>
         </select>
+
+        <label class="field-label" for="opt-caption-size">Bildunterschrift (Größe)</label>
+        <select id="opt-caption-size" class="field-control">
+          <option value="tiny">tiny (0,7em)</option>
+          <option value="scriptsize">scriptsize (0,78em)</option>
+          <option value="footnotesize">footnotesize (0,82em)</option>
+          <option value="small" selected>small (0,88em)</option>
+          <option value="normal">normal (1,0em)</option>
+        </select>
+
+        <label class="check-row">
+          <input id="opt-caption-italic" type="checkbox" checked />
+          <span>Bildunterschrift kursiv</span>
+        </label>
 
         <label class="check-row">
           <input id="opt-justify" type="checkbox" />
@@ -284,15 +292,15 @@
       </section>
     </aside>
 
-    <!-- Rechter Overlay-Drawer: Atmosphäre, Sound & Fokus -->
+    <!-- Rechter Overlay-Drawer: Atmosphäre, Themes, Sound & Fokus -->
     <aside
       id="drawer-atmosphere"
       class="drawer drawer-right"
-      aria-label="Atmosphäre, Sound und Fokus-Modi"
+      aria-label="Atmosphäre, Themes, Sound und Fokus-Modi"
       aria-hidden="true"
     >
       <div class="drawer-header">
-        <h2 class="drawer-title">Atmosphäre</h2>
+        <h2 class="drawer-title">Atmosphäre &amp; Themes</h2>
         <button
           id="pin-atmosphere"
           class="pin-btn"
@@ -303,6 +311,12 @@
           Pin
         </button>
       </div>
+
+      <section class="drawer-section">
+        <label class="field-label" for="theme-select">Theme</label>
+        <select id="theme-select" class="field-control"></select>
+        <p id="theme-description" class="field-hint"></p>
+      </section>
 
       <section class="drawer-section">
         <label class="check-row">
@@ -386,10 +400,10 @@
       </section>
     </aside>
 
-    <!-- Rechter Overlay-Drawer: Plaintext-Notizen -->
+    <!-- Linker Overlay-Drawer: Plaintext-Notizen / Notizkasten -->
     <aside
       id="drawer-notes"
-      class="drawer drawer-right"
+      class="drawer drawer-left"
       aria-label="Klartext-Notizen"
       aria-hidden="true"
     >

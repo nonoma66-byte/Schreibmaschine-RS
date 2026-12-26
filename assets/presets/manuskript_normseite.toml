@@ -17,6 +17,8 @@ line_leading_em = 1.15
 justify = false
 par_style = "indent"
 lang = "de"
+caption_size = "small"
+caption_italic = true
 
 [structure]
 chapter_start = "any"

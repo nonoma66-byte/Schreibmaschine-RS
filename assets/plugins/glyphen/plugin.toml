@@ -1,0 +1,7 @@
+id = "glyphen"
+name = "Glyphen-Picker"
+version = "1.0.0"
+description = "Schnelle Offline-Auswahl und Suche für Typografie-, historische und seltene Unicode-Zeichen (Strg+G)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

@@ -6,6 +6,8 @@ pub mod notes;
 pub mod plugin;
 pub mod preset;
 pub mod project;
+pub mod prosa_lexer;
+pub mod resolver;
 pub mod settings;
 pub mod theme;
 
@@ -36,6 +38,8 @@ pub use project::{
     remove_project_chapter, rename_project_chapter, save_project_manifest, ChapterEntry,
     LoadedProject, ProjectManifest, ProjectMeta, PROJECT_MANIFEST_NAME,
 };
+pub use prosa_lexer::{lex_prosa_typst, prose_spans, LexSpan, SpanKind};
+pub use resolver::{ResolvedResource, ResourceLayer, ResourceResolver};
 pub use settings::{
     load_settings, push_recent_item, read_plugin_config, save_settings, validate_id,
     write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings, RecentEntry,

@@ -132,6 +132,12 @@ export function createPluginHost({
           track(dispose);
           return dispose;
         },
+        openDrawer(id) {
+          drawers.open(`plugin-${meta.id}-${id}`);
+        },
+        toggleDrawer(id) {
+          drawers.toggle(`plugin-${meta.id}-${id}`);
+        },
       },
       editor: createEditorFacade(track),
       mechanics: {

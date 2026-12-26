@@ -61,6 +61,7 @@ import {
   refreshInteractiveCards,
   replaceEditorContent,
   setEditorFocusDimming,
+  setShowInvisibleChars,
 } from "./editor/editor.js";
 import {
   serializeBild,
@@ -145,6 +146,9 @@ const state = {
     autosave_enabled: false,
     autosave_delay_sec: 15,
     open_pdf_after_export: true,
+    show_invisible_chars: false,
+    nbsp_mode: "tilde",
+    soft_hyphen_mode: "typst",
     recent_items: [],
   },
 };
@@ -515,6 +519,33 @@ function scheduleAutoSave() {
   }, delayMs);
 }
 
+function getTypographyChars() {
+  return {
+    nbsp: state.editorSettings.nbsp_mode === "unicode" ? "\u00A0" : "~",
+    narrowNbsp: "\u202F",
+    softHyphen: state.editorSettings.soft_hyphen_mode === "unicode" ? "\u00AD" : "-?",
+  };
+}
+
+function insertBlankLineFromCommand(amount) {
+  if (!editorView) return;
+  const main = editorView.state.selection.main;
+  const line = editorView.state.doc.lineAt(main.from);
+  const snippet = line.text.trim() === "" ? `#v(${amount})\n` : `\n\n#v(${amount})\n\n`;
+  insertAtCursor(editorView, snippet);
+}
+
+function toggleInvisibleChars() {
+  state.editorSettings.show_invisible_chars = !state.editorSettings.show_invisible_chars;
+  setShowInvisibleChars(editorView, state.editorSettings.show_invisible_chars);
+  persistEditorSettings();
+  showToast(
+    state.editorSettings.show_invisible_chars
+      ? "Unsichtbare Typografie-Zeichen eingeblendet"
+      : "Unsichtbare Typografie-Zeichen ausgeblendet",
+  );
+}
+
 function syncEditorSettingsToUi() {
   const autoSaveEl = document.getElementById("opt-autosave");
   if (autoSaveEl) {
@@ -524,6 +555,7 @@ function syncEditorSettingsToUi() {
   if (openAfterEl) {
     openAfterEl.checked = state.editorSettings.open_pdf_after_export !== false;
   }
+  setShowInvisibleChars(editorView, Boolean(state.editorSettings.show_invisible_chars));
   renderRecentList();
 }
 
@@ -588,6 +620,9 @@ async function loadInitialEditorSettings() {
       autosave_enabled: Boolean(loaded?.autosave_enabled),
       autosave_delay_sec: Number(loaded?.autosave_delay_sec) || 15,
       open_pdf_after_export: loaded?.open_pdf_after_export !== false,
+      show_invisible_chars: Boolean(loaded?.show_invisible_chars),
+      nbsp_mode: loaded?.nbsp_mode === "unicode" ? "unicode" : "tilde",
+      soft_hyphen_mode: loaded?.soft_hyphen_mode === "unicode" ? "unicode" : "typst",
       recent_items: Array.isArray(loaded?.recent_items) ? loaded.recent_items : [],
     };
     syncEditorSettingsToUi();
@@ -829,6 +864,9 @@ function applyPresetDefaultsToForm(preset) {
   document.getElementById("opt-font-size").value = String(preset.typography.font_size_pt);
   document.getElementById("opt-chapter-start").value = preset.structure.chapter_start;
   document.getElementById("opt-header-mode").value = preset.headers.header_mode;
+  document.getElementById("opt-caption-size").value = preset.typography.caption_size || "small";
+  document.getElementById("opt-caption-italic").checked =
+    preset.typography.caption_italic !== false;
   document.getElementById("opt-justify").checked = Boolean(preset.typography.justify);
   document.getElementById("opt-two-sided").checked = Boolean(preset.page.two_sided);
 }
@@ -1253,6 +1291,8 @@ async function handleExportPdf() {
       font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
       chapter_start: document.getElementById("opt-chapter-start").value,
       header_mode: document.getElementById("opt-header-mode").value,
+      caption_size: document.getElementById("opt-caption-size").value,
+      caption_italic: document.getElementById("opt-caption-italic").checked,
       justify: document.getElementById("opt-justify").checked,
       two_sided: document.getElementById("opt-two-sided").checked,
       title:
@@ -1367,6 +1407,12 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
   pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
   pluginHost.registerCoreCommand({ id: "core.linkCsv", title: "CSV/TSV-Tabelle verknüpfen…", run: handleLinkCsv });
+  pluginHost.registerCoreCommand({ id: "core.insertHalfBlank", title: "Halbe Leerzeile einfügen (#v(0.5em))", shortcut: "Mod-Alt-Enter", run: () => insertBlankLineFromCommand("0.5em") });
+  pluginHost.registerCoreCommand({ id: "core.insertFullBlank", title: "Ganze Leerzeile einfügen (#v(1em))", shortcut: "Mod-Shift-Enter", run: () => insertBlankLineFromCommand("1em") });
+  pluginHost.registerCoreCommand({ id: "core.insertNbsp", title: "Festes Leerzeichen einfügen", shortcut: "Mod-Shift-Space", run: () => insertAtCursor(editorView, getTypographyChars().nbsp) });
+  pluginHost.registerCoreCommand({ id: "core.insertNarrowNbsp", title: "Schmales festes Leerzeichen einfügen", shortcut: "Mod-Alt-Space", run: () => insertAtCursor(editorView, getTypographyChars().narrowNbsp) });
+  pluginHost.registerCoreCommand({ id: "core.insertSoftHyphen", title: "Bedingten Trenner einfügen", shortcut: "Mod--", run: () => insertAtCursor(editorView, getTypographyChars().softHyphen) });
+  pluginHost.registerCoreCommand({ id: "core.toggleInvisibleChars", title: "Unsichtbare Typografie-Zeichen ein-/ausblenden", run: toggleInvisibleChars });
   pluginHost.registerCoreCommand({ id: "core.exportPdf", title: "Als PDF exportieren…", run: handleExportPdf });
   pluginHost.registerCoreCommand({ id: "core.toggleFocus", title: "Fokus-Modus umschalten", shortcut: "F8", run: toggleFocusMode });
   pluginHost.registerCoreCommand({ id: "core.toggleTypewriter", title: "Schreibmaschinen-Modus (Zeile zentrieren)", shortcut: "F9", run: toggleTypewriterMode });
@@ -1534,6 +1580,8 @@ async function init() {
     initialContent: WELCOME_TEXT,
     blockWidgetRegistry,
     cardContext,
+    showInvisibleChars: Boolean(state.editorSettings.show_invisible_chars),
+    getTypographyChars,
     onChange: (text) => {
       if (!state.dirty) {
         state.dirty = true;
@@ -1641,6 +1689,10 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         toggleMasterAtmosphere();
+      } else if (mod && !event.altKey && !event.shiftKey && event.key === "-") {
+        event.preventDefault();
+        event.stopPropagation();
+        insertAtCursor(editorView, getTypographyChars().softHyphen);
       }
     },
     { capture: true },

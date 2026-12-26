@@ -35,6 +35,8 @@
 #let use_justify = _typo.at("justify", default: true)
 #let par_style = _typo.at("par_style", default: "halfskip")
 #let doc_lang = _typo.at("lang", default: "de")
+#let caption_size_key = _typo.at("caption_size", default: "small")
+#let caption_italic = _typo.at("caption_italic", default: true)
 
 // --- 3. Struktur & Metadaten ---
 #let chapter_start = _struct.at("chapter_start", default: "flow")
@@ -52,13 +54,13 @@
 #let page_num_first = _head.at("page_num_first", default: true)
 
 #let body_fonts = if font_family == "sans" {
-  ("Libertinus Sans", "Calibri", "Arial", "Segoe UI Symbol")
+  ("Libertinus Sans", "Noto Sans", "Libertinus Serif", "Calibri", "Arial", "Segoe UI Symbol")
 } else if font_family == "cmr" {
-  ("New Computer Modern", "Libertinus Serif", "Georgia", "Segoe UI Symbol")
+  ("New Computer Modern", "Libertinus Serif", "Noto Serif", "Georgia", "Segoe UI Symbol")
 } else if font_family == "mono" {
-  ("DejaVu Sans Mono", "Courier Prime", "Courier New", "Segoe UI Symbol")
+  ("DejaVu Sans Mono", "Courier Prime", "Courier New", "Libertinus Serif", "Segoe UI Symbol")
 } else {
-  ("Libertinus Serif", "Georgia", "Times New Roman", "Segoe UI Symbol")
+  ("Libertinus Serif", "Noto Serif", "Georgia", "Times New Roman", "Segoe UI Symbol")
 }
 
 #let page_setup = if paper_key == "custom" and width_mm != none and height_mm != none {
@@ -187,6 +189,23 @@
 
 #show heading.where(level: 3): set text(size: 1.05em)
 #show heading.where(level: 3): set block(above: 0.9em, below: 0.45em)
+
+#show heading.where(level: 4): set text(size: 1.0em, style: "italic")
+#show heading.where(level: 4): set block(above: 0.75em, below: 0.35em)
+
+// Globale Bildunterschrift-Optionen (Preset / Export-Override)
+#let _caption_size_map = (
+  tiny: 0.7em,
+  scriptsize: 0.78em,
+  footnotesize: 0.82em,
+  small: 0.88em,
+  normal: 1.0em,
+)
+#show figure.caption: it => text(
+  size: _caption_size_map.at(caption_size_key, default: 0.88em),
+  style: if caption_italic { "italic" } else { "normal" },
+  it,
+)
 
 // --- 7. Fußnoten, Tabellen, Zitate, Code ---
 #set footnote.entry(
@@ -554,11 +573,33 @@
   }
 }
 
+// Relative Schriftgrößen-Stufen (verbindliche LaTeX-Nomenklatur) & Sperrsatz
+#let tiny(body) = text(size: 0.7em, body)
+#let scriptsize(body) = text(size: 0.78em, body)
+#let footnotesize(body) = text(size: 0.82em, body)
+#let small(body) = text(size: 0.88em, body)
+#let large(body) = text(size: 1.18em, body)
+#let Large(body) = text(size: 1.38em, body)
+#let LARGE(body) = text(size: 1.6em, body)
+#let huge(body) = text(size: 1.85em, body)
+#let Huge(body) = text(size: 2.1em, body)
+#let gesperrt(body) = text(tracking: 0.12em, body)
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
   umfluss: umfluss,
   "csv-tabelle": csv-tabelle,
+  tiny: tiny,
+  scriptsize: scriptsize,
+  footnotesize: footnotesize,
+  small: small,
+  large: large,
+  Large: Large,
+  LARGE: LARGE,
+  huge: huge,
+  Huge: Huge,
+  gesperrt: gesperrt,
 )
 
 // --- 10. Manuskript einbinden (mit Prosa-Bausteinen im Scope) ---

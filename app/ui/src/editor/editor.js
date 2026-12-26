@@ -6,12 +6,19 @@ import {
   createBlockWidgetsExtension,
   refreshBlockWidgetsEffect,
 } from "./blockWidgets.js";
+import { createFloatingToolbarExtension } from "./floatingToolbar.js";
+import {
+  createInvisibleCharsExtension,
+  setShowInvisibleChars,
+} from "./invisibleChars.js";
 import {
   createInteractiveCardsExtension,
   refreshInteractiveCardsEffect,
 } from "./interactiveCards.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
+
+export { setShowInvisibleChars };
 
 const focusDimCompartment = new Compartment();
 const searchHighlightCompartment = new Compartment();
@@ -166,6 +173,8 @@ export function createProsaEditor({
   initialContent = "",
   blockWidgetRegistry = null,
   cardContext = null,
+  showInvisibleChars = false,
+  getTypographyChars = null,
   onChange,
   onSave,
   onOpen,
@@ -174,6 +183,26 @@ export function createProsaEditor({
   onKeyStroke,
   onCursorChange,
 }) {
+  const resolveChars = () =>
+    getTypographyChars
+      ? getTypographyChars()
+      : { nbsp: "~", narrowNbsp: "\u202F", softHyphen: "-?" };
+
+  const insertBlankLine = (view, amount) => {
+    const main = view.state.selection.main;
+    const line = view.state.doc.lineAt(main.from);
+    const snippet =
+      line.text.trim() === ""
+        ? `#v(${amount})\n`
+        : `\n\n#v(${amount})\n\n`;
+    view.dispatch({
+      changes: { from: main.from, to: main.to, insert: snippet },
+      selection: { anchor: main.from + snippet.length },
+      scrollIntoView: true,
+    });
+    return true;
+  };
+
   const customKeys = keymap.of([
     {
       key: "Mod-s",
@@ -208,6 +237,40 @@ export function createProsaEditor({
       key: "Mod-i",
       preventDefault: true,
       run: (view) => toggleInlineWrap(view, "_"),
+    },
+    {
+      key: "Mod-Shift-Space",
+      preventDefault: true,
+      run: (view) => {
+        insertAtCursor(view, resolveChars().nbsp);
+        return true;
+      },
+    },
+    {
+      key: "Mod-Alt-Space",
+      preventDefault: true,
+      run: (view) => {
+        insertAtCursor(view, resolveChars().narrowNbsp);
+        return true;
+      },
+    },
+    {
+      key: "Mod--",
+      preventDefault: true,
+      run: (view) => {
+        insertAtCursor(view, resolveChars().softHyphen);
+        return true;
+      },
+    },
+    {
+      key: "Mod-Alt-Enter",
+      preventDefault: true,
+      run: (view) => insertBlankLine(view, "0.5em"),
+    },
+    {
+      key: "Mod-Shift-Enter",
+      preventDefault: true,
+      run: (view) => insertBlankLine(view, "1em"),
     },
     {
       key: "Mod-Shift-v",
@@ -260,6 +323,8 @@ export function createProsaEditor({
     keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     livePreviewPlugin,
+    createInvisibleCharsExtension(showInvisibleChars),
+    createFloatingToolbarExtension(),
     focusDimCompartment.of([]),
     searchHighlightCompartment.of([]),
     createWhitelistPasteExtension({ onLargeTablePaste }),

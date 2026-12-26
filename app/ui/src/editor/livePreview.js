@@ -1,4 +1,4 @@
-import { Decoration, ViewPlugin } from "@codemirror/view";
+import { Decoration, ViewPlugin, WidgetType } from "@codemirror/view";
 
 const hideMark = Decoration.replace({});
 const syntaxMark = Decoration.mark({ class: "cm-tp-syntax" });
@@ -7,11 +7,75 @@ const headingLineMarks = {
   1: Decoration.line({ class: "cm-tp-h1" }),
   2: Decoration.line({ class: "cm-tp-h2" }),
   3: Decoration.line({ class: "cm-tp-h3" }),
+  4: Decoration.line({ class: "cm-tp-h4" }),
 };
 
 const boldMark = Decoration.mark({ class: "cm-tp-bold" });
 const italicMark = Decoration.mark({ class: "cm-tp-italic" });
 const underlineMark = Decoration.mark({ class: "cm-tp-underline" });
+const strikeMark = Decoration.mark({ class: "cm-tp-strike" });
+const smallcapsMark = Decoration.mark({ class: "cm-tp-smallcaps" });
+const gesperrtMark = Decoration.mark({ class: "cm-tp-gesperrt" });
+
+const SIZE_WRAPPERS = [
+  ["tiny", Decoration.mark({ class: "cm-tp-size-tiny" })],
+  ["scriptsize", Decoration.mark({ class: "cm-tp-size-scriptsize" })],
+  ["footnotesize", Decoration.mark({ class: "cm-tp-size-footnotesize" })],
+  ["small", Decoration.mark({ class: "cm-tp-size-small" })],
+  ["large", Decoration.mark({ class: "cm-tp-size-large" })],
+  ["Large", Decoration.mark({ class: "cm-tp-size-Large" })],
+  ["LARGE", Decoration.mark({ class: "cm-tp-size-LARGE" })],
+  ["huge", Decoration.mark({ class: "cm-tp-size-huge" })],
+  ["Huge", Decoration.mark({ class: "cm-tp-size-Huge" })],
+];
+
+class BlankLineWidget extends WidgetType {
+  constructor(label, lineFrom, lineTo) {
+    super();
+    this.label = label;
+    this.lineFrom = lineFrom;
+    this.lineTo = lineTo;
+  }
+
+  eq(other) {
+    return (
+      other.label === this.label &&
+      other.lineFrom === this.lineFrom &&
+      other.lineTo === this.lineTo
+    );
+  }
+
+  toDOM(view) {
+    const wrap = document.createElement("span");
+    wrap.className = "cm-tp-blank-line";
+    const text = document.createElement("span");
+    text.textContent = this.label;
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "cm-tp-blank-remove";
+    removeBtn.textContent = "×";
+    removeBtn.title = "Abstand entfernen";
+    removeBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    removeBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const docLen = view.state.doc.length;
+      const to = this.lineTo < docLen ? this.lineTo + 1 : this.lineTo;
+      const from = this.lineTo < docLen ? this.lineFrom : Math.max(0, this.lineFrom - 1);
+      view.dispatch({ changes: { from, to, insert: "" } });
+      view.focus();
+    });
+    wrap.append(text, removeBtn);
+    return wrap;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
 
 function selectionTouchesRange(selection, from, to) {
   for (const range of selection.ranges) {
@@ -60,8 +124,28 @@ function buildDecorations(view) {
       const lineActive = selectionTouchesRange(selection, line.from, line.to);
       const blocked = [];
 
-      // Überschriften (= , == , === )
-      const headingMatch = text.match(/^(={1,3})(\s+)/);
+      // Halbe & ganze Leerzeile: #v(0.5em) / #v(1em)
+      const blankMatch = text.match(/^\s*#v\(\s*(0\.5|1(?:\.0)?)em\s*\)\s*$/);
+      if (blankMatch) {
+        if (!lineActive) {
+          const isHalf = blankMatch[1] === "0.5";
+          markDecos.push({
+            from: line.from,
+            to: line.to,
+            deco: Decoration.replace({
+              widget: new BlankLineWidget(isHalf ? "½ Zeile" : "1 Zeile", line.from, line.to),
+            }),
+          });
+        } else {
+          markDecos.push({ from: line.from, to: line.to, deco: syntaxMark });
+        }
+        if (line.to >= to) break;
+        pos = line.to + 1;
+        continue;
+      }
+
+      // Überschriften (= , == , === , ==== )
+      const headingMatch = text.match(/^(={1,4})(\s+)/);
       if (headingMatch) {
         const level = headingMatch[1].length;
         const markerEnd = line.from + headingMatch[0].length;
@@ -73,7 +157,7 @@ function buildDecorations(view) {
         });
       }
 
-      // Unterstrichen: #underline[Text]
+      // Typografische Inline-Wrapper
       addInlineMatches(
         text,
         line.from,
@@ -85,6 +169,54 @@ function buildDecorations(view) {
         markDecos,
         blocked,
       );
+      addInlineMatches(
+        text,
+        line.from,
+        selection,
+        /#strike\[([^\[\]\n]+)\]/g,
+        "#strike[".length,
+        1,
+        strikeMark,
+        markDecos,
+        blocked,
+      );
+      addInlineMatches(
+        text,
+        line.from,
+        selection,
+        /#smallcaps\[([^\[\]\n]+)\]/g,
+        "#smallcaps[".length,
+        1,
+        smallcapsMark,
+        markDecos,
+        blocked,
+      );
+      addInlineMatches(
+        text,
+        line.from,
+        selection,
+        /#gesperrt\[([^\[\]\n]+)\]/g,
+        "#gesperrt[".length,
+        1,
+        gesperrtMark,
+        markDecos,
+        blocked,
+      );
+
+      // Relative Schriftgrößen (#tiny[...] .. #Huge[...])
+      for (const [name, deco] of SIZE_WRAPPERS) {
+        addInlineMatches(
+          text,
+          line.from,
+          selection,
+          new RegExp(`#${name}\\[([^\\[\\]\\n]+)\\]`, "g"),
+          name.length + 2,
+          1,
+          deco,
+          markDecos,
+          blocked,
+        );
+      }
 
       // Fett: *Text*
       addInlineMatches(
