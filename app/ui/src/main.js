@@ -42,6 +42,7 @@ import {
   removeChapter,
   renameChapter,
   renameNote,
+  renderMathSvg,
   saveAtmosphereSettings,
   saveEditorSettings,
   saveManuscriptFile,
@@ -59,6 +60,7 @@ import {
   jumpToEditorPos,
   refreshEditorBlockWidgets,
   refreshInteractiveCards,
+  refreshMathWidgets,
   replaceEditorContent,
   setEditorFocusDimming,
   setShowInvisibleChars,
@@ -73,6 +75,7 @@ import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
 import { setupCsvModal } from "./ui/csvModal.js";
+import { setupDiagramModal } from "./ui/diagramModal.js";
 import { setupDrawers } from "./ui/drawers.js";
 import { setupFindBar } from "./ui/findBar.js";
 import { setupNotesDrawer } from "./ui/notesDrawer.js";
@@ -85,6 +88,8 @@ import {
 import { setupPageGuides } from "./ui/pageGuides.js";
 import { setupPromptModal } from "./ui/promptModal.js";
 import { setupRuler } from "./ui/ruler.js";
+import { setupTableModal } from "./ui/tableModal.js";
+import { setupWorkshopsDrawer } from "./ui/workshopsDrawer.js";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
 const CSV_EXTS = new Set(["csv", "tsv"]);
@@ -169,6 +174,9 @@ let mechanics = null;
 let promptModal = null;
 let findBar = null;
 let notesDrawer = null;
+let diagramModal = null;
+let tableModal = null;
+let workshopsDrawer = null;
 let pendingPasteTable = null;
 let allowWindowClose = false;
 
@@ -461,6 +469,8 @@ async function applyThemeById(themeId, persist = true) {
     renderThemeSelect();
     ruler?.setStyle(resolveEffectiveRulerStyle());
     updateAmbienceDescription();
+    refreshMathWidgets(editorView);
+    workshopsDrawer?.refreshFormulaPreview();
   } catch (err) {
     showToast(`Theme '${themeId}' konnte nicht geladen werden: ${err}`, true);
   }
@@ -1403,6 +1413,10 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.find", title: "Suchen", shortcut: "Mod-F", run: () => findBar?.open({ withReplace: false }) });
   pluginHost.registerCoreCommand({ id: "core.replace", title: "Suchen & Ersetzen", shortcut: "Mod-H", run: () => findBar?.open({ withReplace: true }) });
   pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizen öffnen", run: () => drawers.open("notes") });
+  pluginHost.registerCoreCommand({ id: "core.openWorkshops", title: "Werkstätten öffnen", run: () => drawers.open("workshops") });
+  pluginHost.registerCoreCommand({ id: "core.openDiagramWorkshop", title: "Diagramm-Werkstatt öffnen…", run: () => diagramModal?.open({}) });
+  pluginHost.registerCoreCommand({ id: "core.openTableWorkshop", title: "Tabellen-Werkstatt öffnen…", run: () => tableModal?.open({}) });
+  pluginHost.registerCoreCommand({ id: "core.openFormulaWorkshop", title: "Formel-Werkstatt öffnen", run: () => workshopsDrawer?.openFormulaEditor(null, null) });
   pluginHost.registerCoreCommand({ id: "core.insertImage", title: "Bild einfügen…", shortcut: "Mod-Alt-B", run: handleInsertImage });
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
   pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
@@ -1567,19 +1581,52 @@ async function init() {
     onSaved: () => refreshInteractiveCards(editorView),
   });
 
+  const getMathColor = () => {
+    const cssColor = getComputedStyle(document.getElementById("paper") || document.body).color;
+    const rgb = cssColor.match(/\d+/g);
+    if (rgb && rgb.length >= 3) {
+      const hex = (n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0");
+      return `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`;
+    }
+    return state.activeThemeId === "nacht" ? "#e5e7eb" : "#1c1917";
+  };
+
+  tableModal = setupTableModal({
+    onInsertNew: (typst) => insertBlockSnippet(typst),
+    notify: showToast,
+  });
+
+  diagramModal = setupDiagramModal({
+    onInsertNew: (code) => insertBlockSnippet(`\`\`\`mermaid\n${code}\n\`\`\``),
+    notify: showToast,
+  });
+
   const cardContext = {
     getAssetBaseUrl: () => state.assetBaseUrl,
     getProjectDir: getActiveProjectDir,
     pickAndImportImages,
     readCsvPreview,
     openCsvEditor: (relPath) => csvModal.open(getActiveProjectDir(), relPath),
+    openTableEditor: (tableData, onApply) => tableModal.open({ tableData, onApply }),
   };
+
+  const mathConfig = {
+    renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
+    getTextColor: getMathColor,
+    onEditFormula: (span, onReplace) => workshopsDrawer?.openFormulaEditor(span, onReplace),
+  };
+
+  window.addEventListener("sm:open-diagram-workshop", (event) => {
+    const detail = event.detail || {};
+    diagramModal.open({ code: detail.code || null, onApply: detail.onApply || null });
+  });
 
   editorView = createProsaEditor({
     parent: document.getElementById("editor-host"),
     initialContent: WELCOME_TEXT,
     blockWidgetRegistry,
     cardContext,
+    mathConfig,
     showInvisibleChars: Boolean(state.editorSettings.show_invisible_chars),
     getTypographyChars,
     onChange: (text) => {
@@ -1619,6 +1666,21 @@ async function init() {
 
   drawers = setupDrawers({
     onCloseFocus: () => editorView.focus(),
+  });
+
+  workshopsDrawer = setupWorkshopsDrawer({
+    openDrawer: (id) => drawers.open(id),
+    openDiagramModal: (opts) => diagramModal.open(opts),
+    openTableModal: (opts) => tableModal.open(opts),
+    linkCsv: handleLinkCsv,
+    insertDiagramCode: (code) => insertBlockSnippet(`\`\`\`mermaid\n${code}\n\`\`\``),
+    insertFormula: (typst, isBlock) => {
+      if (isBlock) insertBlockSnippet(typst);
+      else insertAtCursor(editorView, typst);
+    },
+    renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
+    getMathColor,
+    notify: showToast,
   });
 
   findBar = setupFindBar({

@@ -238,6 +238,17 @@
   inset: (x: 0.55em, y: 0.4em),
 )
 
+// Gelabelte Blockformeln automatisch nummerieren ($ ... $ <eq:name>), ungelabelte nicht
+#set math.equation(numbering: "(1)")
+#show math.equation.where(block: true): it => {
+  if it.numbering != none and not it.has("label") {
+    counter(math.equation).update(n => calc.max(0, n - 1))
+    math.equation(it.body, block: true, numbering: none)
+  } else {
+    it
+  }
+}
+
 #show quote.where(block: true): it => {
   pad(left: 1.2em, right: 0.8em, top: 0.4em, bottom: 0.4em, text(style: "italic", it))
 }

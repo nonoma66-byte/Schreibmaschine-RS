@@ -233,3 +233,90 @@ fn compiles_spec006_typography_captions_and_rare_glyphs() {
     assert!(bytes.len() > 2000, "PDF zu klein: {}", bytes.len());
     let _ = fs::remove_file(out_pdf);
 }
+
+#[test]
+fn renders_inline_and_block_math_svgs_with_lru_cache() {
+    let compiler = EmbeddedTypstCompiler::new();
+    let inline_svg = compiler
+        .render_math_svg("E = m c^2", false, None)
+        .expect("Inline-Formel SVG");
+    assert!(inline_svg.starts_with("<svg"), "Kein gültiges Inline-SVG");
+    assert!(inline_svg.contains("</svg>"));
+    assert_eq!(compiler.math_cache_len(), 1);
+
+    // Cache-Treffer muss identisches SVG liefern, ohne Cache-Größe zu erhöhen
+    let inline_cached = compiler
+        .render_math_svg("$E = m c^2$", false, Some("#1c1917"))
+        .expect("Gecachte Inline-Formel SVG");
+    assert_eq!(inline_svg, inline_cached);
+    assert_eq!(compiler.math_cache_len(), 1);
+
+    let block_svg = compiler
+        .render_math_svg("sum_(i=1)^n i = (n(n+1))/2", true, Some("#ffffff"))
+        .expect("Block-Formel SVG");
+    assert!(block_svg.starts_with("<svg"));
+    assert!(block_svg.contains("#ffffff") || block_svg.contains("ffffff"));
+    assert_eq!(compiler.math_cache_len(), 2);
+
+    assert!(matches!(
+        compiler.render_math_svg("   ", false, None),
+        Err(CoreError::TypstCompile(_))
+    ));
+}
+
+#[test]
+fn compiles_spec007_tables_merges_nested_hatch_svg_and_numbered_equations() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a4 = presets.iter().find(|p| p.id == "artikel_a4").unwrap();
+    let config_json = serde_json::to_string(&a4.to_effective_config(&ExportOverrides {
+        title: Some("Spec 007 Werkstätten".to_string()),
+        ..Default::default()
+    }))
+    .unwrap();
+    let template = root.join("assets/templates/universal.typ");
+    let compiler = EmbeddedTypstCompiler::new();
+
+    let hatched_svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80"><defs><pattern id="sm-hatch-diag-r" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#111111" stroke-width="1.6"/></pattern></defs><rect x="10" y="10" width="60" height="60" fill="url(#sm-hatch-diag-r)" stroke="#111111"/><text x="90" y="45" font-size="12" fill="#111111">Test</text></svg>"##;
+    let mut assets = HashMap::new();
+    assets.insert("_sm_gen/mermaid_1.svg".to_string(), hatched_svg.as_bytes().to_vec());
+
+    let manuscript = concat!(
+        "= Werkstätten-Test\n\n",
+        "#figure(image(\"/_sm_gen/mermaid_1.svg\", width: 85%), caption: [Schraffiertes Diagramm])\n\n",
+        "#table(\n",
+        "  columns: 3,\n",
+        "  table.cell(colspan: 2)[*Kopf verbunden*], [*Spalte 3*],\n",
+        "  table.cell(rowspan: 2)[Links hoch], [Mitte 1], [#table(\n",
+        "    columns: 2,\n",
+        "    [U1], [U2],\n",
+        "    [U3], [U4],\n",
+        "  )],\n",
+        "  [Mitte 2], [Unten 3],\n",
+        ")\n\n",
+        "Inline-Formel $E = m c^2$ im Fließtext.\n\n",
+        "$ a^2 + b^2 = c^2 $\n\n",
+        "$ E = m c^2 $ <eq:energie>\n\n",
+        "Siehe Gleichung @eq:energie.\n"
+    );
+
+    let out_pdf = temp_path("spec007_werkstaetten.pdf");
+    let _ = fs::remove_file(&out_pdf);
+    let res = compile_staged(
+        &compiler,
+        &StagedCompileRequest {
+            template_path: template,
+            source_root: None,
+            chapters: vec![("manuscript.typ".to_string(), manuscript.to_string())],
+            generated_assets: assets,
+            config_json,
+            output_pdf: out_pdf.clone(),
+        },
+    )
+    .expect("Spec 007 Export fehlgeschlagen");
+
+    let bytes = fs::read(&res.output_pdf).unwrap();
+    assert!(bytes.starts_with(b"%PDF-"), "Kein gültiges PDF für Spec 007");
+    assert!(bytes.len() > 2500, "PDF zu klein: {}", bytes.len());
+    let _ = fs::remove_file(out_pdf);
+}

@@ -79,6 +79,16 @@
 
     <div id="tabs-right" class="edge-tab-stack edge-tab-stack-right">
       <button
+        id="tab-workshops"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-workshops"
+        aria-expanded="false"
+        title="Werkstätten (Diagramme, Tabellen, Formeln)"
+      >
+        Werkstätten
+      </button>
+      <button
         id="tab-atmosphere"
         class="edge-tab edge-tab-right"
         type="button"
@@ -292,6 +302,105 @@
       </section>
     </aside>
 
+    <!-- Rechter Overlay-Drawer: Einheitliche Werkstätten (Diagramme, Tabellen, Formeln) -->
+    <aside
+      id="drawer-workshops"
+      class="drawer drawer-right drawer-workshops"
+      aria-label="Werkstätten für Diagramme, Tabellen und Formeln"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Werkstätten</h2>
+        <button
+          id="pin-workshops"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <div class="ws-tabs" role="tablist" aria-label="Werkstatt-Bereiche">
+        <button id="ws-tab-diagrams" class="ws-tab is-active" type="button" role="tab" aria-selected="true" data-ws-tab="diagrams">Diagramme</button>
+        <button id="ws-tab-tables" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="tables">Tabellen</button>
+        <button id="ws-tab-formulas" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="formulas">Formeln</button>
+      </div>
+
+      <!-- Unter-Tab: Diagramme -->
+      <section id="ws-pane-diagrams" class="drawer-section drawer-grow ws-pane" role="tabpanel">
+        <button id="ws-btn-open-diagram-modal" class="btn btn-primary btn-full" type="button">
+          Diagramm-Werkstatt öffnen…
+        </button>
+        <p class="field-hint">Öffnet Daten-Editor (CSV/TSV-Zwischenablage), Stil-Wahl und Schwarzweiß-Schraffur.</p>
+        <div class="section-label" style="margin-top: 6px;">Schnellvorlagen</div>
+        <div class="ws-template-list">
+          <button class="btn" type="button" data-diagram-tpl="flowchart">Flussdiagramm</button>
+          <button class="btn" type="button" data-diagram-tpl="bar">Balkendiagramm (xychart)</button>
+          <button class="btn" type="button" data-diagram-tpl="line">Liniendiagramm (xychart)</button>
+          <button class="btn" type="button" data-diagram-tpl="pie">Kreisdiagramm (pie)</button>
+          <button class="btn" type="button" data-diagram-tpl="sequence">Sequenzdiagramm</button>
+        </div>
+      </section>
+
+      <!-- Unter-Tab: Tabellen -->
+      <section id="ws-pane-tables" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <button id="ws-btn-open-table-modal" class="btn btn-primary btn-full" type="button">
+          Neue Tabelle (Werkstatt)…
+        </button>
+        <button id="ws-btn-table-clipboard" class="btn btn-full" type="button">
+          Aus Zwischenablage als Tabelle
+        </button>
+        <button id="ws-btn-link-csv" class="btn btn-full" type="button">
+          CSV/TSV-Datei verknüpfen…
+        </button>
+        <p class="field-hint">
+          Unterstützt verbundene Zellen (<code>colspan</code>/<code>rowspan</code>), verschachtelte Untertabellen und Excel/Calc-Import. Externe <code>#csv-tabelle</code>-Dateien bleiben unangetastet.
+        </p>
+      </section>
+
+      <!-- Unter-Tab: Formeln -->
+      <section id="ws-pane-formulas" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <div class="ws-formula-mode">
+          <label class="ws-radio"><input type="radio" name="ws-formula-display" value="inline" checked /> Inline <code>$…$</code></label>
+          <label class="ws-radio"><input type="radio" name="ws-formula-display" value="block" /> Block <code>$ … $</code></label>
+        </div>
+
+        <label class="field-label" for="ws-formula-input">Typst-Math</label>
+        <textarea
+          id="ws-formula-input"
+          class="field-control ws-formula-input"
+          rows="3"
+          placeholder="z. B. E = m c^2 oder sum_(i=1)^n i"
+        ></textarea>
+
+        <div id="ws-formula-preview" class="ws-formula-preview" aria-live="polite">
+          <span class="field-hint">Live-Vorschau erscheint hier…</span>
+        </div>
+
+        <div id="ws-formula-num-wrap" class="ws-formula-num-wrap" hidden>
+          <label class="check-row">
+            <input id="ws-formula-numbered" type="checkbox" />
+            <span>Nummerierte Gleichung</span>
+          </label>
+          <label class="field-row" for="ws-formula-label">
+            <span>Label</span>
+            <input id="ws-formula-label" class="field-control" type="text" placeholder="eq:energie" />
+          </label>
+        </div>
+
+        <div class="ws-formula-actions">
+          <button id="ws-btn-formula-apply" class="btn btn-primary" type="button">Einfügen</button>
+          <button id="ws-btn-formula-clear" class="btn" type="button">Leeren</button>
+        </div>
+
+        <div class="section-label" style="margin-top: 6px;">Symbol-Palette</div>
+        <div id="ws-symbol-groups" class="ws-symbol-groups"></div>
+        <div id="ws-symbol-grid" class="ws-symbol-grid"></div>
+      </section>
+    </aside>
+
     <!-- Rechter Overlay-Drawer: Atmosphäre, Themes, Sound & Fokus -->
     <aside
       id="drawer-atmosphere"
@@ -477,6 +586,128 @@
         <button id="paste-btn-inline" class="btn" type="button">Als Inline-Tabelle</button>
         <button id="paste-btn-csv" class="btn btn-primary" type="button">Als CSV speichern &amp; verlinken</button>
         <button id="paste-btn-cancel" class="btn" type="button">Abbrechen</button>
+      </div>
+    </div>
+
+    <!-- Diagramm-Werkstatt-Modal (Daten-Editor + Mermaid-Code + Live-Vorschau) -->
+    <div id="diagram-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Diagramm-Werkstatt">
+        <div class="csv-modal-header">
+          <div>
+            <h2 id="diagram-modal-title" class="drawer-title">Diagramm-Werkstatt</h2>
+            <div class="field-hint">Metadaten werden kompatibel als <code>%% sm: …</code>-Kommentar gespeichert.</div>
+          </div>
+          <button id="diagram-btn-close" class="pin-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+
+        <div class="ws-modal-meta-row">
+          <label class="ws-inline-field">
+            <span>Stil</span>
+            <select id="diagram-style" class="field-control">
+              <option value="standard">Standard</option>
+              <option value="neutral">Neutral / Grau</option>
+              <option value="pastell">Pastell</option>
+              <option value="kontrast">Kontrast</option>
+              <option value="schraffur-sw">Schraffur S/W (Druck)</option>
+            </select>
+          </label>
+          <label class="ws-inline-field">
+            <span>Breite</span>
+            <select id="diagram-width" class="field-control">
+              <option value="60%">60 %</option>
+              <option value="75%">75 %</option>
+              <option value="85%">85 %</option>
+              <option value="92%" selected>92 %</option>
+              <option value="100%">100 %</option>
+            </select>
+          </label>
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Bildunterschrift</span>
+            <input id="diagram-caption" class="field-control" type="text" placeholder="Optional, z. B. Umsatzentwicklung" />
+          </label>
+        </div>
+
+        <div class="ws-tabs" role="tablist">
+          <button id="diagram-mode-data" class="ws-tab is-active" type="button">Daten-Editor</button>
+          <button id="diagram-mode-code" class="ws-tab" type="button">Mermaid-Code</button>
+        </div>
+
+        <div class="ws-diagram-split">
+          <div class="ws-diagram-left">
+            <div id="diagram-pane-data" class="ws-diagram-pane">
+              <div class="ws-modal-meta-row">
+                <label class="ws-inline-field">
+                  <span>Typ</span>
+                  <select id="diagram-data-type" class="field-control">
+                    <option value="bar">Balkendiagramm</option>
+                    <option value="line">Liniendiagramm</option>
+                    <option value="pie">Kreisdiagramm</option>
+                  </select>
+                </label>
+                <label class="ws-inline-field ws-inline-grow">
+                  <span>Titel</span>
+                  <input id="diagram-data-title" class="field-control" type="text" placeholder="Diagrammtitel" />
+                </label>
+              </div>
+              <div class="csv-modal-tools">
+                <button id="diagram-btn-add-row" class="btn" type="button">+ Zeile</button>
+                <button id="diagram-btn-del-row" class="btn" type="button">− Zeile</button>
+                <button id="diagram-btn-add-col" class="btn" type="button">+ Reihe</button>
+                <button id="diagram-btn-del-col" class="btn" type="button">− Reihe</button>
+                <button id="diagram-btn-paste-csv" class="btn" type="button">Aus Zwischenablage (CSV/TSV)</button>
+              </div>
+              <div id="diagram-data-grid-host" class="csv-modal-table-host"></div>
+            </div>
+
+            <div id="diagram-pane-code" class="ws-diagram-pane" hidden>
+              <textarea id="diagram-code-input" class="field-control ws-code-textarea" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="ws-diagram-preview-wrap">
+            <div class="section-label">Live-Vorschau</div>
+            <div id="diagram-preview-host" class="ws-diagram-preview"></div>
+          </div>
+        </div>
+
+        <div class="csv-modal-footer">
+          <button id="diagram-btn-cancel" class="btn" type="button">Abbrechen</button>
+          <button id="diagram-btn-save" class="btn btn-primary" type="button">Übernehmen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabellen-Werkstatt-2.0-Modal (Merge, Split, Untertabellen, Zwischenablage) -->
+    <div id="table-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Tabellen-Werkstatt 2.0">
+        <div class="csv-modal-header">
+          <div>
+            <h2 id="table-modal-title" class="drawer-title">Tabellen-Werkstatt</h2>
+            <div id="table-breadcrumbs" class="ws-breadcrumbs"></div>
+          </div>
+          <button id="table-btn-close" class="pin-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+
+        <div class="csv-modal-tools">
+          <button id="table-btn-add-row" class="btn" type="button">+ Zeile</button>
+          <button id="table-btn-del-row" class="btn" type="button">− Zeile</button>
+          <button id="table-btn-add-col" class="btn" type="button">+ Spalte</button>
+          <button id="table-btn-del-col" class="btn" type="button">− Spalte</button>
+          <span class="sm-card-sep"></span>
+          <button id="table-btn-merge" class="btn" type="button" title="Markierte Zellen verbinden (Umschalt+Klick für Bereich)">Verbinden</button>
+          <button id="table-btn-split" class="btn" type="button" title="Verbundene Zelle trennen">Trennen</button>
+          <button id="table-btn-nested" class="btn" type="button" title="Untertabelle in aktiver Zelle bearbeiten">Untertabelle…</button>
+          <button id="table-btn-drop-nested" class="btn btn-danger" type="button" hidden>Untertabelle entfernen</button>
+          <button id="table-btn-paste" class="btn" type="button">Aus Zwischenablage (Excel/CSV/TSV)</button>
+        </div>
+
+        <div id="table-modal-hint" class="field-hint">Tipp: Klick wählt eine Zelle, Umschalt+Klick spannt eine Auswahl auf, Rechtsklick öffnet „Untertabelle bearbeiten…“.</div>
+        <div id="table-modal-grid-host" class="csv-modal-table-host"></div>
+
+        <div class="csv-modal-footer">
+          <button id="table-btn-cancel" class="btn" type="button">Abbrechen</button>
+          <button id="table-btn-save" class="btn btn-primary" type="button">Übernehmen</button>
+        </div>
       </div>
     </div>
 

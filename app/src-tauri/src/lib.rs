@@ -75,6 +75,7 @@ pub fn run() {
             commands::save_atmosphere_settings,
             commands::export_pdf,
             commands::open_exported_pdf,
+            commands::render_math_svg,
             commands::get_splash_info,
             commands::show_splashscreen,
             commands::set_splash_status,

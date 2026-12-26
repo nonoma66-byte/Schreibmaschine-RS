@@ -4,13 +4,17 @@ import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 export const refreshBlockWidgetsEffect = StateEffect.define();
 
 class BlockPluginWidget extends WidgetType {
-  constructor({ language, code, render, version, editPos }) {
+  constructor({ language, code, render, version, editPos, codeFrom, codeTo, blockFrom, blockTo }) {
     super();
     this.language = language;
     this.code = code;
     this.render = render;
     this.version = version;
     this.editPos = editPos;
+    this.codeFrom = codeFrom;
+    this.codeTo = codeTo;
+    this.blockFrom = blockFrom;
+    this.blockTo = blockTo;
   }
 
   eq(other) {
@@ -18,11 +22,16 @@ class BlockPluginWidget extends WidgetType {
       other instanceof BlockPluginWidget &&
       other.language === this.language &&
       other.code === this.code &&
-      other.version === this.version
+      other.version === this.version &&
+      other.blockFrom === this.blockFrom &&
+      other.blockTo === this.blockTo
     );
   }
 
   toDOM(view) {
+    const shell = document.createElement("div");
+    shell.className = "sm-block-shell";
+
     const wrapper = document.createElement("div");
     wrapper.className = "cm-block-widget";
     wrapper.setAttribute("data-lang", this.language);
@@ -34,6 +43,23 @@ class BlockPluginWidget extends WidgetType {
     badge.className = "cm-block-widget-lang";
     badge.textContent = this.language;
 
+    const focusCode = () => {
+      const target = Math.min(this.editPos, view.state.doc.length);
+      view.dispatch({
+        selection: { anchor: target },
+        scrollIntoView: true,
+      });
+      view.focus();
+    };
+
+    const replaceCode = (nextCode) => {
+      const from = Math.max(0, Math.min(this.codeFrom, view.state.doc.length));
+      const to = Math.max(from, Math.min(this.codeTo, view.state.doc.length));
+      view.dispatch({
+        changes: { from, to, insert: String(nextCode ?? "") },
+      });
+    };
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "cm-block-widget-edit";
@@ -41,12 +67,7 @@ class BlockPluginWidget extends WidgetType {
     editBtn.addEventListener("mousedown", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const target = Math.min(this.editPos, view.state.doc.length);
-      view.dispatch({
-        selection: { anchor: target },
-        scrollIntoView: true,
-      });
-      view.focus();
+      focusCode();
     });
 
     header.append(badge, editBtn);
@@ -56,14 +77,22 @@ class BlockPluginWidget extends WidgetType {
     wrapper.append(header, content);
 
     wrapper.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button, select, input")) return;
       event.preventDefault();
-      const target = Math.min(this.editPos, view.state.doc.length);
-      view.dispatch({ selection: { anchor: target } });
-      view.focus();
+      focusCode();
     });
 
     try {
-      this.render(this.code, content);
+      this.render(this.code, content, {
+        headerEl: header,
+        codeFrom: this.codeFrom,
+        codeTo: this.codeTo,
+        blockFrom: this.blockFrom,
+        blockTo: this.blockTo,
+        focusCode,
+        replaceCode,
+        requestMeasure: () => view.requestMeasure(),
+      });
     } catch (err) {
       content.innerHTML = "";
       const errEl = document.createElement("div");
@@ -72,7 +101,31 @@ class BlockPluginWidget extends WidgetType {
       content.appendChild(errEl);
     }
 
-    return wrapper;
+    shell.append(wrapper);
+
+    if (typeof ResizeObserver !== "undefined") {
+      let lastHeight = null;
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        const nextHeight = entry?.contentRect?.height ?? shell.getBoundingClientRect().height;
+        if (lastHeight === null) {
+          lastHeight = nextHeight;
+          return;
+        }
+        if (Math.abs(nextHeight - lastHeight) > 0.5) {
+          lastHeight = nextHeight;
+          view.requestMeasure();
+        }
+      });
+      observer.observe(shell);
+      shell.__smResizeObserver = observer;
+    }
+
+    return shell;
+  }
+
+  destroy(dom) {
+    dom?.__smResizeObserver?.disconnect();
   }
 
   ignoreEvent() {
@@ -134,6 +187,10 @@ function buildBlockDecorations(state, registry) {
       const code = codeLines.join("\n");
       const editPos = startLine.to < blockTo ? startLine.to + 1 : blockFrom;
 
+      const codeFrom = startLine.to < blockTo ? startLine.to + 1 : blockFrom;
+      const closeLine = doc.line(endLineNo);
+      const codeTo = closeLine.from > codeFrom ? closeLine.from - 1 : codeFrom;
+
       decorations.push(
         Decoration.replace({
           block: true,
@@ -143,6 +200,10 @@ function buildBlockDecorations(state, registry) {
             render: entry.render,
             version: entry.version,
             editPos,
+            codeFrom,
+            codeTo,
+            blockFrom,
+            blockTo,
           }),
         }).range(blockFrom, blockTo),
       );

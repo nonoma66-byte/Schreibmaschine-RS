@@ -159,6 +159,157 @@ function parseUmflussHeader(argsText) {
   };
 }
 
+/**
+ * Parst CSV/TSV-Text (z. B. aus Excel/Calc-Zwischenablage) mit automatischer Trennzeichen-Erkennung.
+ */
+export function parseDelimitedText(raw) {
+  const text = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  if (!text) return { delimiter: ";", rows: [] };
+
+  const firstLine = text.split("\n")[0] || "";
+  const counts = {
+    "\t": (firstLine.match(/\t/g) || []).length,
+    ";": (firstLine.match(/;/g) || []).length,
+    ",": (firstLine.match(/,/g) || []).length,
+  };
+  let delimiter = "\t";
+  if (counts["\t"] === 0) {
+    delimiter = counts[";"] >= counts[","] && counts[";"] > 0 ? ";" : ",";
+  }
+
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field.trim());
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field.trim());
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((c) => c !== "") || rows.length > 0) {
+    rows.push(row);
+  }
+
+  const maxCols = Math.max(1, ...rows.map((r) => r.length));
+  const normalized = rows.map((r) => {
+    const copy = [...r];
+    while (copy.length < maxCols) copy.push("");
+    return copy;
+  });
+
+  return { delimiter, rows: normalized };
+}
+
+function makeEmptyCell(text = "") {
+  return { text, colspan: 1, rowspan: 1, nested: null };
+}
+
+export function rowsToGrid(rows) {
+  const safe = rows && rows.length > 0 ? rows : [["", ""]];
+  const cols = Math.max(1, ...safe.map((r) => r.length));
+  return {
+    columns: cols,
+    grid: safe.map((r) => {
+      const row = [];
+      for (let c = 0; c < cols; c += 1) {
+        row.push(makeEmptyCell(String(r[c] ?? "")));
+      }
+      return row;
+    }),
+  };
+}
+
+export function gridToPlainRows(grid) {
+  return (grid || []).map((row) =>
+    row.map((cell) => {
+      if (!cell || cell.coveredBy) return "";
+      if (cell.nested) return "[Untertabelle]";
+      return String(cell.text || "");
+    }),
+  );
+}
+
+function parseTableItem(rawItem) {
+  const trimmed = String(rawItem || "").trim();
+  let colspan = 1;
+  let rowspan = 1;
+  let body = trimmed;
+
+  const cellMatch = trimmed.match(/^table\.cell\s*\(/);
+  if (cellMatch) {
+    const openP = trimmed.indexOf("(");
+    const closeP = findMatchingDelim(trimmed, openP, "(", ")");
+    if (closeP !== -1) {
+      const argMap = parseArgsMap(splitTopLevelArgs(trimmed.slice(openP + 1, closeP)));
+      const cs = parseInt(argMap.named.colspan || "1", 10);
+      const rs = parseInt(argMap.named.rowspan || "1", 10);
+      if (Number.isFinite(cs) && cs > 1) colspan = cs;
+      if (Number.isFinite(rs) && rs > 1) rowspan = rs;
+      body = trimmed.slice(closeP + 1).trim();
+    }
+  }
+
+  const inner = unwrapBrackets(body).trim();
+  let nested = null;
+  let text = inner;
+
+  const nestedMatch = inner.match(/^#(?:table|tabelle)\s*\(/);
+  if (nestedMatch) {
+    const openN = inner.indexOf("(");
+    const closeN = findMatchingDelim(inner, openN, "(", ")");
+    if (closeN !== -1 && inner.slice(closeN + 1).trim() === "") {
+      nested = parseTable(inner.slice(openN + 1, closeN));
+      text = "";
+    }
+  }
+
+  return { text, colspan, rowspan, nested };
+}
+
+function expandTableItems(positional) {
+  const items = [];
+  for (const raw of positional) {
+    const t = String(raw || "").trim();
+    if (/^table\.header\s*\(/.test(t)) {
+      const openH = t.indexOf("(");
+      const closeH = findMatchingDelim(t, openH, "(", ")");
+      if (closeH !== -1) {
+        const headerArgs = splitTopLevelArgs(t.slice(openH + 1, closeH));
+        for (const h of headerArgs) {
+          items.push(parseTableItem(h));
+        }
+        continue;
+      }
+    }
+    items.push(parseTableItem(t));
+  }
+  return items;
+}
+
 function parseTable(argsText) {
   const { positional, named } = parseArgsMap(splitTopLevelArgs(argsText));
   let columns = parseInt(named.columns || "0", 10);
@@ -166,17 +317,71 @@ function parseTable(argsText) {
     columns = 2;
   }
 
-  const cells = positional.map((item) => unwrapBrackets(item).trim());
-  const rows = [];
-  for (let i = 0; i < cells.length; i += columns) {
-    const row = cells.slice(i, i + columns);
-    while (row.length < columns) row.push("");
-    rows.push(row);
+  const items = expandTableItems(positional);
+  const grid = [];
+
+  const ensureRow = (r) => {
+    while (grid.length <= r) {
+      grid.push(Array(columns).fill(null));
+    }
+  };
+
+  let curR = 0;
+  let curC = 0;
+  for (const item of items) {
+    ensureRow(curR);
+    while (curC < columns && grid[curR][curC] !== null) {
+      curC += 1;
+    }
+    if (curC >= columns) {
+      curR += 1;
+      curC = 0;
+      ensureRow(curR);
+      while (curC < columns && grid[curR][curC] !== null) {
+        curC += 1;
+      }
+    }
+
+    const cs = Math.max(1, Math.min(item.colspan || 1, columns - curC));
+    const rs = Math.max(1, item.rowspan || 1);
+
+    grid[curR][curC] = {
+      text: item.text || "",
+      colspan: cs,
+      rowspan: rs,
+      nested: item.nested || null,
+    };
+
+    for (let dr = 0; dr < rs; dr += 1) {
+      ensureRow(curR + dr);
+      for (let dc = 0; dc < cs; dc += 1) {
+        if (dr === 0 && dc === 0) continue;
+        grid[curR + dr][curC + dc] = { coveredBy: { r: curR, c: curC } };
+      }
+    }
+
+    curC += cs;
+    if (curC >= columns) {
+      curR += 1;
+      curC = 0;
+    }
   }
-  if (rows.length === 0) {
-    rows.push(Array(columns).fill(""));
+
+  if (grid.length === 0) {
+    grid.push(Array.from({ length: columns }, () => makeEmptyCell("")));
+  } else {
+    for (let r = 0; r < grid.length; r += 1) {
+      for (let c = 0; c < columns; c += 1) {
+        if (grid[r][c] === null) grid[r][c] = makeEmptyCell("");
+      }
+    }
   }
-  return { columns, rows };
+
+  return {
+    columns,
+    grid,
+    rows: gridToPlainRows(grid),
+  };
 }
 
 function parseCsvTabelle(argsText) {
@@ -195,11 +400,12 @@ function parseCsvTabelle(argsText) {
  */
 export function scanProsaBlocks(text) {
   const blocks = [];
-  const callRe = /#(bildreihe|csv-tabelle|umfluss|bild|table)\(/g;
+  const callRe = /#(bildreihe|csv-tabelle|umfluss|tabelle|bild|table)\(/g;
   let match;
 
   while ((match = callRe.exec(text)) !== null) {
-    const kind = match[1];
+    const rawKind = match[1];
+    const kind = rawKind === "tabelle" ? "table" : rawKind;
     const start = match.index;
     const openParen = start + match[0].length - 1;
     const closeParen = findMatchingDelim(text, openParen, "(", ")");
@@ -289,7 +495,45 @@ export function serializeUmflussHeader({ path, side = "links", width = "35%", ca
   return `#umfluss(${parts.join(", ")})[`;
 }
 
-export function serializeTable({ columns, rows }) {
+function serializeTableCell(cell, indent) {
+  const inner = cell.nested
+    ? `\n${indent}  ${serializeTable(cell.nested, `${indent}  `).replace(/\n/g, `\n${indent}  `)}\n${indent}`
+    : escapeBracketText(String(cell.text ?? "").trim());
+  const content = `[${inner}]`;
+  const cs = Math.max(1, Number(cell.colspan) || 1);
+  const rs = Math.max(1, Number(cell.rowspan) || 1);
+  if (cs > 1 || rs > 1) {
+    const opts = [];
+    if (cs > 1) opts.push(`colspan: ${cs}`);
+    if (rs > 1) opts.push(`rowspan: ${rs}`);
+    return `table.cell(${opts.join(", ")})${content}`;
+  }
+  return content;
+}
+
+export function serializeTable({ columns, rows, grid }, indent = "") {
+  if (grid && Array.isArray(grid) && grid.length > 0) {
+    const colCount = Math.max(1, columns || grid[0].length || 1);
+    const lines = ["#table(", `  columns: ${colCount},`];
+    for (let r = 0; r < grid.length; r += 1) {
+      const rowParts = [];
+      for (let c = 0; c < colCount; c += 1) {
+        const cell = grid[r]?.[c];
+        if (!cell) {
+          rowParts.push("[]");
+          continue;
+        }
+        if (cell.coveredBy) continue;
+        rowParts.push(serializeTableCell(cell, `${indent}  `));
+      }
+      if (rowParts.length > 0) {
+        lines.push(`  ${rowParts.join(", ")},`);
+      }
+    }
+    lines.push(")");
+    return lines.join("\n");
+  }
+
   const safeRows = rows && rows.length > 0 ? rows : [Array(Math.max(1, columns || 2)).fill("")];
   const colCount = Math.max(
     1,

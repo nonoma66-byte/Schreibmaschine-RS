@@ -1110,3 +1110,15 @@ pub fn open_exported_pdf(path: String) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[tauri::command]
+pub fn render_math_svg(
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    formula: String,
+    display: bool,
+    color: Option<String>,
+) -> Result<String, String> {
+    compiler
+        .render_math_svg(&formula, display, color.as_deref())
+        .map_err(|e| e.to_string())
+}

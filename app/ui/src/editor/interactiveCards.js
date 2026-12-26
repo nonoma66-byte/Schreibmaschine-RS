@@ -111,6 +111,13 @@ function makeCaptionInput(value, placeholder, onCommit) {
   return input;
 }
 
+function wrapBlockShell(child, extraClass = "sm-block-shell-card") {
+  const shell = document.createElement("div");
+  shell.className = extraClass ? `sm-block-shell ${extraClass}` : "sm-block-shell";
+  shell.append(child);
+  return shell;
+}
+
 function toggleRaw(view, key) {
   view.dispatch({
     effects: toggleRawBlockEffect.of(key),
@@ -186,7 +193,7 @@ class BildCardWidget extends WidgetType {
     );
 
     card.append(inner);
-    return card;
+    return wrapBlockShell(card, "sm-block-shell-card");
   }
 
   ignoreEvent() {
@@ -292,7 +299,7 @@ class BildreiheCardWidget extends WidgetType {
     });
 
     card.append(bar, grid);
-    return card;
+    return wrapBlockShell(card, "sm-block-shell-card");
   }
 
   ignoreEvent() {
@@ -365,7 +372,7 @@ class UmflussHeaderWidget extends WidgetType {
     );
 
     badge.append(thumb, info);
-    return badge;
+    return wrapBlockShell(badge, "sm-block-shell-umfluss");
   }
 
   ignoreEvent() {
@@ -391,10 +398,11 @@ class UmflussEndWidget extends WidgetType {
 }
 
 class InlineTableWidget extends WidgetType {
-  constructor(block, blockKey, version) {
+  constructor(block, blockKey, cardCtx, version) {
     super();
     this.block = block;
     this.blockKey = blockKey;
+    this.cardCtx = cardCtx;
     this.version = version;
   }
 
@@ -408,106 +416,81 @@ class InlineTableWidget extends WidgetType {
     );
   }
 
+  renderTablePreview(tableData, isNested = false) {
+    const table = document.createElement("table");
+    table.className = isNested ? "sm-preview-table sm-preview-table-nested" : "sm-preview-table";
+    const grid = tableData.grid;
+
+    if (grid && Array.isArray(grid)) {
+      grid.forEach((row, rIdx) => {
+        const tr = document.createElement("tr");
+        for (let cIdx = 0; cIdx < tableData.columns; cIdx += 1) {
+          const cell = row[cIdx];
+          if (!cell || cell.coveredBy) continue;
+          const el = document.createElement(rIdx === 0 && !isNested ? "th" : "td");
+          if (cell.colspan > 1) el.colSpan = cell.colspan;
+          if (cell.rowspan > 1) el.rowSpan = cell.rowspan;
+          if (cell.nested) {
+            el.append(this.renderTablePreview(cell.nested, true));
+          } else {
+            el.textContent = String(cell.text || "").replace(/^\*|\*$/g, "");
+          }
+          tr.append(el);
+        }
+        table.append(tr);
+      });
+      return table;
+    }
+
+    (tableData.rows || []).forEach((row, rIdx) => {
+      const tr = document.createElement("tr");
+      row.forEach((cell) => {
+        const el = document.createElement(rIdx === 0 && !isNested ? "th" : "td");
+        el.textContent = String(cell || "").replace(/^\*|\*$/g, "");
+        tr.append(el);
+      });
+      table.append(tr);
+    });
+    return table;
+  }
+
   toDOM(view) {
     const { data, from, to } = this.block;
     const card = document.createElement("div");
     card.className = "sm-card sm-card-table";
 
-    let editing = false;
-    let draftRows = data.rows.map((r) => [...r]);
+    const bar = document.createElement("div");
+    bar.className = "sm-card-toolbar sm-card-toolbar-static";
 
-    const render = () => {
-      card.innerHTML = "";
-      const bar = document.createElement("div");
-      bar.className = "sm-card-toolbar sm-card-toolbar-static";
+    const rowCount = data.grid ? data.grid.length : (data.rows?.length || 1);
+    const label = document.createElement("span");
+    label.className = "sm-card-label";
+    label.textContent = `Tabelle (${rowCount}×${Math.max(1, data.columns || 1)})`;
 
-      const label = document.createElement("span");
-      label.className = "sm-card-label";
-      label.textContent = `Tabelle (${draftRows.length}×${Math.max(1, draftRows[0]?.length || data.columns)})`;
+    const actions = document.createElement("div");
+    actions.className = "sm-card-actions";
+    actions.append(
+      makeToolbarBtn("Bearbeiten", false, () => {
+        if (this.cardCtx?.openTableEditor) {
+          this.cardCtx.openTableEditor(data, (nextTypst) => {
+            replaceRangeInView(view, from, to, nextTypst);
+          });
+        } else {
+          toggleRaw(view, this.blockKey);
+        }
+      }, "In der Tabellen-Werkstatt 2.0 bearbeiten"),
+      makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
+    );
 
-      const actions = document.createElement("div");
-      actions.className = "sm-card-actions";
+    bar.append(label, actions);
+    card.append(bar);
 
-      if (editing) {
-        actions.append(
-          makeToolbarBtn("+ Zeile", false, () => {
-            const cols = draftRows[0]?.length || data.columns || 2;
-            draftRows.push(Array(cols).fill(""));
-            render();
-          }),
-          makeToolbarBtn("+ Spalte", false, () => {
-            draftRows = draftRows.map((r) => [...r, ""]);
-            render();
-          }),
-          makeToolbarBtn("− Zeile", false, () => {
-            if (draftRows.length > 1) {
-              draftRows.pop();
-              render();
-            }
-          }),
-          makeToolbarBtn("− Spalte", false, () => {
-            if ((draftRows[0]?.length || 0) > 1) {
-              draftRows = draftRows.map((r) => r.slice(0, -1));
-              render();
-            }
-          }),
-          makeToolbarBtn("Übernehmen", true, () => {
-            const cols = Math.max(1, draftRows[0]?.length || data.columns);
-            replaceRangeInView(view, from, to, serializeTable({ columns: cols, rows: draftRows }));
-          }),
-          makeToolbarBtn("Abbrechen", false, () => {
-            draftRows = data.rows.map((r) => [...r]);
-            editing = false;
-            render();
-          }),
-        );
-      } else {
-        actions.append(
-          makeToolbarBtn("Bearbeiten", false, () => {
-            editing = true;
-            render();
-          }),
-          makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
-        );
-      }
+    const scroll = document.createElement("div");
+    scroll.className = "sm-table-scroll";
+    scroll.append(this.renderTablePreview(data, false));
+    card.append(scroll);
 
-      bar.append(label, actions);
-      card.append(bar);
-
-      const scroll = document.createElement("div");
-      scroll.className = "sm-table-scroll";
-      const table = document.createElement("table");
-      table.className = "sm-preview-table";
-
-      draftRows.forEach((row, rIdx) => {
-        const tr = document.createElement("tr");
-        row.forEach((cell, cIdx) => {
-          const el = document.createElement(rIdx === 0 ? "th" : "td");
-          if (editing) {
-            const input = document.createElement("input");
-            input.type = "text";
-            input.className = "sm-table-cell-input";
-            input.value = cell;
-            input.addEventListener("mousedown", (e) => e.stopPropagation());
-            input.addEventListener("keydown", (e) => e.stopPropagation());
-            input.addEventListener("input", () => {
-              draftRows[rIdx][cIdx] = input.value;
-            });
-            el.append(input);
-          } else {
-            el.textContent = cell.replace(/^\*|\*$/g, "");
-          }
-          tr.append(el);
-        });
-        table.append(tr);
-      });
-
-      scroll.append(table);
-      card.append(scroll);
-    };
-
-    render();
-    return card;
+    return wrapBlockShell(card, "sm-block-shell-card");
   }
 
   ignoreEvent() {
@@ -599,6 +582,7 @@ class CsvCardWidget extends WidgetType {
             more.textContent = `… insgesamt ${preview.total_rows} Zeilen`;
             previewHost.append(more);
           }
+          view?.requestMeasure();
         })
         .catch((err) => {
           previewHost.innerHTML = "";
@@ -606,11 +590,12 @@ class CsvCardWidget extends WidgetType {
           errEl.className = "cm-block-widget-error";
           errEl.textContent = `CSV-Fehler: ${err}`;
           previewHost.append(errEl);
+          view?.requestMeasure();
         });
     }
 
     card.append(bar, titleInput, previewHost);
-    return card;
+    return wrapBlockShell(card, "sm-block-shell-card");
   }
 
   ignoreEvent() {
@@ -636,7 +621,7 @@ class CollapseRawBarWidget extends WidgetType {
     info.textContent = `${this.label} (Quelltext)`;
     const btn = makeToolbarBtn("Als Karte anzeigen", true, () => toggleRaw(view, this.blockKey));
     bar.append(info, btn);
-    return bar;
+    return wrapBlockShell(bar, "sm-block-shell-raw");
   }
 
   ignoreEvent() {
@@ -692,7 +677,7 @@ function buildInteractiveDecorations(state, rawKeys, cardCtx, version) {
       ranges.push(
         Decoration.replace({
           block: true,
-          widget: new InlineTableWidget(block, key, version),
+          widget: new InlineTableWidget(block, key, cardCtx, version),
         }).range(block.from, block.to),
       );
     } else if (block.kind === "csv-tabelle") {

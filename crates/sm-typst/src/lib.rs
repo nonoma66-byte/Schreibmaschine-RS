@@ -6,8 +6,11 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
+
+pub mod math;
+use math::{compile_math_svg_uncached, normalize_formula, sanitize_hex_color, MathCacheKey, MathLruCache};
 
 use sm_core::{CompileRequest, CompileResult, CoreError, TypstCompiler};
 use typst::diag::{eco_format, FileError, FileResult, SourceDiagnostic};
@@ -28,6 +31,7 @@ const VIRTUAL_MAIN_NAME: &str = "/__sm_universal__.typ";
 #[derive(Clone, Default)]
 pub struct EmbeddedTypstCompiler {
     fonts: Arc<OnceLock<FontStore>>,
+    math_cache: Arc<Mutex<MathLruCache>>,
 }
 
 impl EmbeddedTypstCompiler {
@@ -35,7 +39,46 @@ impl EmbeddedTypstCompiler {
     pub fn new() -> Self {
         Self {
             fonts: Arc::new(OnceLock::new()),
+            math_cache: Arc::new(Mutex::new(MathLruCache::default())),
         }
+    }
+
+    /// Rendert eine Typst-Math-Formel (inline oder block) mit 256-Einträge-LRU-Cache zu SVG.
+    pub fn render_math_svg(
+        &self,
+        formula: &str,
+        display: bool,
+        text_color: Option<&str>,
+    ) -> Result<String, CoreError> {
+        let normalized = normalize_formula(formula);
+        if normalized.is_empty() {
+            return Err(CoreError::TypstCompile("Die Formel ist leer.".to_string()));
+        }
+        let color = sanitize_hex_color(text_color);
+        let key = MathCacheKey {
+            formula: normalized.clone(),
+            display,
+            color: color.clone(),
+        };
+
+        if let Ok(mut cache) = self.math_cache.lock() {
+            if let Some(hit) = cache.get(&key) {
+                return Ok(hit);
+            }
+        }
+
+        let svg = compile_math_svg_uncached(self.font_store(), &normalized, display, &color)?;
+
+        if let Ok(mut cache) = self.math_cache.lock() {
+            cache.insert(key, svg.clone());
+        }
+
+        Ok(svg)
+    }
+
+    /// Aktuelle Anzahl gecachter Formel-SVGs.
+    pub fn math_cache_len(&self) -> usize {
+        self.math_cache.lock().map(|c| c.len()).unwrap_or(0)
     }
 
     /// Initialisiert den gemeinsamen Font-Index (eingebettete Typst-Fonts + System-Fonts).
@@ -128,7 +171,7 @@ fn format_diagnostic(diag: &SourceDiagnostic) -> String {
     out
 }
 
-fn format_diagnostics(diags: &[SourceDiagnostic]) -> String {
+pub(crate) fn format_diagnostics(diags: &[SourceDiagnostic]) -> String {
     diags
         .iter()
         .map(format_diagnostic)

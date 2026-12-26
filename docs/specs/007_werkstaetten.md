@@ -1,6 +1,6 @@
 # Spec 007: Werkstätten — Interaktive Diagramme, Tabellen 2.0 & Formel-Editor
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 001–006 (`sm-core`, `sm-typst`, Plugin-API v3.0, rechte Werkbank)  
 **Ziel:** Autoren erhalten drei vollwertige, ablenkungsarme Werkstätten für **Diagramme**, **Tabellen** und **Formeln** — vollständig offline, auf Basis von reinem **Prosa-Typst** und **Standard-Mermaid**. Alle drei Werkstätten werden unter **einem einzigen rechten Rand-Reiter („Werkstätten“)** gebündelt und lassen sich zusätzlich direkt per Klick auf Karten im Editor öffnen.
 

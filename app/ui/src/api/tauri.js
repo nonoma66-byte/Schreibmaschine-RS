@@ -165,6 +165,10 @@ export async function openExportedPdf(path) {
   return invoke("open_exported_pdf", { path });
 }
 
+export async function renderMathSvg(formula, display = false, color = null) {
+  return invoke("render_math_svg", { formula, display, color });
+}
+
 export async function setSplashStatus(message, progress) {
   return invoke("set_splash_status", { message, progress });
 }

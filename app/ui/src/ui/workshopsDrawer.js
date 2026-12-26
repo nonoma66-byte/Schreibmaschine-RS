@@ -1,0 +1,356 @@
+import { parseDelimitedText } from "../editor/prosaBlocks.js";
+
+const DIAGRAM_TEMPLATES = {
+  flowchart: `%% sm: style=neutral width=85%
+flowchart LR
+    A[Idee] --> B[Entwurf]
+    B --> C[Lektorat]
+    C --> D[Buch-PDF]`,
+  bar: `%% sm: style=schraffur-sw width=85% caption="Beispiel-Balkendiagramm"
+xychart-beta
+    title "Quartalszahlen"
+    x-axis ["Q1", "Q2", "Q3", "Q4"]
+    y-axis "Wert" 0 --> 120
+    bar "2026" [45, 72, 68, 98]`,
+  line: `%% sm: style=neutral width=85% caption="Verlaufskurve"
+xychart-beta
+    title "Entwicklung"
+    x-axis ["2022", "2023", "2024", "2025", "2026"]
+    y-axis "Index" 0 --> 100
+    line "Wert" [20, 38, 52, 71, 88]`,
+  pie: `%% sm: style=pastell width=75% caption="Verteilung"
+pie showData
+    title Anteile
+    "Gruppe A" : 45
+    "Gruppe B" : 35
+    "Gruppe C" : 20`,
+  sequence: `%% sm: style=neutral width=90%
+sequenceDiagram
+    Autor->>Editor: Text eingeben
+    Editor->>Typst: Satz berechnen
+    Typst-->>Autor: Druckfertiges PDF`,
+};
+
+const SYMBOL_GROUPS = [
+  {
+    id: "fractions",
+    label: "Brüche & Wurzeln",
+    symbols: [
+      { label: "a/b", insert: "(a)/(b)", title: "Bruch" },
+      { label: "√x", insert: "sqrt(x)", title: "Quadratwurzel" },
+      { label: "ⁿ√x", insert: "root(n, x)", title: "n-te Wurzel" },
+      { label: "x²", insert: "x^2", title: "Hochgestellt" },
+      { label: "xᵢ", insert: "x_i", title: "Tiefgestellt" },
+      { label: "|x|", insert: "abs(x)", title: "Betrag" },
+      { label: "x̄", insert: "overline(x)", title: "Überstrich" },
+      { label: "x⃗", insert: "arrow(x)", title: "Vektorpfeil" },
+    ],
+  },
+  {
+    id: "greek",
+    label: "Griechisch",
+    symbols: [
+      { label: "α", insert: "alpha", title: "alpha" },
+      { label: "β", insert: "beta", title: "beta" },
+      { label: "γ", insert: "gamma", title: "gamma" },
+      { label: "δ", insert: "delta", title: "delta" },
+      { label: "ε", insert: "epsilon", title: "epsilon" },
+      { label: "θ", insert: "theta", title: "theta" },
+      { label: "λ", insert: "lambda", title: "lambda" },
+      { label: "μ", insert: "mu", title: "mu" },
+      { label: "π", insert: "pi", title: "pi" },
+      { label: "σ", insert: "sigma", title: "sigma" },
+      { label: "φ", insert: "phi", title: "phi" },
+      { label: "ω", insert: "omega", title: "omega" },
+      { label: "Δ", insert: "Delta", title: "Delta" },
+      { label: "Σ", insert: "Sigma", title: "Sigma" },
+      { label: "Ω", insert: "Omega", title: "Omega" },
+    ],
+  },
+  {
+    id: "operators",
+    label: "Operatoren",
+    symbols: [
+      { label: "±", insert: "plus.minus", title: "Plusminus" },
+      { label: "×", insert: "times", title: "Mal" },
+      { label: "·", insert: "dot.op", title: "Malpunkt" },
+      { label: "≠", insert: "eq.not", title: "Ungleich" },
+      { label: "≤", insert: "<=", title: "Kleiner gleich" },
+      { label: "≥", insert: ">=", title: "Größer gleich" },
+      { label: "≈", insert: "approx", title: "Ungefähr" },
+      { label: "∞", insert: "oo", title: "Unendlich" },
+      { label: "∈", insert: "in", title: "Element von" },
+      { label: "→", insert: "->", title: "Pfeil rechts" },
+      { label: "⇒", insert: "=>", title: "Implikation" },
+      { label: "∀", insert: "forall", title: "Für alle" },
+    ],
+  },
+  {
+    id: "sums",
+    label: "Summen & Integrale",
+    symbols: [
+      { label: "∑", insert: "sum_(i=1)^n ", title: "Summe" },
+      { label: "∏", insert: "product_(i=1)^n ", title: "Produkt" },
+      { label: "∫", insert: "integral_a^b f(x) dif x", title: "Integral" },
+      { label: "∮", insert: "integral.cont ", title: "Kurvenintegral" },
+      { label: "lim", insert: "lim_(x -> oo) ", title: "Grenzwert" },
+      { label: "∂", insert: "partial / (partial x)", title: "Partielle Ableitung" },
+      { label: "∇", insert: "nabla ", title: "Nabla" },
+    ],
+  },
+  {
+    id: "matrices",
+    label: "Klammern & Matrizen",
+    symbols: [
+      { label: "(a; b)", insert: "vec(a, b)", title: "Vektor" },
+      { label: "[M]", insert: "mat(delim: \"[\", a, b; c, d)", title: "2×2-Matrix" },
+      { label: "(M)", insert: "mat(a, b; c, d)", title: "2×2-Matrix (rund)" },
+      { label: "{ …", insert: "cases(a & \"falls\" x >= 0, b & \"sonst\")", title: "Fallunterscheidung" },
+      { label: "(n k)", insert: "binom(n, k)", title: "Binomialkoeffizient" },
+      { label: "⌊x⌋", insert: "floor(x)", title: "Abrunden" },
+      { label: "⌈x⌉", insert: "ceil(x)", title: "Aufrunden" },
+    ],
+  },
+];
+
+/**
+ * Steuert den einheitlichen rechten Rand-Reiter „Werkstätten“ (Diagramme, Tabellen, Formeln).
+ */
+export function setupWorkshopsDrawer({
+  openDrawer,
+  openDiagramModal,
+  openTableModal,
+  linkCsv,
+  insertDiagramCode,
+  insertFormula,
+  renderMathSvg,
+  getMathColor,
+  notify,
+}) {
+  const tabBtns = [...document.querySelectorAll("[data-ws-tab]")];
+  const panes = {
+    diagrams: document.getElementById("ws-pane-diagrams"),
+    tables: document.getElementById("ws-pane-tables"),
+    formulas: document.getElementById("ws-pane-formulas"),
+  };
+
+  const formulaInput = document.getElementById("ws-formula-input");
+  const formulaPreview = document.getElementById("ws-formula-preview");
+  const formulaNumWrap = document.getElementById("ws-formula-num-wrap");
+  const formulaNumbered = document.getElementById("ws-formula-numbered");
+  const formulaLabel = document.getElementById("ws-formula-label");
+  const formulaApplyBtn = document.getElementById("ws-btn-formula-apply");
+  const symbolGroupsEl = document.getElementById("ws-symbol-groups");
+  const symbolGridEl = document.getElementById("ws-symbol-grid");
+
+  let activeSymbolGroup = SYMBOL_GROUPS[0].id;
+  let editReplaceCallback = null;
+  let previewTimer = null;
+
+  function setTab(tabId) {
+    for (const btn of tabBtns) {
+      const isMatch = btn.dataset.wsTab === tabId;
+      btn.classList.toggle("is-active", isMatch);
+      btn.setAttribute("aria-selected", String(isMatch));
+    }
+    for (const [id, pane] of Object.entries(panes)) {
+      if (pane) pane.hidden = id !== tabId;
+    }
+    if (tabId === "formulas") {
+      scheduleFormulaPreview();
+    }
+  }
+
+  function getFormulaDisplay() {
+    const checked = document.querySelector('input[name="ws-formula-display"]:checked');
+    return checked?.value === "block";
+  }
+
+  function setFormulaDisplay(isBlock) {
+    const target = document.querySelector(
+      `input[name="ws-formula-display"][value="${isBlock ? "block" : "inline"}"]`,
+    );
+    if (target) target.checked = true;
+    formulaNumWrap.hidden = !isBlock;
+  }
+
+  function scheduleFormulaPreview() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      const raw = formulaInput.value.trim();
+      if (!raw) {
+        formulaPreview.innerHTML = '<span class="field-hint">Live-Vorschau erscheint hier…</span>';
+        return;
+      }
+      if (typeof renderMathSvg !== "function") {
+        formulaPreview.textContent = getFormulaDisplay() ? `$ ${raw} $` : `$${raw}$`;
+        return;
+      }
+      try {
+        const svg = await renderMathSvg(raw, getFormulaDisplay(), getMathColor?.() || null);
+        formulaPreview.innerHTML = svg;
+      } catch (err) {
+        formulaPreview.innerHTML = "";
+        const errDiv = document.createElement("div");
+        errDiv.className = "cm-block-widget-error";
+        errDiv.textContent = String(err?.message || err);
+        formulaPreview.append(errDiv);
+      }
+    }, 180);
+  }
+
+  function insertIntoFormulaInput(snippet) {
+    const start = formulaInput.selectionStart ?? formulaInput.value.length;
+    const end = formulaInput.selectionEnd ?? start;
+    const before = formulaInput.value.slice(0, start);
+    const after = formulaInput.value.slice(end);
+    formulaInput.value = `${before}${snippet}${after}`;
+    formulaInput.focus();
+    const pos = start + snippet.length;
+    formulaInput.setSelectionRange(pos, pos);
+    scheduleFormulaPreview();
+  }
+
+  function renderSymbolPalette() {
+    symbolGroupsEl.innerHTML = "";
+    symbolGridEl.innerHTML = "";
+
+    for (const grp of SYMBOL_GROUPS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ws-sym-tab${grp.id === activeSymbolGroup ? " is-active" : ""}`;
+      btn.textContent = grp.label;
+      btn.addEventListener("click", () => {
+        activeSymbolGroup = grp.id;
+        renderSymbolPalette();
+      });
+      symbolGroupsEl.append(btn);
+    }
+
+    const active = SYMBOL_GROUPS.find((g) => g.id === activeSymbolGroup) || SYMBOL_GROUPS[0];
+    for (const sym of active.symbols) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ws-sym-btn";
+      btn.textContent = sym.label;
+      btn.title = `${sym.title} (${sym.insert})`;
+      btn.addEventListener("click", () => insertIntoFormulaInput(sym.insert));
+      symbolGridEl.append(btn);
+    }
+  }
+
+  function buildTypstFormula() {
+    const raw = formulaInput.value.trim();
+    if (!raw) return "";
+    const isBlock = getFormulaDisplay();
+    if (!isBlock) {
+      return `$${raw}$`;
+    }
+    if (formulaNumbered.checked) {
+      const cleanLabel = formulaLabel.value.trim().replace(/[^A-Za-z0-9_.:-]/g, "");
+      const labelName = cleanLabel || `eq:g${Date.now().toString().slice(-4)}`;
+      return `$ ${raw} $ <${labelName}>`;
+    }
+    return `$ ${raw} $`;
+  }
+
+  function openFormulaEditor(span = null, onReplace = null) {
+    openDrawer?.("workshops");
+    setTab("formulas");
+    if (span) {
+      editReplaceCallback = typeof onReplace === "function" ? onReplace : null;
+      formulaInput.value = span.formula || "";
+      setFormulaDisplay(Boolean(span.display));
+      formulaNumbered.checked = Boolean(span.label);
+      formulaLabel.value = span.label || "";
+      formulaApplyBtn.textContent = "Aktualisieren";
+    } else {
+      editReplaceCallback = null;
+      formulaApplyBtn.textContent = "Einfügen";
+    }
+    scheduleFormulaPreview();
+    setTimeout(() => formulaInput.focus(), 40);
+  }
+
+  for (const btn of tabBtns) {
+    btn.addEventListener("click", () => setTab(btn.dataset.wsTab));
+  }
+
+  // Diagramme
+  document.getElementById("ws-btn-open-diagram-modal").addEventListener("click", () => {
+    openDiagramModal?.({});
+  });
+  for (const tplBtn of document.querySelectorAll("[data-diagram-tpl]")) {
+    tplBtn.addEventListener("click", () => {
+      const tpl = DIAGRAM_TEMPLATES[tplBtn.dataset.diagramTpl];
+      if (tpl) insertDiagramCode?.(tpl);
+    });
+  }
+
+  // Tabellen
+  document.getElementById("ws-btn-open-table-modal").addEventListener("click", () => {
+    openTableModal?.({});
+  });
+  document.getElementById("ws-btn-table-clipboard").addEventListener("click", async () => {
+    let raw = "";
+    try {
+      if (navigator.clipboard?.readText) raw = await navigator.clipboard.readText();
+    } catch {
+      raw = "";
+    }
+    if (!raw || !raw.trim()) {
+      raw = window.prompt("Tabellendaten (Excel/Calc/CSV/TSV) hier einfügen:") || "";
+    }
+    if (!raw.trim()) return;
+    const { rows } = parseDelimitedText(raw);
+    if (rows.length === 0) {
+      notify?.("Keine Tabellendaten erkannt.", true);
+      return;
+    }
+    openTableModal?.({ initialRows: rows });
+  });
+  document.getElementById("ws-btn-link-csv").addEventListener("click", () => {
+    linkCsv?.();
+  });
+
+  // Formeln
+  document.querySelectorAll('input[name="ws-formula-display"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      formulaNumWrap.hidden = !getFormulaDisplay();
+      scheduleFormulaPreview();
+    });
+  });
+  formulaInput.addEventListener("input", scheduleFormulaPreview);
+  formulaApplyBtn.addEventListener("click", () => {
+    const typst = buildTypstFormula();
+    if (!typst) {
+      notify?.("Bitte zuerst eine Formel eingeben.", true);
+      return;
+    }
+    if (editReplaceCallback) {
+      editReplaceCallback(typst);
+      editReplaceCallback = null;
+      formulaApplyBtn.textContent = "Einfügen";
+    } else {
+      insertFormula?.(typst, getFormulaDisplay());
+    }
+  });
+  document.getElementById("ws-btn-formula-clear").addEventListener("click", () => {
+    editReplaceCallback = null;
+    formulaApplyBtn.textContent = "Einfügen";
+    formulaInput.value = "";
+    formulaNumbered.checked = false;
+    formulaLabel.value = "";
+    scheduleFormulaPreview();
+    formulaInput.focus();
+  });
+
+  renderSymbolPalette();
+  formulaNumWrap.hidden = !getFormulaDisplay();
+
+  return {
+    setTab,
+    openFormulaEditor,
+    refreshFormulaPreview: scheduleFormulaPreview,
+  };
+}

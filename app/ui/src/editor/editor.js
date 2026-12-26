@@ -15,10 +15,19 @@ import {
   createInteractiveCardsExtension,
   refreshInteractiveCardsEffect,
 } from "./interactiveCards.js";
+import {
+  createMathWidgetsExtension,
+  refreshMathWidgetsEffect,
+} from "./mathWidgets.js";
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
 export { setShowInvisibleChars };
+
+export function refreshMathWidgets(view) {
+  if (!view) return;
+  view.dispatch({ effects: refreshMathWidgetsEffect.of(null) });
+}
 
 const focusDimCompartment = new Compartment();
 const searchHighlightCompartment = new Compartment();
@@ -173,6 +182,7 @@ export function createProsaEditor({
   initialContent = "",
   blockWidgetRegistry = null,
   cardContext = null,
+  mathConfig = null,
   showInvisibleChars = false,
   getTypographyChars = null,
   onChange,
@@ -337,6 +347,9 @@ export function createProsaEditor({
   }
   if (cardContext) {
     extensions.push(createInteractiveCardsExtension(cardContext));
+  }
+  if (mathConfig) {
+    extensions.push(createMathWidgetsExtension(mathConfig));
   }
 
   const state = EditorState.create({

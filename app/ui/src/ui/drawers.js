@@ -192,6 +192,13 @@ export function setupDrawers({ onCloseFocus } = {}) {
     pin: document.getElementById("pin-export"),
   });
   bindPanel({
+    id: "workshops",
+    side: "right",
+    tab: document.getElementById("tab-workshops"),
+    drawer: document.getElementById("drawer-workshops"),
+    pin: document.getElementById("pin-workshops"),
+  });
+  bindPanel({
     id: "atmosphere",
     side: "right",
     tab: document.getElementById("tab-atmosphere"),
