@@ -13,3 +13,6 @@ typst-layout = "0.15.1"
 typst-pdf = "0.15.1"
 typst-svg = "0.15.1"
 typst-kit = { version = "0.15.1", features = ["datetime", "embedded-fonts", "scan-fonts"] }
+
+[dev-dependencies]
+hayagriva = "0.10"

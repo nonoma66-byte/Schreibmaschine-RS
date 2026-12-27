@@ -186,6 +186,13 @@ export function setupDrawers({ onCloseFocus, onDrawerToggle } = {}) {
     pin: document.getElementById("pin-notes"),
   });
   bindPanel({
+    id: "sources",
+    side: "left",
+    tab: document.getElementById("tab-sources"),
+    drawer: document.getElementById("drawer-sources"),
+    pin: document.getElementById("pin-sources"),
+  });
+  bindPanel({
     id: "export",
     side: "left",
     tab: document.getElementById("tab-export"),

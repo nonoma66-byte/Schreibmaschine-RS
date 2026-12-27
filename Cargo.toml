@@ -6,3 +6,6 @@ members = [
     "app/src-tauri",
 ]
 resolver = "2"
+
+[profile.dev]
+debug = "line-tables-only"

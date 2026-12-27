@@ -52,6 +52,8 @@ export function setupEditorContextMenu({
   onInsertFootnote,
   onInsertAnker,
   onInsertInfobox,
+  onImportSelectionToSources,
+  onOpenSources,
   notify,
 }) {
   let menuEl = null;
@@ -229,8 +231,15 @@ export function setupEditorContextMenu({
     addItem(menu, "Markieren", () => insertCorrectionMark(view, "mark"), { hint: "#mark" });
     addItem(menu, "Notiz / Blase", () => insertCorrectionMark(view, "notiz"), { hint: "#notiz" });
 
-    // 3b. Buch & Satz (Spec 013)
-    if (onInsertRegister || onInsertFootnote || onInsertAnker || onInsertInfobox) {
+    // 3b. Buch & Satz (Spec 013–015)
+    if (
+      onInsertRegister ||
+      onInsertFootnote ||
+      onInsertAnker ||
+      onInsertInfobox ||
+      onOpenSources ||
+      (onImportSelectionToSources && !main.empty)
+    ) {
       addSep(menu);
       addSectionLabel(menu, "Buch & Satz");
       if (onInsertFootnote) {
@@ -244,6 +253,12 @@ export function setupEditorContextMenu({
       }
       if (onInsertInfobox) {
         addItem(menu, "Infobox einfügen", () => onInsertInfobox(), { hint: "#infobox" });
+      }
+      if (onImportSelectionToSources && !main.empty) {
+        addItem(menu, "In Quellen-Werkstatt einlesen", () => onImportSelectionToSources(), { hint: "BibTeX" });
+      }
+      if (onOpenSources) {
+        addItem(menu, "Quellen-Werkstatt öffnen", () => onOpenSources(), { hint: "literatur.bib" });
       }
     }
 

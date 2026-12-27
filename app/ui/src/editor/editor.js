@@ -3,6 +3,10 @@ import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap } from "@codemirror/view";
 
 import {
+  createBibCitationsExtension,
+  setEditorBibEntries,
+} from "./bibCitations.js";
+import {
   createBlockWidgetsExtension,
   refreshBlockWidgetsEffect,
 } from "./blockWidgets.js";
@@ -38,7 +42,7 @@ import {
 import { livePreviewPlugin } from "./livePreview.js";
 import { createWhitelistPasteExtension, pastePlainText } from "./whitelistPaste.js";
 
-export { setShowInvisibleChars };
+export { setEditorBibEntries, setShowInvisibleChars };
 
 export function setSpellErrors(view, issues) {
   if (!view) return;
@@ -250,6 +254,7 @@ export function createProsaEditor({
   getSmartQuotesConfig = null,
   onOpenFootnoteApparatus = null,
   getTaxoTitleById = null,
+  getBibPreviewFn = null,
   onChange,
   onSave,
   onOpen,
@@ -406,6 +411,7 @@ export function createProsaEditor({
     createQuoteAndCommaDecorationsExtension(),
     createSmartQuotesExtension({ getConfig: getSmartQuotesConfig }),
     createBookProsaExtension({ onOpenApparatus: onOpenFootnoteApparatus, getTaxoTitleById }),
+    createBibCitationsExtension({ getPreviewFn: getBibPreviewFn }),
     createWhitelistPasteExtension({ onLargeTablePaste }),
     keyStrokeHandler,
     updateListener,

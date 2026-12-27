@@ -84,11 +84,11 @@ Für eingesandte Beiträge mit manuell getipptem Literaturverzeichnis oder reine
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **BibTeX-Editor:** Formular-Masken (inkl. `shorttitle` & Archivalien), verlustfreier Formular↔Rohtext-Umschalter, Zitierschlüssel-Generator, Live-CSL-Vorschau via `hayagriva` und Direkt-Zitieren funktionieren zuverlässig.
-- [ ] **Hausstile & Tests:** `stadtarchiv.csl` und `stadtarchiv_lang.csl` (inkl. `manuscript`-Zweig) liegen in `assets/csl/` und bestehen alle `hayagriva`-Referenztests (`cargo test`).
-- [ ] **SSRF-Schutz:** Unit-Tests belegen, dass Nicht-HTTP(S)-Schemata, Loopback-/LAN-/Link-Local-IPs (auch nach Redirects) blockiert und Tracking-Parameter aus URLs entfernt werden; Web-URLs erzeugen stets `@online` mit `urldate`.
-- [ ] **Literaturverzeichnis-/Fußnoten-Assistent:** Übernimmt manuelle Literaturlisten in `literatur.bib` und ersetzt passende Fußnoten-Verweise interaktiv ohne Blindflug (mit 1 Undo-Schritt).
-- [ ] **Quellen-Radar & `bib_hygiene`:** Zeigt Verwendungen pro Kapitel, warnt vor Dubletten/toten `@`-Verweisen, aktualisiert `@`-Autocomplete sofort nach dem Speichern und liefert wiederverwendbare Befunde für `preflight.rs` (Spec 017).
+- [x] **BibTeX-Editor:** Formular-Masken (inkl. `shorttitle` & Archivalien), verlustfreier Formular↔Rohtext-Umschalter, Zitierschlüssel-Generator, Live-CSL-Vorschau via `hayagriva` und Direkt-Zitieren funktionieren zuverlässig.
+- [x] **Hausstile & Tests:** `stadtarchiv.csl` und `stadtarchiv_lang.csl` (inkl. `manuscript`-Zweig) liegen in `assets/csl/` und bestehen alle `hayagriva`-Referenztests (`cargo test`).
+- [x] **SSRF-Schutz:** Unit-Tests belegen, dass Nicht-HTTP(S)-Schemata, Loopback-/LAN-/Link-Local-IPs (auch nach Redirects) blockiert und Tracking-Parameter aus URLs entfernt werden; Web-URLs erzeugen stets `@online` mit `urldate`.
+- [x] **Literaturverzeichnis-/Fußnoten-Assistent:** Übernimmt manuelle Literaturlisten in `literatur.bib` und ersetzt passende Fußnoten-Verweise interaktiv ohne Blindflug (mit 1 Undo-Schritt).
+- [x] **Quellen-Radar & `bib_hygiene`:** Zeigt Verwendungen pro Kapitel, warnt vor Dubletten/toten `@`-Verweisen, aktualisiert `@`-Autocomplete sofort nach dem Speichern und liefert wiederverwendbare Befunde für `preflight.rs` (Spec 017).
 
 ---
 

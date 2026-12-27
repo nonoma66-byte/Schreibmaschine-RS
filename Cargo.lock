@@ -5013,6 +5013,7 @@ dependencies = [
  "citationberg",
  "hayagriva",
  "regex",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",
@@ -5020,6 +5021,7 @@ dependencies = [
  "taxo",
  "thiserror 2.0.23",
  "toml 0.8.23",
+ "url",
  "zip",
 ]
 
@@ -5027,6 +5029,7 @@ dependencies = [
 name = "sm-typst"
 version = "0.5.0-beta.1"
 dependencies = [
+ "hayagriva",
  "serde_json",
  "sm-core",
  "typst",

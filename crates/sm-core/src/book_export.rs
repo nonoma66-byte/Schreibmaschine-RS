@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use citationberg::{FontStyle, FontVariant, FontWeight, IndependentStyle, LocaleCode, Style, VerticalAlign};
 use hayagriva::archive::{locales as hayagriva_locales, ArchivedStyle};
 use hayagriva::citationberg;
-use hayagriva::io::{from_biblatex_str, from_yaml_str};
+use hayagriva::io::from_yaml_str;
 use hayagriva::{
     BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, ElemChild,
     ElemChildren, Library,
@@ -316,14 +316,7 @@ pub fn load_bib_library(bib_path: &Path) -> Result<Library, CoreError> {
     if ext == "yml" || ext == "yaml" {
         from_yaml_str(clean).map_err(|e| CoreError::InvalidPath(format!("YAML-Literaturfehler: {e}")))
     } else {
-        from_biblatex_str(clean).map_err(|errs| {
-            let msg = errs
-                .iter()
-                .map(|e| e.to_string())
-                .collect::<Vec<_>>()
-                .join("; ");
-            CoreError::InvalidPath(format!("BibLaTeX-Fehler in '{}': {msg}", bib_path.display()))
-        })
+        crate::bib::parse_bib_library_enriched(clean)
     }
 }
 
@@ -472,6 +465,8 @@ pub fn list_available_csl_styles(resolver: &ResourceResolver) -> Vec<String> {
         }
     }
     for builtin in [
+        "stadtarchiv.csl",
+        "stadtarchiv_lang.csl",
         "din-1505-2.csl",
         "apa.csl",
         "chicago-author-date.csl",
@@ -858,22 +853,38 @@ pub fn prepare_book_export(
     if !bib_file_trimmed.is_empty() {
         if let Ok(abs_bib) = loaded.resolve_project_file(bib_file_trimmed) {
             if abs_bib.is_file() {
-                match fs::read(&abs_bib) {
-                    Ok(bytes) => {
-                        let ext = abs_bib
-                            .extension()
-                            .and_then(|e| e.to_str())
-                            .unwrap_or("bib")
-                            .to_ascii_lowercase();
-                        let rel_bib = format!("{STAGED_BIB_DIR}/literatur.{ext}");
-                        extra_assets.insert(rel_bib.clone(), bytes);
-                        staged_bib_path = format!("/{rel_bib}");
-                    }
-                    Err(e) => warnings.push(format!("Bibliografie nicht lesbar: {e}")),
-                }
                 match load_bib_library(&abs_bib) {
                     Ok(lib) => bib_library = Some(lib),
                     Err(e) => warnings.push(format!("Kapitel-Bibliografie übersprungen: {e}")),
+                }
+                let ext = abs_bib
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("bib")
+                    .to_ascii_lowercase();
+                let use_enriched_yaml = ext != "yml"
+                    && ext != "yaml"
+                    && bib_library
+                        .as_ref()
+                        .is_some_and(crate::bib::library_has_enriched_manuscripts);
+                if use_enriched_yaml {
+                    if let Some(ref lib) = bib_library {
+                        if let Ok(yaml) = hayagriva::io::to_yaml_str(lib) {
+                            let rel_bib = format!("{STAGED_BIB_DIR}/literatur.yml");
+                            extra_assets.insert(rel_bib.clone(), yaml.into_bytes());
+                            staged_bib_path = format!("/{rel_bib}");
+                        }
+                    }
+                }
+                if staged_bib_path.is_empty() {
+                    match fs::read(&abs_bib) {
+                        Ok(bytes) => {
+                            let rel_bib = format!("{STAGED_BIB_DIR}/literatur.{ext}");
+                            extra_assets.insert(rel_bib.clone(), bytes);
+                            staged_bib_path = format!("/{rel_bib}");
+                        }
+                        Err(e) => warnings.push(format!("Bibliografie nicht lesbar: {e}")),
+                    }
                 }
             }
         }

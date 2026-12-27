@@ -112,6 +112,16 @@
         Notizkasten
       </button>
       <button
+        id="tab-sources"
+        class="edge-tab edge-tab-left"
+        type="button"
+        aria-controls="drawer-sources"
+        aria-expanded="false"
+        title="Quellen-Werkstatt (literatur.bib & Zitierstile)"
+      >
+        Quellen
+      </button>
+      <button
         id="tab-export"
         class="edge-tab edge-tab-left"
         type="button"
@@ -1424,6 +1434,136 @@
           <button id="taxo-btn-delete" class="btn btn-danger sm-btn" type="button" style="margin-right: auto;">Löschen</button>
           <button id="taxo-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
           <button id="taxo-btn-save" class="btn btn-primary sm-btn" type="button">Speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Linker Overlay-Drawer: Quellen-Werkstatt (Spec 015) -->
+    <aside
+      id="drawer-sources"
+      class="drawer sm-drawer drawer-left"
+      aria-label="Quellen-Werkstatt"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Quellen</h2>
+        <div style="display: flex; gap: 4px; align-items: center;">
+          <button id="sources-btn-max" class="pin-btn" type="button" title="Maximieren / Verkleinern">⤢</button>
+          <button
+            id="pin-sources"
+            class="pin-btn"
+            type="button"
+            aria-pressed="false"
+            title="Panel anpinnen"
+          >
+            Pin
+          </button>
+        </div>
+      </div>
+
+      <section class="drawer-section">
+        <div class="sources-toolbar">
+          <button id="sources-btn-new" class="btn btn-primary sm-btn" type="button">+ Quelle</button>
+          <button id="sources-btn-fetch" class="btn sm-btn" type="button" title="URL / DOI / ISBN abrufen (Opt-in)">Abrufen…</button>
+          <button id="sources-btn-assistant" class="btn sm-btn" type="button" title="Fließtext-Literaturverzeichnis &amp; Fußnoten → BibTeX">Assistent</button>
+        </div>
+        <label class="field-label" for="sources-csl-select" style="margin-top: 8px;">Zitierstil (.csl)</label>
+        <select id="sources-csl-select" class="field-control"></select>
+        <input id="sources-search" class="field-control" type="search" placeholder="Autor, Titel, Schlüssel, Signatur…" style="margin-top: 6px;" />
+        <div class="sources-filter-pills">
+          <button type="button" class="sm-card-btn is-active" data-sources-filter="all">Alle</button>
+          <button type="button" class="sm-card-btn" data-sources-filter="cited">Zitiert</button>
+          <button type="button" class="sm-card-btn" data-sources-filter="unused">Ungenutzt</button>
+          <button type="button" class="sm-card-btn" data-sources-filter="incomplete">Unvollständig</button>
+        </div>
+        <div id="sources-hygiene" class="sources-hygiene" hidden></div>
+      </section>
+
+      <section class="drawer-section drawer-grow" style="display: flex; flex-direction: column; gap: 8px; min-height: 0;">
+        <ul id="sources-list" class="taxo-list" style="flex: 1 1 auto; overflow-y: auto; min-height: 80px;"></ul>
+        <div id="sources-preview" class="taxo-preview" hidden></div>
+      </section>
+    </aside>
+
+    <!-- Quellen-Werkstatt Editor-Modal (Formular ↔ Rohtext, Spec 015) -->
+    <div id="sources-editor-backdrop" class="csv-modal-backdrop" hidden>
+      <div id="sources-editor-modal" class="csv-modal sm-modal sources-editor-modal" role="dialog" aria-modal="true" aria-labelledby="src-editor-title">
+        <div class="csv-modal-header">
+          <h2 id="src-editor-title" class="drawer-title">Neue Quelle</h2>
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <button id="src-mode-form" class="sm-card-btn is-active" type="button">Formular</button>
+            <button id="src-mode-raw" class="sm-card-btn" type="button">Rohtext</button>
+            <button id="src-btn-maximize" class="pin-btn sm-btn" type="button" title="Maximieren / Verkleinern">⤢</button>
+            <button id="src-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+          </div>
+        </div>
+        <div class="src-fetch-bar">
+          <select id="src-fetch-kind" class="field-control" style="width: auto; min-width: 82px;">
+            <option value="auto">Auto</option>
+            <option value="url">URL</option>
+            <option value="doi">DOI</option>
+            <option value="isbn">ISBN</option>
+          </select>
+          <input id="src-fetch-input" class="field-control" type="text" placeholder="https://…, 10.xxxx/… oder ISBN-13" />
+          <button id="src-btn-fetch" class="btn sm-btn" type="button">Abrufen</button>
+          <button id="src-btn-paste-bib" class="btn sm-btn" type="button" title="BibTeX aus Zwischenablage einfügen">BibTeX</button>
+        </div>
+        <div id="src-fetch-status" class="field-hint src-fetch-status" hidden></div>
+        <div id="src-pane-form" class="src-editor-form">
+          <div id="src-form-fields" class="src-form-fields"></div>
+        </div>
+        <div id="src-pane-raw" class="taxo-editor-raw" hidden>
+          <textarea id="src-raw-input" class="field-control taxo-raw-textarea" spellcheck="false"></textarea>
+        </div>
+        <div class="src-csl-preview-wrap">
+          <div class="section-label">Live-CSL-Vorschau (hayagriva)</div>
+          <div id="src-csl-preview" class="src-csl-preview"></div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="src-btn-delete" class="btn btn-danger sm-btn" type="button" style="margin-right: auto;">Löschen</button>
+          <button id="src-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
+          <button id="src-btn-save" class="btn btn-primary sm-btn" type="button">Speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3-Schritt-Assistent: Fließtext-Literatur & Fußnoten → BibTeX (Spec 015) -->
+    <div id="bib-assistant-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal bib-assistant-modal" role="dialog" aria-modal="true" aria-labelledby="bib-ass-title">
+        <div class="csv-modal-header">
+          <h2 id="bib-ass-title" class="drawer-title">Literatur &amp; Fußnoten → BibTeX</h2>
+          <button id="bib-ass-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="bib-ass-steps">
+          <button type="button" class="sm-card-btn is-active" data-bib-ass-step="1">1. Einlesen</button>
+          <button type="button" class="sm-card-btn" data-bib-ass-step="2">2. Prüfen &amp; übernehmen</button>
+          <button type="button" class="sm-card-btn" data-bib-ass-step="3">3. Fußnoten → Bib</button>
+        </div>
+        <div id="bib-ass-pane-1" class="bib-ass-pane">
+          <p class="field-hint">Markiere ein manuelles Literaturverzeichnis im Text oder lass den Abschnitt <code>== Literatur</code> / <code>== Quellen</code> automatisch erkennen.</p>
+          <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+            <button id="bib-ass-btn-detect" class="btn sm-btn" type="button">Abschnitt erkennen</button>
+            <button id="bib-ass-btn-parse" class="btn btn-primary sm-btn" type="button">In Quellen-Werkstatt einlesen</button>
+          </div>
+          <textarea id="bib-ass-raw" class="field-control bib-ass-textarea" placeholder="Hier manuell getippte Literaturliste einfügen…"></textarea>
+        </div>
+        <div id="bib-ass-pane-2" class="bib-ass-pane" hidden>
+          <div id="bib-ass-candidates" class="bib-ass-list"></div>
+          <div style="display: flex; gap: 6px; margin-top: 8px;">
+            <button id="bib-ass-btn-import" class="btn btn-primary sm-btn" type="button">Ausgewählte in literatur.bib übernehmen</button>
+          </div>
+        </div>
+        <div id="bib-ass-pane-3" class="bib-ass-pane" hidden>
+          <p class="field-hint">Bestätige jeden Treffer einzeln. Alle bestätigten Ersetzungen werden in einem einzigen <code>Strg+Z</code>-Schritt ausgeführt.</p>
+          <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+            <button id="bib-ass-btn-scan-fn" class="btn sm-btn" type="button">Fußnoten neu scannen</button>
+            <button id="bib-ass-btn-apply-fn" class="btn btn-primary sm-btn" type="button">Bestätigte ersetzen</button>
+            <button id="bib-ass-btn-remove-manual" class="btn btn-danger sm-btn" type="button" hidden>Alte Literaturliste entfernen</button>
+          </div>
+          <div id="bib-ass-fn-list" class="bib-ass-list"></div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="bib-ass-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
         </div>
       </div>
     </div>

@@ -59,6 +59,7 @@
       "../../assets/sounds": "assets/sounds",
       "../../assets/splash": "assets/splash",
       "../../assets/dicts": "assets/dicts",
+      "../../assets/csl": "assets/csl",
       "../../assets/resources.toml": "assets/resources.toml"
     }
   }

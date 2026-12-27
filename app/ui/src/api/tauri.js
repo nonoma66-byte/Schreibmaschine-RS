@@ -523,3 +523,55 @@ export async function pickLegacyYamlFile() {
   });
   return typeof selected === "string" ? selected : null;
 }
+
+// =============================================================================
+// Spec 015: Quellen-Werkstatt (literatur.bib, CSL-Vorschau, SSRF-Abruf, Assistent)
+// =============================================================================
+
+export async function bibList(projectDir, bibFile = null) {
+  return invoke("bib_list", { projectDir, bibFile });
+}
+
+export async function bibSaveEntry(projectDir, entry, { bibFile = null, originalKey = null } = {}) {
+  return invoke("bib_save_entry", { projectDir, bibFile, originalKey, entry });
+}
+
+export async function bibSaveRaw(projectDir, rawBlock, { bibFile = null, originalKey = null } = {}) {
+  return invoke("bib_save_raw", { projectDir, bibFile, originalKey, rawBlock });
+}
+
+export async function bibDeleteEntry(projectDir, key, bibFile = null) {
+  return invoke("bib_delete_entry", { projectDir, bibFile, key });
+}
+
+export async function bibGenerateKey({ author = "", year = "", title = "", existingKeys = [] }) {
+  return invoke("bib_generate_key", { author, year, title, existingKeys });
+}
+
+export async function bibPreviewCsl({ projectDir = null, cslName = null, lang = "de", rawBlock = null, entry = null }) {
+  return invoke("bib_preview_csl", { projectDir, cslName, lang, rawBlock, entry });
+}
+
+export async function bibScanRadar({ projectDir, bibFile = null, manifestPath = null, activeFile = null, activeContent = null }) {
+  return invoke("bib_scan_radar", { projectDir, bibFile, manifestPath, activeFile, activeContent });
+}
+
+export async function bibFetchSource(projectDir, kind, query, bibFile = null) {
+  return invoke("bib_fetch_source", { projectDir, bibFile, kind, query });
+}
+
+export async function bibImportClipboard(projectDir, rawText, bibFile = null) {
+  return invoke("bib_import_clipboard", { projectDir, bibFile, rawText });
+}
+
+export async function bibParseManualList(projectDir, rawText, bibFile = null) {
+  return invoke("bib_parse_manual_list", { projectDir, bibFile, rawText });
+}
+
+export async function bibDetectManualSection(content) {
+  return invoke("bib_detect_manual_section", { content });
+}
+
+export async function bibScanFootnoteMatches(projectDir, content, bibFile = null) {
+  return invoke("bib_scan_footnote_matches", { projectDir, bibFile, content });
+}

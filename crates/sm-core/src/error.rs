@@ -26,6 +26,9 @@ pub enum CoreError {
     #[error("Ungültiger Pfad: {0}")]
     InvalidPath(String),
 
+    #[error("{0}")]
+    Fetch(String),
+
     #[error("Preset nicht gefunden: {0}")]
     PresetNotFound(String),
 

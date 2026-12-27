@@ -15,6 +15,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
     add_book_block as core_add_book_block, add_project_chapter, add_word_to_file,
+    delete_bib_entry as core_delete_bib_entry, detect_manual_bib_section,
+    fetch_source as core_fetch_source, generate_citation_key, import_bibtex_clipboard,
+    load_bib_entries as core_load_bib_entries, parse_manual_bibliography,
+    render_entry_csl_preview, resolve_csl_file_and_style, run_bib_hygiene, scan_bib_radar,
+    scan_footnote_citation_matches, serialize_bib_entry,
+    upsert_bib_entry as core_upsert_bib_entry, upsert_bib_raw as core_upsert_bib_raw,
+    BibEntry, BibFetchResult, BibHygieneReport, BibPreviewResult, BibRadarHit,
+    FootnoteMatchCandidate, ManualBibSection, ParsedReferenceCandidate,
     analyze_commas as core_analyze_commas, analyze_microtypography as core_analyze_microtypography,
     analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
     apply_hyphenation_exceptions, apply_project_quote_conversion, build_chapter_context,
@@ -2343,4 +2351,223 @@ pub fn get_lock_key_states() -> LockKeyStatesDto {
             num_lock: false,
         }
     }
+}
+
+// =============================================================================
+// Spec 015: Quellen-Werkstatt (literatur.bib, CSL-Vorschau, SSRF-Abruf, Assistent)
+// =============================================================================
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BibRadarDto {
+    pub hits: Vec<BibRadarHit>,
+    pub hygiene: BibHygieneReport,
+}
+
+fn collect_chapters_for_bib(
+    manifest_path: Option<&str>,
+    active_file: Option<&str>,
+    active_content: Option<&str>,
+) -> Vec<(String, String, String)> {
+    let mut chapters: Vec<(String, String, String)> = Vec::new();
+    let norm_active = active_file.map(|s| s.replace('\\', "/"));
+
+    if let Some(mp) = manifest_path.filter(|s| !s.trim().is_empty()) {
+        if let Ok(loaded) = load_project(PathBuf::from(mp).as_path()) {
+            for blk in loaded.manifest.effective_book() {
+                if !blk.include_in_export || blk.block_type != "chapter" {
+                    continue;
+                }
+                if let Some(ref rel) = blk.file {
+                    if let Ok(abs) = loaded.resolve_project_file(rel) {
+                        let abs_str = abs.to_string_lossy().into_owned();
+                        let norm_abs = abs_str.replace('\\', "/");
+                        let text = if norm_active.as_deref() == Some(norm_abs.as_str()) {
+                            active_content.unwrap_or("").to_string()
+                        } else if abs.is_file() {
+                            read_manuscript(&abs).unwrap_or_default()
+                        } else {
+                            continue;
+                        };
+                        chapters.push((abs_str, blk.title.clone(), text));
+                    }
+                }
+            }
+        }
+    }
+
+    if chapters.is_empty() {
+        if let (Some(af), Some(ac)) = (active_file, active_content) {
+            if !ac.is_empty() {
+                let title = Path::new(af)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Dokument")
+                    .to_string();
+                chapters.push((af.to_string(), title, ac.to_string()));
+            }
+        }
+    }
+
+    chapters
+}
+
+#[tauri::command]
+pub fn bib_list(project_dir: String, bib_file: Option<String>) -> Result<Vec<BibEntry>, String> {
+    core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_save_entry(
+    project_dir: String,
+    bib_file: Option<String>,
+    original_key: Option<String>,
+    entry: BibEntry,
+) -> Result<BibEntry, String> {
+    core_upsert_bib_entry(
+        Path::new(&project_dir),
+        bib_file.as_deref(),
+        original_key.as_deref(),
+        &entry,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_save_raw(
+    project_dir: String,
+    bib_file: Option<String>,
+    original_key: Option<String>,
+    raw_block: String,
+) -> Result<BibEntry, String> {
+    core_upsert_bib_raw(
+        Path::new(&project_dir),
+        bib_file.as_deref(),
+        original_key.as_deref(),
+        &raw_block,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_delete_entry(
+    project_dir: String,
+    bib_file: Option<String>,
+    key: String,
+) -> Result<bool, String> {
+    core_delete_bib_entry(Path::new(&project_dir), bib_file.as_deref(), &key)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_generate_key(
+    author: String,
+    year: String,
+    title: String,
+    existing_keys: Vec<String>,
+) -> String {
+    generate_citation_key(&author, &year, &title, &existing_keys)
+}
+
+#[tauri::command]
+pub fn bib_preview_csl(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+    csl_name: Option<String>,
+    lang: Option<String>,
+    raw_block: Option<String>,
+    entry: Option<BibEntry>,
+) -> Result<BibPreviewResult, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    let proj_path = project_dir.as_deref().map(Path::new);
+    let (_path, style, label) = resolve_csl_file_and_style(
+        &resolver,
+        proj_path,
+        csl_name.as_deref().unwrap_or("stadtarchiv.csl"),
+    )
+    .map_err(|e| e.to_string())?;
+    let block = match raw_block.filter(|s| !s.trim().is_empty()) {
+        Some(r) => r,
+        None => match entry {
+            Some(e) => serialize_bib_entry(&e),
+            None => return Err("Kein Eintrag für die Vorschau übergeben.".to_string()),
+        },
+    };
+    Ok(render_entry_csl_preview(
+        &block,
+        &style,
+        &label,
+        lang.as_deref().unwrap_or("de"),
+    ))
+}
+
+#[tauri::command]
+pub fn bib_scan_radar(
+    project_dir: String,
+    bib_file: Option<String>,
+    manifest_path: Option<String>,
+    active_file: Option<String>,
+    active_content: Option<String>,
+) -> Result<BibRadarDto, String> {
+    let entries = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
+        .map_err(|e| e.to_string())?;
+    let chapters = collect_chapters_for_bib(
+        manifest_path.as_deref(),
+        active_file.as_deref(),
+        active_content.as_deref(),
+    );
+    let hits = scan_bib_radar(&chapters);
+    let hygiene = run_bib_hygiene(&entries, &chapters);
+    Ok(BibRadarDto { hits, hygiene })
+}
+
+#[tauri::command]
+pub async fn bib_fetch_source(
+    project_dir: String,
+    bib_file: Option<String>,
+    kind: String,
+    query: String,
+) -> Result<BibFetchResult, String> {
+    let existing = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
+        .unwrap_or_default();
+    core_fetch_source(&kind, &query, &existing)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_import_clipboard(
+    project_dir: String,
+    bib_file: Option<String>,
+    raw_text: String,
+) -> Result<Vec<ParsedReferenceCandidate>, String> {
+    let existing = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
+        .unwrap_or_default();
+    import_bibtex_clipboard(&raw_text, &existing).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bib_parse_manual_list(
+    project_dir: String,
+    bib_file: Option<String>,
+    raw_text: String,
+) -> Result<Vec<ParsedReferenceCandidate>, String> {
+    let existing = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
+        .unwrap_or_default();
+    Ok(parse_manual_bibliography(&raw_text, &existing))
+}
+
+#[tauri::command]
+pub fn bib_detect_manual_section(content: String) -> Option<ManualBibSection> {
+    detect_manual_bib_section(&content)
+}
+
+#[tauri::command]
+pub fn bib_scan_footnote_matches(
+    project_dir: String,
+    bib_file: Option<String>,
+    content: String,
+) -> Result<Vec<FootnoteMatchCandidate>, String> {
+    let existing = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
+        .unwrap_or_default();
+    Ok(scan_footnote_citation_matches(&content, &existing))
 }

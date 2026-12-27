@@ -1,4 +1,7 @@
 pub mod archive;
+pub mod bib;
+pub mod bib_fetch;
+pub mod bib_hygiene;
 pub mod book_export;
 pub mod comma_check;
 pub mod compiler;
@@ -27,6 +30,25 @@ pub mod vocabulary;
 pub use archive::{
     create_zip_from_dir, export_project_zip, extract_single_file_safe, extract_zip_safe,
     import_project_zip, list_zip_entries, ZipSummary,
+};
+pub use bib::{
+    collect_bib_keys, delete_bib_entry, detect_manual_bib_section, find_duplicate_in_entries,
+    generate_citation_key, import_bibtex_clipboard, library_has_enriched_manuscripts,
+    load_bib_entries, normalize_latex_umlauts, parse_bib_entries, parse_bib_library_enriched,
+    parse_manual_bibliography, render_entry_csl_preview, resolve_bib_path, scan_bib_radar,
+    scan_footnote_citation_matches, serialize_bib_entry, upsert_bib_entry, upsert_bib_raw,
+    BibEntry, BibPreviewResult, BibRadarHit, FootnoteMatchCandidate, ManualBibSection,
+    ParsedReferenceCandidate, DEFAULT_BIB_FILE,
+};
+pub use bib_fetch::{
+    extract_html_metadata_to_bib, fetch_doi, fetch_isbn, fetch_source, fetch_url,
+    follow_redirects_with_policy, is_blocked_ip, is_valid_isbn_checksum, parse_dc_xml_to_bib,
+    safe_http_get, sanitize_url, validate_and_resolve_public_url, validate_url_scheme_only,
+    BibFetchResult, FETCH_TIMEOUT_SECS, MAX_REDIRECT_HOPS, MAX_RESPONSE_BYTES,
+};
+pub use bib_hygiene::{
+    run_bib_hygiene, run_project_bib_hygiene, BibHygieneFinding, BibHygieneKind, BibHygieneReport,
+    BibHygieneSeverity,
 };
 pub use book_export::{
     apply_hyphenation_exceptions, build_authors_index, derive_author_sort_key, extract_cited_keys,

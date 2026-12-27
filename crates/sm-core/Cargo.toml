@@ -21,4 +21,6 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 spellbook = "0.4"
 hayagriva = "0.10"
 citationberg = "0.7"
+url = "2"
+reqwest = "0.13"
 taxo = { path = "../../../TaxoLang", optional = true }

@@ -13,6 +13,18 @@ import {
   audioListProfiles,
   audioTriggerKey,
   audioTriggerUiClick,
+  bibDeleteEntry,
+  bibDetectManualSection,
+  bibFetchSource,
+  bibGenerateKey,
+  bibImportClipboard,
+  bibList,
+  bibParseManualList,
+  bibPreviewCsl,
+  bibSaveEntry,
+  bibSaveRaw,
+  bibScanFootnoteMatches,
+  bibScanRadar,
   closeSplashscreen,
   convertProjectQuotes,
   createProjectFolder,
@@ -109,6 +121,7 @@ import {
   refreshMathWidgets,
   replaceEditorContent,
   setEditorFocusDimming,
+  setEditorBibEntries,
   setFootnoteOffset,
   setShowInvisibleChars,
   toggleInlineWrap,
@@ -153,6 +166,9 @@ import { setupResourcesModal } from "./ui/resourcesModal.js";
 import { setupRuler } from "./ui/ruler.js";
 import { setupSnapshotsModal } from "./ui/snapshotsModal.js";
 import { setupTableModal } from "./ui/tableModal.js";
+import { setupBibAssistantModal } from "./ui/bibAssistantModal.js";
+import { setupSourcesDrawer } from "./ui/sourcesDrawer.js";
+import { setupSourcesEditorModal } from "./ui/sourcesEditorModal.js";
 import { setupTaxoDrawer } from "./ui/taxoDrawer.js";
 import { setupTaxoEditorModal } from "./ui/taxoEditorModal.js";
 import { renderThemeGallery } from "./ui/themeGallery.js";
@@ -269,6 +285,9 @@ let footnoteApparatus = null;
 let notesDrawer = null;
 let taxoDrawer = null;
 let taxoEditorModal = null;
+let sourcesDrawer = null;
+let sourcesEditorModal = null;
+let bibAssistantModal = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
@@ -1541,9 +1560,11 @@ async function handleOpenSpecificFile(path, { checkDirty = false, clearProject =
     updateProjectFootnoteOffset();
     footnoteApparatus?.render();
     taxoDrawer?.scheduleRadar();
+    sourcesDrawer?.scheduleRadar();
     if (clearProject) {
       notesDrawer?.refresh();
       taxoDrawer?.refresh();
+      sourcesDrawer?.refresh();
     }
     lektoratDrawer?.refreshDocument();
     if (!state.project) {
@@ -1599,6 +1620,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
     updateProjectFootnoteOffset();
     notesDrawer?.refresh();
     taxoDrawer?.refresh();
+    sourcesDrawer?.refresh();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
     showToast(`Projekt geöffnet: ${project.meta.title}`);
@@ -2306,6 +2328,9 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.find", title: "Suchen", shortcut: "Mod-F", run: () => findBar?.open({ withReplace: false }) });
   pluginHost.registerCoreCommand({ id: "core.replace", title: "Suchen & Ersetzen", shortcut: "Mod-H", run: () => findBar?.open({ withReplace: true }) });
   pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizkasten öffnen", run: () => drawers.open("notes") });
+  pluginHost.registerCoreCommand({ id: "core.openSources", title: "Quellen-Werkstatt öffnen", run: () => drawers.open("sources") });
+  pluginHost.registerCoreCommand({ id: "core.newSource", title: "Quelle anlegen (BibTeX)", run: () => sourcesEditorModal?.open({ entry: null, isNew: true, existingKeys: (sourcesDrawer?.getEntries() || []).map((e) => e.key) }) });
+  pluginHost.registerCoreCommand({ id: "core.bibAssistant", title: "Literaturliste & Fußnoten → BibTeX", run: () => bibAssistantModal?.open() });
   pluginHost.registerCoreCommand({ id: "core.newTaxoCard", title: "TaxoLang: Neuen Zettel anlegen", run: () => taxoEditorModal?.open({ card: {}, profile: taxoDrawer?.getProfile(), cards: taxoDrawer?.getCards() || [], isNewCard: true }) });
   pluginHost.registerCoreCommand({ id: "core.insertAnker", title: "TaxoLang: Anker einfügen (#anker)", run: () => insertAtCursor(editorView, '#anker("")') });
   pluginHost.registerCoreCommand({ id: "core.insertInfobox", title: "TaxoLang: Infobox einfügen (#infobox)", run: () => insertBlockSnippet('#infobox(titel: "Hinweis")[\n  \n]') });
@@ -2591,6 +2616,7 @@ async function init() {
     getTypographyChars,
     onOpenFootnoteApparatus: (idx) => footnoteApparatus?.open(idx),
     getTaxoTitleById: (id) => taxoDrawer?.getTitleById(id) || "",
+    getBibPreviewFn: (entry) => sourcesDrawer?.getEntryPreview(entry) || Promise.resolve(null),
     getSmartQuotesConfig: () =>
       lektoratDrawer?.getSmartQuotesConfig?.() || {
         enabled: true,
@@ -2607,6 +2633,7 @@ async function init() {
       lektoratDrawer?.onDocChanged();
       footnoteApparatus?.onDocChanged();
       taxoDrawer?.scheduleRadar();
+      sourcesDrawer?.scheduleRadar();
       if (findBar?.isOpen()) findBar.refresh();
       if (docChangedTimer) clearTimeout(docChangedTimer);
       docChangedTimer = setTimeout(() => {
@@ -2753,6 +2780,129 @@ async function init() {
     notify: showToast,
   });
 
+  sourcesEditorModal = setupSourcesEditorModal({
+    api: {
+      bibGenerateKey,
+      bibPreviewCsl,
+      bibFetchSource,
+      bibImportClipboard,
+    },
+    getProjectDir: () => state.project?.root_dir || null,
+    getBibFile: () => state.project?.bibliography?.file || null,
+    getCslStyle: () => state.project?.bibliography?.csl || "stadtarchiv.csl",
+    getProjectLang: () => state.project?.meta?.lang || "de",
+    onSaveEntry: async (originalKey, entry) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      const saved = await bibSaveEntry(dir, entry, {
+        bibFile: state.project?.bibliography?.file || null,
+        originalKey,
+      });
+      showToast(`Quelle gespeichert: @${saved.key}`);
+      await sourcesDrawer?.refresh();
+      sourcesDrawer?.selectKey(saved.key);
+    },
+    onSaveRaw: async (originalKey, rawBlock) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      const saved = await bibSaveRaw(dir, rawBlock, {
+        bibFile: state.project?.bibliography?.file || null,
+        originalKey,
+      });
+      showToast(`Quelle gespeichert: @${saved.key}`);
+      await sourcesDrawer?.refresh();
+      sourcesDrawer?.selectKey(saved.key);
+    },
+    onDeleteEntry: async (key) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      await bibDeleteEntry(dir, key, state.project?.bibliography?.file || null);
+      showToast(`Quelle entfernt: @${key}`);
+      await sourcesDrawer?.refresh();
+    },
+    notify: showToast,
+  });
+
+  bibAssistantModal = setupBibAssistantModal({
+    api: {
+      bibDetectManualSection,
+      bibParseManualList,
+      bibScanFootnoteMatches,
+    },
+    getProjectDir: () => state.project?.root_dir || null,
+    getBibFile: () => state.project?.bibliography?.file || null,
+    getEditorView: () => editorView,
+    onSaveEntry: async (originalKey, entry) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      await bibSaveEntry(dir, entry, {
+        bibFile: state.project?.bibliography?.file || null,
+        originalKey,
+      });
+    },
+    onEntriesUpdated: async () => {
+      await sourcesDrawer?.refresh();
+    },
+    notify: showToast,
+  });
+
+  sourcesDrawer = setupSourcesDrawer({
+    isTauriRuntime,
+    getProjectDir: () => state.project?.root_dir || null,
+    getBibFile: () => state.project?.bibliography?.file || null,
+    getManifestPath: () => state.project?.manifest_path || null,
+    getCslStyle: () => state.project?.bibliography?.csl || "stadtarchiv.csl",
+    getProjectLang: () => state.project?.meta?.lang || "de",
+    getActiveFile: () => state.filePath,
+    getActiveContent: () => editorView?.state.doc.toString() || "",
+    api: {
+      listCslStyles,
+      bibList,
+      bibPreviewCsl,
+      bibScanRadar,
+    },
+    openEditor: (opts) => sourcesEditorModal?.open(opts),
+    openAssistant: () => bibAssistantModal?.open(),
+    onSaveCslStyle: async (csl) => {
+      if (!state.project?.manifest_path || !isTauriRuntime()) return;
+      try {
+        state.project = await saveProjectSettings({
+          manifestPath: state.project.manifest_path,
+          bibliography: { csl },
+        });
+        const sel = document.getElementById("proj-bib-csl");
+        if (sel) sel.value = csl;
+        showToast(`Zitierstil gesetzt: ${csl}`);
+      } catch (err) {
+        showToast(`Zitierstil konnte nicht gespeichert werden: ${err}`, true);
+      }
+    },
+    onInsertAtCite: (entry) => {
+      insertAtCursor(editorView, `@${entry.key}`);
+      showToast(`Eingefügt: @${entry.key}`);
+    },
+    onInsertFullCite: (entry) => {
+      const snippet = `#cite(<${entry.key}>, supplement: [S. ])`;
+      insertAtCursor(editorView, snippet);
+      const pos = editorView.state.selection.main.head;
+      editorView.dispatch({ selection: { anchor: Math.max(0, pos - 2) } });
+      editorView.focus();
+    },
+    onJumpToHit: async (hit) => {
+      if (!hit?.file) return;
+      const normHit = hit.file.replace(/\\/g, "/");
+      const normCur = (state.filePath || "").replace(/\\/g, "/");
+      if (normHit && normHit !== normCur && isTauriRuntime()) {
+        await handleOpenSpecificFile(hit.file, { checkDirty: true });
+      }
+      jumpToEditorPos(editorView, hit.char_start, hit.char_end, { focus: true });
+    },
+    onEntriesChanged: (nextEntries) => {
+      setEditorBibEntries(editorView, nextEntries);
+    },
+    notify: showToast,
+  });
+
   resourcesModal = setupResourcesModal({
     notify: showToast,
     onChanged: () => lektoratDrawer?.onResourcesChanged(),
@@ -2835,6 +2985,8 @@ async function init() {
     onInsertFootnote: handleInsertFootnote,
     onInsertAnker: () => insertAtCursor(editorView, '#anker("")'),
     onInsertInfobox: () => insertBlockSnippet('#infobox(titel: "Hinweis")[\n  \n]'),
+    onImportSelectionToSources: () => bibAssistantModal?.open(),
+    onOpenSources: () => drawers.open("sources"),
     notify: showToast,
   });
 
@@ -3142,7 +3294,7 @@ async function init() {
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();
-    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), lektoratDrawer.init()]);
+    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), sourcesDrawer.refresh(), lektoratDrawer.init()]);
     lektoratDrawer.refreshDocument();
 
     report("Bereit zum Schreiben", 1.0);

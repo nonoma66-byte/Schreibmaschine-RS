@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0" default-locale="de-DE" demote-non-dropping-particle="sort-only">
+  <info>
+    <title>Stadtarchiv (Kurzbeleg)</title>
+    <id>https://schreibmaschine-rs.local/csl/stadtarchiv</id>
+    <category citation-format="note"/>
+    <category field="history"/>
+    <summary>Hausstil für landes- und stadtgeschichtliche Jahrbücher mit Kurzbelegen, Ebd. (wie Anm. X), Online-Abrufdatum und Archivalien-Zweig.</summary>
+    <updated>2026-12-27T00:00:00+00:00</updated>
+    <rights license="http://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</rights>
+  </info>
+
+  <locale xml:lang="de">
+    <terms>
+      <term name="ibid">Ebd.</term>
+      <term name="et-al">u.&#160;a.</term>
+      <term name="editor" form="short">Hrsg.</term>
+      <term name="page" form="short">S.</term>
+      <term name="in">in:</term>
+    </terms>
+  </locale>
+
+  <macro name="author-note">
+    <names variable="author">
+      <name delimiter=" / " et-al-min="4" et-al-use-first="1" initialize-with=". "/>
+      <substitute>
+        <names variable="editor">
+          <name delimiter=" / " et-al-min="4" et-al-use-first="1" initialize-with=". "/>
+          <label form="short" prefix=" (" suffix=")"/>
+        </names>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="author-bib">
+    <names variable="author">
+      <name name-as-sort-order="all" sort-separator=", " delimiter=" / " et-al-min="4" et-al-use-first="1"/>
+      <substitute>
+        <names variable="editor">
+          <name name-as-sort-order="all" sort-separator=", " delimiter=" / " et-al-min="4" et-al-use-first="1"/>
+          <label form="short" prefix=" (" suffix=")"/>
+        </names>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="author-sort">
+    <names variable="author">
+      <name name-as-sort-order="all" sort-separator=", " delimiter=" / "/>
+      <substitute>
+        <names variable="editor">
+          <name name-as-sort-order="all" sort-separator=", " delimiter=" / "/>
+        </names>
+        <text variable="archive"/>
+        <text variable="title"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="editor-container">
+    <names variable="editor">
+      <name delimiter=" / " et-al-min="4" et-al-use-first="1"/>
+      <label form="short" prefix=" (" suffix=")"/>
+    </names>
+  </macro>
+
+  <macro name="year-issued">
+    <date variable="issued">
+      <date-part name="year"/>
+    </date>
+  </macro>
+
+  <macro name="full-date-issued">
+    <date variable="issued">
+      <date-part name="day" form="numeric-leading-zeros" suffix="."/>
+      <date-part name="month" form="numeric-leading-zeros" suffix="."/>
+      <date-part name="year"/>
+    </date>
+  </macro>
+
+  <macro name="accessed-de">
+    <date variable="accessed" prefix=" (Abruf: " suffix=")">
+      <date-part name="day" form="numeric-leading-zeros" suffix="."/>
+      <date-part name="month" form="numeric-leading-zeros" suffix="."/>
+      <date-part name="year"/>
+    </date>
+  </macro>
+
+  <macro name="locator-part">
+    <group delimiter=" ">
+      <label variable="locator" form="short"/>
+      <text variable="locator"/>
+    </group>
+  </macro>
+
+  <macro name="pages-part">
+    <group delimiter=" ">
+      <label variable="page" form="short"/>
+      <text variable="page"/>
+    </group>
+  </macro>
+
+  <macro name="manuscript-body">
+    <group delimiter=", ">
+      <text variable="archive"/>
+      <text variable="archive_location"/>
+      <text variable="call-number"/>
+      <text variable="title"/>
+      <text macro="full-date-issued"/>
+    </group>
+  </macro>
+
+  <macro name="entry-full-body">
+    <choose>
+      <if type="book">
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text variable="publisher-place"/>
+            <text macro="year-issued"/>
+          </group>
+        </group>
+      </if>
+      <else-if type="article-journal">
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text term="in"/>
+            <text variable="container-title" font-style="italic"/>
+            <text variable="volume"/>
+            <text variable="issue" prefix="(" suffix=")"/>
+            <text macro="year-issued" prefix="(" suffix=")"/>
+          </group>
+          <text macro="pages-part"/>
+        </group>
+      </else-if>
+      <else-if type="chapter paper-conference" match="any">
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text term="in"/>
+            <text macro="editor-container" suffix=":"/>
+            <text variable="container-title"/>
+          </group>
+          <group delimiter=" ">
+            <text variable="publisher-place"/>
+            <text macro="year-issued"/>
+          </group>
+          <text macro="pages-part"/>
+        </group>
+      </else-if>
+      <else-if type="webpage post-weblog" match="any">
+        <group delimiter="">
+          <group delimiter=", ">
+            <text macro="year-issued"/>
+            <text variable="URL"/>
+          </group>
+          <text macro="accessed-de"/>
+        </group>
+      </else-if>
+      <else-if type="manuscript">
+        <text macro="manuscript-body"/>
+      </else-if>
+      <else>
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text variable="publisher-place"/>
+            <text macro="year-issued"/>
+          </group>
+          <text variable="URL"/>
+        </group>
+      </else>
+    </choose>
+  </macro>
+
+  <citation et-al-min="4" et-al-use-first="1" disambiguate-add-givenname="false">
+    <layout delimiter="; " suffix=".">
+      <choose>
+        <if position="ibid-with-locator">
+          <group delimiter=", ">
+            <text term="ibid"/>
+            <text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>
+            <text macro="locator-part"/>
+          </group>
+        </if>
+        <else-if position="ibid">
+          <group delimiter=", ">
+            <text term="ibid"/>
+            <text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>
+          </group>
+        </else-if>
+        <else-if position="subsequent">
+          <group delimiter=", ">
+            <choose>
+              <if type="manuscript">
+                <group delimiter=", ">
+                  <text variable="archive"/>
+                  <text variable="call-number"/>
+                </group>
+              </if>
+              <else>
+                <group delimiter=": ">
+                  <text macro="author-note"/>
+                  <text variable="title" form="short"/>
+                </group>
+              </else>
+            </choose>
+            <text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>
+            <text macro="locator-part"/>
+          </group>
+        </else-if>
+        <else>
+          <group delimiter=", ">
+            <choose>
+              <if type="manuscript">
+                <group delimiter=": ">
+                  <text macro="author-note"/>
+                  <text macro="manuscript-body"/>
+                </group>
+              </if>
+              <else>
+                <group delimiter=": ">
+                  <text macro="author-note"/>
+                  <text variable="title"/>
+                </group>
+                <text macro="entry-full-body"/>
+              </else>
+            </choose>
+            <text macro="locator-part"/>
+          </group>
+        </else>
+      </choose>
+    </layout>
+  </citation>
+
+  <bibliography hanging-indent="true" et-al-min="4" et-al-use-first="1" entry-spacing="0">
+    <sort>
+      <key macro="author-sort"/>
+      <key variable="issued"/>
+      <key variable="title"/>
+    </sort>
+    <layout suffix=".">
+      <choose>
+        <if type="manuscript">
+          <group delimiter=": ">
+            <text macro="author-bib"/>
+            <text macro="manuscript-body"/>
+          </group>
+        </if>
+        <else>
+          <group delimiter=", ">
+            <group delimiter=": ">
+              <text macro="author-bib"/>
+              <text variable="title"/>
+            </group>
+            <text macro="entry-full-body"/>
+          </group>
+        </else>
+      </choose>
+    </layout>
+  </bibliography>
+</style>

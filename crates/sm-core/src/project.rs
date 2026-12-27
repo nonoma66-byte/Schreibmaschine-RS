@@ -601,6 +601,11 @@ pub fn create_project_with_template(
         },
         typography: ProjectTypography::default(),
         bibliography: ProjectBibliography {
+            csl: if tpl == "jahrbuch" {
+                "stadtarchiv.csl".to_string()
+            } else {
+                ProjectBibliography::default().csl
+            },
             mode: bib_mode.to_string(),
             ..ProjectBibliography::default()
         },

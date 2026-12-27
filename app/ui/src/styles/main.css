@@ -4344,3 +4344,294 @@ body.is-focus-mode .cm-quote-highlight {
   font-size: 12.5px;
   line-height: 1.45;
 }
+
+/* ============================================================================
+   Spec 015: Quellen-Werkstatt (literatur.bib), Editor, Assistent & @-Tooltips
+   ============================================================================ */
+
+#drawer-sources.is-maximized {
+  width: min(680px, 86vw);
+  max-width: 86vw;
+}
+
+.sources-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.sources-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.sources-hygiene {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #d97706 45%, transparent);
+  background: color-mix(in srgb, #d97706 10%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.sources-row {
+  grid-template-columns: 1fr;
+}
+
+.sources-csl-box {
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--paper-border);
+  background: color-mix(in srgb, var(--paper-bg) 45%, transparent);
+  font-size: 11.5px;
+  line-height: 1.42;
+}
+
+.sources-editor-modal,
+.bib-assistant-modal {
+  width: min(760px, 92vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sources-editor-modal.is-maximized {
+  width: 96vw;
+  height: 94vh;
+  max-height: 94vh;
+}
+
+.src-fetch-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--paper-border);
+  align-items: center;
+}
+
+.src-fetch-status {
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--paper-border);
+}
+
+.src-editor-form {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px;
+  min-height: 180px;
+}
+
+.src-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.src-top-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.src-shorttitle-field {
+  padding-left: 8px;
+  border-left: 2px solid var(--paper-accent);
+}
+
+.src-extra-fields {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.src-extra-row {
+  display: grid;
+  grid-template-columns: 140px 1fr auto;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.src-csl-preview-wrap {
+  padding: 8px 14px;
+  border-top: 1px solid var(--paper-border);
+  background: color-mix(in srgb, var(--paper-bg) 35%, transparent);
+}
+
+.src-csl-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.src-preview-row {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 8px;
+}
+
+.src-preview-label {
+  color: var(--drawer-muted);
+  font-size: 11px;
+}
+
+.bib-ass-steps {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--paper-border);
+}
+
+.bib-ass-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  overflow-y: auto;
+  min-height: 220px;
+}
+
+.bib-ass-textarea {
+  flex: 1;
+  min-height: 180px;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+
+.bib-ass-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.bib-ass-row,
+.bib-ass-fn-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--paper-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bib-ass-row.is-dup {
+  border-color: color-mix(in srgb, #d97706 60%, transparent);
+}
+
+.bib-ass-fn-card.is-replace {
+  border-color: color-mix(in srgb, var(--paper-accent) 75%, transparent);
+  background: color-mix(in srgb, var(--paper-accent) 8%, transparent);
+}
+
+.bib-ass-fn-card.is-skip {
+  opacity: 0.58;
+}
+
+.bib-ass-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bib-ass-grid {
+  display: grid;
+  grid-template-columns: 1fr 76px 1.4fr 110px;
+  gap: 6px;
+}
+
+.bib-ass-diff-old {
+  font-size: 11.5px;
+  color: var(--drawer-muted);
+  text-decoration: line-through;
+}
+
+.bib-ass-diff-new {
+  font-size: 12px;
+  font-family: var(--font-mono, monospace);
+}
+
+/* CodeMirror 6 @-Autocomplete & CSL-Hover-Tooltip */
+.cm-bib-ac {
+  position: fixed;
+  z-index: 950;
+  min-width: 240px;
+  max-width: 340px;
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--drawer-border, var(--paper-border));
+  background: var(--drawer-bg, var(--paper-bg));
+  color: var(--drawer-text, var(--paper-text));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  padding: 4px;
+}
+
+.cm-bib-ac-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.cm-bib-ac-item.is-active,
+.cm-bib-ac-item:hover {
+  background: var(--drawer-active, color-mix(in srgb, var(--paper-accent) 18%, transparent));
+}
+
+.cm-bib-ac-key {
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.cm-bib-ac-meta {
+  font-size: 11px;
+  color: var(--drawer-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-bib-tooltip {
+  max-width: 380px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--drawer-border, var(--paper-border));
+  background: var(--drawer-bg, var(--paper-bg));
+  color: var(--drawer-text, var(--paper-text));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cm-bib-tooltip.is-missing {
+  border-color: color-mix(in srgb, #d97706 60%, transparent);
+}
+
+.cm-bib-tooltip-head {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.cm-bib-tooltip-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--drawer-muted);
+}
