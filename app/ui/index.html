@@ -206,8 +206,13 @@
 
       <section class="drawer-section drawer-grow">
         <div class="section-label-row">
-          <span class="section-label">Kapitel &amp; Datei</span>
-          <button id="btn-add-chapter" class="sm-card-btn" type="button" hidden title="Neues Kapitel hinzufügen">+ Kapitel</button>
+          <span id="chapter-list-label" class="section-label">Kapitel &amp; Datei</span>
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <select id="sel-add-book-block" class="field-control sm-select-compact" hidden title="Baustein-Typ hinzufügen" style="width: auto; padding: 2px 4px; font-size: 11px;">
+              <option value="">+ Baustein…</option>
+            </select>
+            <button id="btn-add-chapter" class="sm-card-btn" type="button" hidden title="Neues Kapitel hinzufügen">+ Kapitel</button>
+          </div>
         </div>
         <div id="project-meta" class="project-meta" hidden>
           <div id="project-title" class="project-title"></div>
@@ -426,6 +431,44 @@
         <label class="check-row">
           <input id="opt-proof-watermark" type="checkbox" />
           <span>Wasserzeichen „KORREKTURFAHNE“</span>
+        </label>
+
+        <div class="section-label" style="margin-top: 8px;">Fußnoten &amp; Literatur</div>
+        <label class="field-row" for="opt-fn-numbering">
+          <span>Zählweise</span>
+          <select id="opt-fn-numbering" class="field-control sm-select-compact">
+            <option value="project">Projektweit</option>
+            <option value="chapter">Kapitelweise</option>
+            <option value="page">Seitenweise</option>
+          </select>
+        </label>
+        <label class="field-row" for="opt-fn-style">
+          <span>Fußnoten-Stil</span>
+          <select id="opt-fn-style" class="field-control sm-select-compact">
+            <option value="hanging">Hängender Einzug</option>
+            <option value="block">Bündig (Block)</option>
+            <option value="indent">Erstzeileneinzug</option>
+          </select>
+        </label>
+        <label class="field-row" for="opt-fn-indent">
+          <span>Einzug-Breite</span>
+          <input id="opt-fn-indent" class="field-control field-number" type="text" value="1.5em" />
+        </label>
+        <label class="field-row" for="opt-bib-file">
+          <span>Bib-Datei</span>
+          <input id="opt-bib-file" class="field-control sm-select-compact" type="text" value="literatur.bib" />
+        </label>
+        <label class="field-row" for="opt-bib-csl">
+          <span>CSL-Stil</span>
+          <select id="opt-bib-csl" class="field-control sm-select-compact"></select>
+        </label>
+        <label class="field-row" for="opt-bib-mode">
+          <span>Verzeichnis</span>
+          <select id="opt-bib-mode" class="field-control sm-select-compact">
+            <option value="global">Nur Global</option>
+            <option value="chapter">Nur Kapitelweise</option>
+            <option value="both">Global + Kapitel</option>
+          </select>
         </label>
 
         <div class="action-grid" style="margin-top: 6px;">
@@ -1269,6 +1312,38 @@
           </div>
         </div>
         <div id="proj-search-results" class="psearch-results"></div>
+      </div>
+    </div>
+
+    <!-- 2-Modi-Fußnoten-Apparat (Spec 013, Strg+Alt+F) -->
+    <section id="footnote-apparatus" class="fn-apparatus sm-drawer" aria-label="Fußnoten-Apparat" hidden>
+      <div class="fn-app-header">
+        <div class="fn-app-title-row">
+          <strong>Fußnoten-Apparat</strong>
+          <span id="fn-app-count" class="field-hint">0</span>
+        </div>
+        <div class="fn-app-controls">
+          <button id="fn-app-mode-all" class="sm-card-btn is-active" type="button" aria-pressed="true">Alle im Kapitel</button>
+          <button id="fn-app-mode-visible" class="sm-card-btn" type="button" aria-pressed="false">Aktuelle Seite / Sichtbereich</button>
+          <button id="fn-app-btn-spell" class="sm-card-btn" type="button" title="Rechtschreibung in Fußnoten prüfen">Prüfen</button>
+          <button id="fn-app-btn-close" class="sm-card-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+      </div>
+      <div id="fn-app-list" class="fn-app-list"></div>
+    </section>
+
+    <!-- Buch-Bauplan Bearbeiten-Modal (Spec 013) -->
+    <div id="book-block-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal" role="dialog" aria-modal="true" aria-labelledby="book-block-modal-title">
+        <div class="csv-modal-header">
+          <h2 id="book-block-modal-title" class="drawer-title">Baustein bearbeiten</h2>
+          <button id="book-block-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div id="book-block-modal-form" class="bb-modal-body"></div>
+        <div class="csv-modal-footer">
+          <button id="book-block-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
+          <button id="book-block-btn-save" class="btn btn-primary sm-btn" type="button">Speichern</button>
+        </div>
       </div>
     </div>
 

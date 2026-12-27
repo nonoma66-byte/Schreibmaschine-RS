@@ -6,6 +6,10 @@ import {
   createBlockWidgetsExtension,
   refreshBlockWidgetsEffect,
 } from "./blockWidgets.js";
+import {
+  createBookProsaExtension,
+  setFootnoteOffsetEffect,
+} from "./bookProsa.js";
 import { createFloatingToolbarExtension } from "./floatingToolbar.js";
 import {
   createInvisibleCharsExtension,
@@ -59,6 +63,11 @@ export function setQuoteHighlights(view, quotes) {
 export function setUnclosedQuotes(view, unclosed) {
   if (!view) return;
   view.dispatch({ effects: setUnclosedQuotesEffect.of(unclosed || []) });
+}
+
+export function setFootnoteOffset(view, offset) {
+  if (!view) return;
+  view.dispatch({ effects: setFootnoteOffsetEffect.of(Math.max(0, Number(offset) || 0)) });
 }
 
 export function refreshMathWidgets(view) {
@@ -239,6 +248,7 @@ export function createProsaEditor({
   showInvisibleChars = false,
   getTypographyChars = null,
   getSmartQuotesConfig = null,
+  onOpenFootnoteApparatus = null,
   onChange,
   onSave,
   onOpen,
@@ -394,6 +404,7 @@ export function createProsaEditor({
     createLektoratEditorExtension(),
     createQuoteAndCommaDecorationsExtension(),
     createSmartQuotesExtension({ getConfig: getSmartQuotesConfig }),
+    createBookProsaExtension({ onOpenApparatus: onOpenFootnoteApparatus }),
     createWhitelistPasteExtension({ onLargeTablePaste }),
     keyStrokeHandler,
     updateListener,

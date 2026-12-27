@@ -17,6 +17,7 @@ pub struct CompileRequest {
     pub chapters: Vec<String>,
     pub config_json: String,
     pub output_pdf: PathBuf,
+    pub book_plan_json: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -79,6 +80,9 @@ impl TypstCompiler for CliTypstCompiler {
         if req.chapters.len() == 1 {
             cmd.arg("--input")
                 .arg(format!("manuscript={}", req.chapters[0]));
+        }
+        if let Some(ref plan) = req.book_plan_json {
+            cmd.arg("--input").arg(format!("book_plan={plan}"));
         }
 
         cmd.arg("-")
@@ -145,6 +149,7 @@ pub struct StagedCompileRequest {
     pub generated_assets: HashMap<String, Vec<u8>>,
     pub config_json: String,
     pub output_pdf: PathBuf,
+    pub book_plan_json: Option<String>,
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), CoreError> {
@@ -293,6 +298,7 @@ pub fn compile_staged(
         chapters: typst_chapters,
         config_json: req.config_json.clone(),
         output_pdf: req.output_pdf.clone(),
+        book_plan_json: req.book_plan_json.clone(),
     })
 }
 
@@ -319,6 +325,7 @@ pub fn compile_inline(
         chapters: vec!["/manuscript.typ".to_string()],
         config_json,
         output_pdf,
+        book_plan_json: None,
     })
 }
 

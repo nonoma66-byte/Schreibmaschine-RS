@@ -61,12 +61,104 @@ impl Default for ProjectBibliography {
 #[serde(default)]
 pub struct ProjectFootnotes {
     pub numbering: String,
+    pub style: String,
+    pub hanging_indent: String,
 }
 
 impl Default for ProjectFootnotes {
     fn default() -> Self {
         Self {
             numbering: "project".to_string(),
+            style: "hanging".to_string(),
+            hanging_indent: "1.5em".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookAuthor {
+    pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub ort: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sort: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_break_none() -> String {
+    "none".to_string()
+}
+
+fn default_numbering_inherit() -> String {
+    "inherit".to_string()
+}
+
+/// Modularer Baustein für den Buch-Bauplan (`[[book]]` in `projekt.toml`, Spec 013).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BookBlock {
+    #[serde(rename = "type")]
+    pub block_type: String,
+    #[serde(default = "default_true")]
+    pub include_in_export: bool,
+    #[serde(rename = "break", default = "default_break_none")]
+    pub page_break: String,
+    #[serde(default = "default_numbering_inherit")]
+    pub numbering: String,
+    #[serde(default)]
+    pub reset_page: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orientation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subtitle: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub section: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bibliography: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<BookAuthor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
+impl BookBlock {
+    pub fn simple(block_type: &str) -> Self {
+        Self {
+            block_type: block_type.to_string(),
+            include_in_export: true,
+            page_break: "none".to_string(),
+            numbering: "inherit".to_string(),
+            reset_page: false,
+            orientation: None,
+            file: None,
+            title: String::new(),
+            subtitle: String::new(),
+            section: String::new(),
+            header_style: None,
+            bibliography: None,
+            status: String::new(),
+            authors: Vec::new(),
+            id: None,
+        }
+    }
+
+    pub fn chapter(title: impl Into<String>, file: impl Into<String>) -> Self {
+        Self {
+            block_type: "chapter".to_string(),
+            file: Some(file.into()),
+            title: title.into(),
+            ..Self::simple("chapter")
         }
     }
 }
@@ -100,7 +192,9 @@ pub struct ProjectTypography {
 pub struct ProjectManifest {
     #[serde(alias = "meta")]
     pub project: ProjectMeta,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub book: Vec<BookBlock>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chapters: Vec<ChapterEntry>,
     #[serde(default)]
     pub layout: ProjectLayout,
@@ -112,6 +206,43 @@ pub struct ProjectManifest {
     pub footnotes: ProjectFootnotes,
     #[serde(default)]
     pub project_ui: ProjectUiConfig,
+}
+
+impl ProjectManifest {
+    /// Liefert den effektiven Buch-Bauplan; Altprojekte mit `[[chapters]]` werden automatisch konvertiert.
+    pub fn effective_book(&self) -> Vec<BookBlock> {
+        if !self.book.is_empty() {
+            return self.book.clone();
+        }
+        self.chapters
+            .iter()
+            .map(|ch| BookBlock::chapter(ch.title.clone(), ch.file.clone()))
+            .collect()
+    }
+
+    /// Synchronisiert die abgeleitete `chapters`-Liste aus `book` (Abwärtskompatibilität).
+    pub fn sync_chapters_from_book(&mut self) {
+        self.chapters = self
+            .book
+            .iter()
+            .filter(|b| b.block_type == "chapter")
+            .filter_map(|b| {
+                let file = b.file.as_ref()?.trim();
+                if file.is_empty() {
+                    return None;
+                }
+                let title = if b.title.trim().is_empty() {
+                    file.to_string()
+                } else {
+                    b.title.clone()
+                };
+                Some(ChapterEntry {
+                    title,
+                    file: file.to_string(),
+                })
+            })
+            .collect();
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -197,7 +328,13 @@ pub fn save_project_manifest(
             })?;
         }
     }
-    let content = toml::to_string_pretty(manifest)?;
+    let content = if !manifest.book.is_empty() {
+        let mut clean = manifest.clone();
+        clean.chapters.clear();
+        toml::to_string_pretty(&clean)?
+    } else {
+        toml::to_string_pretty(manifest)?
+    };
     fs::write(manifest_path, content.as_bytes()).map_err(|source| CoreError::Io {
         path: manifest_path.to_path_buf(),
         source,
@@ -294,24 +431,148 @@ pub fn create_project_with_template(
         });
     }
 
+    let clean_author = author.trim().to_string();
+    let mut book = Vec::new();
+    match tpl.as_str() {
+        "jahrbuch" => {
+            let mut schmutz = BookBlock::simple("schmutztitel");
+            schmutz.page_break = "right".to_string();
+            schmutz.numbering = "none".to_string();
+            book.push(schmutz);
+
+            let mut titel = BookBlock::simple("titel");
+            titel.page_break = "page".to_string();
+            book.push(titel);
+
+            let mut imp = BookBlock::simple("impressum");
+            imp.page_break = "right".to_string();
+            book.push(imp);
+
+            let mut inh = BookBlock::simple("inhalt");
+            inh.title = "Inhalt".to_string();
+            inh.numbering = "roman".to_string();
+            inh.reset_page = true;
+            book.push(inh);
+
+            let mut aut = BookBlock::simple("autoren");
+            aut.title = "Verzeichnis der Autorinnen und Autoren".to_string();
+            aut.page_break = "right".to_string();
+            book.push(aut);
+
+            for (idx, ch) in chapters.iter().enumerate() {
+                let mut blk = BookBlock::chapter(&ch.title, &ch.file);
+                if idx == 0 {
+                    blk.numbering = "arabic".to_string();
+                    blk.reset_page = true;
+                }
+                blk.header_style = Some("block".to_string());
+                blk.bibliography = Some("chapter".to_string());
+                blk.status = "entwurf".to_string();
+                if !clean_author.is_empty() {
+                    blk.authors.push(BookAuthor {
+                        name: clean_author.clone(),
+                        ort: String::new(),
+                        sort: String::new(),
+                    });
+                }
+                book.push(blk);
+            }
+
+            let mut abb = BookBlock::simple("abbildungen");
+            abb.title = "Abbildungsverzeichnis".to_string();
+            abb.page_break = "page".to_string();
+            book.push(abb);
+
+            let mut lit = BookBlock::simple("literatur");
+            lit.title = "Gesamtliteraturverzeichnis".to_string();
+            book.push(lit);
+
+            let mut reg_p = BookBlock::simple("register");
+            reg_p.id = Some("personen".to_string());
+            reg_p.title = "Personenregister".to_string();
+            book.push(reg_p);
+
+            let mut reg_o = BookBlock::simple("register");
+            reg_o.id = Some("orte".to_string());
+            reg_o.title = "Ortsregister".to_string();
+            book.push(reg_o);
+        }
+        "sachbuch" => {
+            let mut titel = BookBlock::simple("titel");
+            titel.page_break = "right".to_string();
+            titel.numbering = "none".to_string();
+            book.push(titel);
+
+            let mut inh = BookBlock::simple("inhalt");
+            inh.title = "Inhalt".to_string();
+            inh.numbering = "roman".to_string();
+            inh.reset_page = true;
+            book.push(inh);
+
+            for (idx, ch) in chapters.iter().enumerate() {
+                let mut blk = BookBlock::chapter(&ch.title, &ch.file);
+                if idx == 0 {
+                    blk.numbering = "arabic".to_string();
+                    blk.reset_page = true;
+                }
+                blk.status = "entwurf".to_string();
+                book.push(blk);
+            }
+
+            let mut abb = BookBlock::simple("abbildungen");
+            abb.title = "Abbildungsverzeichnis".to_string();
+            book.push(abb);
+
+            let mut lit = BookBlock::simple("literatur");
+            lit.title = "Literaturverzeichnis".to_string();
+            book.push(lit);
+        }
+        "brief" => {
+            for ch in &chapters {
+                book.push(BookBlock::chapter(&ch.title, &ch.file));
+            }
+        }
+        _ => {
+            let mut schmutz = BookBlock::simple("schmutztitel");
+            schmutz.page_break = "right".to_string();
+            schmutz.numbering = "none".to_string();
+            book.push(schmutz);
+
+            let mut titel = BookBlock::simple("titel");
+            titel.page_break = "right".to_string();
+            book.push(titel);
+
+            for (idx, ch) in chapters.iter().enumerate() {
+                let mut blk = BookBlock::chapter(&ch.title, &ch.file);
+                if idx == 0 {
+                    blk.numbering = "arabic".to_string();
+                    blk.reset_page = true;
+                }
+                blk.status = "entwurf".to_string();
+                book.push(blk);
+            }
+        }
+    }
+
     let preset = default_preset
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(ToOwned::to_owned)
         .or_else(|| Some(template_preset.to_string()));
 
-    let manifest = ProjectManifest {
+    let mut manifest = ProjectManifest {
         project: ProjectMeta {
             title: clean_title.to_string(),
             subtitle: String::new(),
-            author: author.trim().to_string(),
+            author: clean_author,
             editor: String::new(),
             volume: String::new(),
             isbn: String::new(),
             lang: default_lang(),
             default_preset: preset.clone(),
         },
-        chapters,
+        book,
+        chapters: Vec::new(),
         layout: ProjectLayout {
             preset,
             overrides: ProjectLayoutOverrides::default(),
@@ -323,9 +584,11 @@ pub fn create_project_with_template(
         },
         footnotes: ProjectFootnotes {
             numbering: fn_mode.to_string(),
+            ..ProjectFootnotes::default()
         },
         project_ui: ProjectUiConfig::default(),
     };
+    manifest.sync_chapters_from_book();
 
     save_project_manifest(&manifest_path, &manifest)?;
     load_project(&manifest_path)
@@ -367,6 +630,168 @@ pub fn update_project_settings(
     Ok(loaded)
 }
 
+fn next_unique_chapter_file(loaded: &LoadedProject, title: &str) -> Result<String, CoreError> {
+    let chapters_dir = loaded.root_dir.join("kapitel");
+    if !chapters_dir.exists() {
+        fs::create_dir_all(&chapters_dir).map_err(|source| CoreError::Io {
+            path: chapters_dir.clone(),
+            source,
+        })?;
+    }
+    let slug = slugify_ascii(title);
+    let mut num = loaded.manifest.book.iter().filter(|b| b.block_type == "chapter").count() + 1;
+    let rel_path = loop {
+        let candidate = format!("kapitel/{num:02}_{slug}.typ");
+        let abs = loaded.root_dir.join(&candidate);
+        let exists_in_manifest = loaded
+            .manifest
+            .book
+            .iter()
+            .any(|b| b.file.as_deref() == Some(candidate.as_str()));
+        if !abs.exists() && !exists_in_manifest {
+            break candidate;
+        }
+        num += 1;
+    };
+    Ok(rel_path)
+}
+
+fn ensure_block_seed_file(loaded: &LoadedProject, block: &mut BookBlock) -> Result<(), CoreError> {
+    match block.block_type.as_str() {
+        "chapter" => {
+            let needs_file = block
+                .file
+                .as_deref()
+                .map(str::trim)
+                .is_none_or(str::is_empty);
+            if needs_file {
+                let clean_title = if block.title.trim().is_empty() {
+                    "Neues Kapitel".to_string()
+                } else {
+                    block.title.trim().to_string()
+                };
+                block.title = clean_title.clone();
+                let rel = next_unique_chapter_file(loaded, &clean_title)?;
+                let abs = loaded.root_dir.join(&rel);
+                write_manuscript(&abs, &format!("= {clean_title}\n\n"))?;
+                block.file = Some(rel);
+            } else if let Some(rel) = block.file.clone() {
+                let abs = loaded.resolve_project_file(&rel)?;
+                if !abs.exists() {
+                    let heading = if block.title.trim().is_empty() {
+                        "Kapitel"
+                    } else {
+                        block.title.trim()
+                    };
+                    write_manuscript(&abs, &format!("= {heading}\n\n"))?;
+                }
+            }
+        }
+        "impressum" | "infobox" => {
+            if let Some(rel) = block.file.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                let abs = loaded.resolve_project_file(rel)?;
+                if !abs.exists() {
+                    let seed = if block.block_type == "impressum" {
+                        "Herausgegeben von …\n"
+                    } else {
+                        "Redaktioneller Hinweis …\n"
+                    };
+                    write_manuscript(&abs, seed)?;
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Fügt einen neuen Baustein in `[[book]]` ein und legt ggf. die zugehörige `.typ`-Datei an.
+pub fn add_book_block(
+    manifest_path: &Path,
+    mut block: BookBlock,
+    insert_at: Option<usize>,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    if block.block_type.trim().is_empty() {
+        return Err(CoreError::InvalidPath(
+            "Baustein-Typ darf nicht leer sein.".to_string(),
+        ));
+    }
+    ensure_block_seed_file(&loaded, &mut block)?;
+    let pos = insert_at
+        .unwrap_or(loaded.manifest.book.len())
+        .min(loaded.manifest.book.len());
+    loaded.manifest.book.insert(pos, block);
+    loaded.manifest.sync_chapters_from_book();
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
+}
+
+/// Aktualisiert einen bestehenden Baustein in `[[book]]` an Position `index`.
+pub fn update_book_block(
+    manifest_path: &Path,
+    index: usize,
+    mut block: BookBlock,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    if index >= loaded.manifest.book.len() {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger Baustein-Index: {index}"
+        )));
+    }
+    ensure_block_seed_file(&loaded, &mut block)?;
+    loaded.manifest.book[index] = block;
+    loaded.manifest.sync_chapters_from_book();
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
+}
+
+/// Verschiebt einen Baustein in `[[book]]` von `from_index` nach `to_index`.
+pub fn move_book_block(
+    manifest_path: &Path,
+    from_index: usize,
+    to_index: usize,
+) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    let len = loaded.manifest.book.len();
+    if from_index >= len || to_index >= len {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger Baustein-Index: {from_index} -> {to_index}"
+        )));
+    }
+    if from_index != to_index {
+        let item = loaded.manifest.book.remove(from_index);
+        loaded.manifest.book.insert(to_index, item);
+        loaded.manifest.sync_chapters_from_book();
+        save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    }
+    Ok(loaded)
+}
+
+/// Entfernt einen Baustein aus `projekt.toml`. Eventuelle `.typ`-Dateien bleiben erhalten.
+pub fn remove_book_block(manifest_path: &Path, index: usize) -> Result<LoadedProject, CoreError> {
+    let mut loaded = load_project(manifest_path)?;
+    if index >= loaded.manifest.book.len() {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger Baustein-Index: {index}"
+        )));
+    }
+    loaded.manifest.book.remove(index);
+    loaded.manifest.sync_chapters_from_book();
+    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+    Ok(loaded)
+}
+
+fn nth_chapter_book_index(manifest: &ProjectManifest, chapter_index: usize) -> Option<usize> {
+    manifest
+        .book
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| b.block_type == "chapter")
+        .nth(chapter_index)
+        .map(|(idx, _)| idx)
+}
+
 /// Fügt dem Projekt ein neues Kapitel hinzu (kollisionsfrei unter `kapitel/`) und speichert `projekt.toml`.
 pub fn add_project_chapter(
     manifest_path: &Path,
@@ -379,38 +804,20 @@ pub fn add_project_chapter(
         ));
     }
 
-    let mut loaded = load_project(manifest_path)?;
-    let chapters_dir = loaded.root_dir.join("kapitel");
-    if !chapters_dir.exists() {
-        fs::create_dir_all(&chapters_dir).map_err(|source| CoreError::Io {
-            path: chapters_dir.clone(),
-            source,
-        })?;
-    }
-
-    let slug = slugify_ascii(clean_title);
-    let mut num = loaded.manifest.chapters.len() + 1;
-    let rel_path = loop {
-        let candidate = format!("kapitel/{num:02}_{slug}.typ");
-        let abs = loaded.root_dir.join(&candidate);
-        let exists_in_manifest = loaded.manifest.chapters.iter().any(|c| c.file == candidate);
-        if !abs.exists() && !exists_in_manifest {
-            break candidate;
-        }
-        num += 1;
-    };
-
+    let loaded = load_project(manifest_path)?;
+    let rel_path = next_unique_chapter_file(&loaded, clean_title)?;
     let abs_path = loaded.root_dir.join(&rel_path);
     let initial = format!("= {clean_title}\n\n");
     write_manuscript(&abs_path, &initial)?;
 
+    let mut block = BookBlock::chapter(clean_title, rel_path.clone());
+    block.status = "entwurf".to_string();
+    let updated = add_book_block(manifest_path, block, None)?;
     let entry = ChapterEntry {
         title: clean_title.to_string(),
         file: rel_path,
     };
-    loaded.manifest.chapters.push(entry.clone());
-    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
-    Ok((loaded, entry))
+    Ok((updated, entry))
 }
 
 /// Benennt einen Kapitel-Eintrag im Projektmanifest um.
@@ -426,12 +833,10 @@ pub fn rename_project_chapter(
         ));
     }
     let mut loaded = load_project(manifest_path)?;
-    let entry = loaded
-        .manifest
-        .chapters
-        .get_mut(index)
+    let book_idx = nth_chapter_book_index(&loaded.manifest, index)
         .ok_or_else(|| CoreError::InvalidPath(format!("Ungültiger Kapitel-Index: {index}")))?;
-    entry.title = clean_title.to_string();
+    loaded.manifest.book[book_idx].title = clean_title.to_string();
+    loaded.manifest.sync_chapters_from_book();
     save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
     Ok(loaded)
 }
@@ -443,18 +848,22 @@ pub fn move_project_chapter(
     direction: i32,
 ) -> Result<LoadedProject, CoreError> {
     let mut loaded = load_project(manifest_path)?;
-    let len = loaded.manifest.chapters.len();
-    if index >= len {
-        return Err(CoreError::InvalidPath(format!(
-            "Ungültiger Kapitel-Index: {index}"
-        )));
+    let book_idx = nth_chapter_book_index(&loaded.manifest, index)
+        .ok_or_else(|| CoreError::InvalidPath(format!("Ungültiger Kapitel-Index: {index}")))?;
+    let target_chapter_idx = if direction < 0 {
+        index.checked_sub(1)
+    } else if direction > 0 {
+        Some(index + 1)
+    } else {
+        None
+    };
+    if let Some(target_ci) = target_chapter_idx {
+        if let Some(target_book_idx) = nth_chapter_book_index(&loaded.manifest, target_ci) {
+            loaded.manifest.book.swap(book_idx, target_book_idx);
+            loaded.manifest.sync_chapters_from_book();
+            save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
+        }
     }
-    if direction < 0 && index > 0 {
-        loaded.manifest.chapters.swap(index, index - 1);
-    } else if direction > 0 && index + 1 < len {
-        loaded.manifest.chapters.swap(index, index + 1);
-    }
-    save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
     Ok(loaded)
 }
 
@@ -464,12 +873,10 @@ pub fn remove_project_chapter(
     index: usize,
 ) -> Result<LoadedProject, CoreError> {
     let mut loaded = load_project(manifest_path)?;
-    if index >= loaded.manifest.chapters.len() {
-        return Err(CoreError::InvalidPath(format!(
-            "Ungültiger Kapitel-Index: {index}"
-        )));
-    }
-    loaded.manifest.chapters.remove(index);
+    let book_idx = nth_chapter_book_index(&loaded.manifest, index)
+        .ok_or_else(|| CoreError::InvalidPath(format!("Ungültiger Kapitel-Index: {index}")))?;
+    loaded.manifest.book.remove(book_idx);
+    loaded.manifest.sync_chapters_from_book();
     save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
     Ok(loaded)
 }
@@ -493,10 +900,16 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, CoreError> {
     })?;
     let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
 
-    let manifest: ProjectManifest = toml::from_str(clean).map_err(|source| CoreError::TomlParse {
+    let mut manifest: ProjectManifest = toml::from_str(clean).map_err(|source| CoreError::TomlParse {
         path: manifest_path.clone(),
         source,
     })?;
+
+    if !manifest.book.is_empty() {
+        manifest.sync_chapters_from_book();
+    } else if !manifest.chapters.is_empty() {
+        manifest.book = manifest.effective_book();
+    }
 
     Ok(LoadedProject {
         root_dir,
@@ -506,13 +919,12 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, CoreError> {
 }
 
 impl LoadedProject {
-    /// Löst einen Kapitel-Eintrag sicher relativ zum Projektordner auf (verhindert `..`-Traversal).
-    pub fn resolve_chapter(&self, entry: &ChapterEntry) -> Result<PathBuf, CoreError> {
-        let rel = Path::new(&entry.file);
+    /// Löst einen relativen Projektpfad sicher auf (verhindert `..`-Traversal & Symlink-Escape).
+    pub fn resolve_project_file(&self, rel_str: &str) -> Result<PathBuf, CoreError> {
+        let rel = Path::new(rel_str);
         if rel.is_absolute() {
             return Err(CoreError::InvalidPath(format!(
-                "Kapitelpfad darf nicht absolut sein: '{}'",
-                entry.file
+                "Kapitelpfad darf nicht absolut sein: '{rel_str}'"
             )));
         }
 
@@ -520,8 +932,7 @@ impl LoadedProject {
             match component {
                 Component::ParentDir | Component::Prefix(_) | Component::RootDir => {
                     return Err(CoreError::InvalidPath(format!(
-                        "Kapitelpfad verlässt den Projektordner: '{}'",
-                        entry.file
+                        "Kapitelpfad verlässt den Projektordner: '{rel_str}'"
                     )));
                 }
                 Component::CurDir | Component::Normal(_) => {}
@@ -540,13 +951,24 @@ impl LoadedProject {
             })?;
             if !canon_file.starts_with(&canon_root) {
                 return Err(CoreError::InvalidPath(format!(
-                    "Kapitelpfad zeigt außerhalb des Projekts: '{}'",
-                    entry.file
+                    "Kapitelpfad zeigt außerhalb des Projekts: '{rel_str}'"
                 )));
             }
             return Ok(canon_file);
         }
 
         Ok(candidate)
+    }
+
+    /// Löst einen Kapitel-Eintrag sicher relativ zum Projektordner auf (verhindert `..`-Traversal).
+    pub fn resolve_chapter(&self, entry: &ChapterEntry) -> Result<PathBuf, CoreError> {
+        self.resolve_project_file(&entry.file)
+    }
+
+    /// Zählt Wörter einer Projektdatei (best-effort für die UI-Anzeige im Bauplan).
+    pub fn count_file_words(&self, rel_str: &str) -> Option<usize> {
+        let abs = self.resolve_project_file(rel_str).ok()?;
+        let content = crate::document::read_manuscript(&abs).ok()?;
+        Some(content.split_whitespace().count())
     }
 }

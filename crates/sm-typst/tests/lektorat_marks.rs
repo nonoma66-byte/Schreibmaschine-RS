@@ -39,6 +39,7 @@ Dazu eine #mark(prio: "info")[Markierung] und ein Hinweis.
         typography: Default::default(),
         structure: Default::default(),
         headers: Default::default(),
+        footnotes: Default::default(),
     };
 
     for (mode, watermark, fname) in [
@@ -57,6 +58,7 @@ Dazu eine #mark(prio: "info")[Markierung] und ein Hinweis.
             chapters: vec!["/kapitel.typ".to_string()],
             config_json: serde_json::to_string(&cfg).unwrap(),
             output_pdf: output_pdf.clone(),
+            book_plan_json: None,
         });
         assert!(res.is_ok(), "Compile failed in mode={mode}: {:?}", res.err());
         let bytes = fs::read(&output_pdf).unwrap();
@@ -99,6 +101,7 @@ Und auf Französisch: #lang("fr")["Bonjour"].
         typography: Default::default(),
         structure: Default::default(),
         headers: Default::default(),
+        footnotes: Default::default(),
     };
     let cfg = preset.to_effective_config(&ExportOverrides {
         quotes: Some("de-guillemets".to_string()),
@@ -111,6 +114,7 @@ Und auf Französisch: #lang("fr")["Bonjour"].
         chapters: vec!["/kapitel.typ".to_string()],
         config_json: serde_json::to_string(&cfg).unwrap(),
         output_pdf: output_pdf.clone(),
+        book_plan_json: None,
     });
     assert!(res.is_ok(), "Compile failed for smartquote/lang: {:?}", res.err());
     let bytes = fs::read(&output_pdf).unwrap();

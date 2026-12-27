@@ -14,39 +14,41 @@ use audio_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use sm_core::{
-    add_project_chapter, add_word_to_file, analyze_commas as core_analyze_commas,
-    analyze_microtypography as core_analyze_microtypography,
+    add_book_block as core_add_book_block, add_project_chapter, add_word_to_file,
+    analyze_commas as core_analyze_commas, analyze_microtypography as core_analyze_microtypography,
     analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
-    apply_project_quote_conversion, build_lookup_url, check_text_spelling, compile_inline,
-    compile_staged, create_project_with_template, create_snapshot as core_create_snapshot,
-    delete_note as core_delete_note, export_project_zip as core_export_project_zip,
-    find_thesaurus_file, import_csv as core_import_csv, import_image as core_import_image,
+    apply_hyphenation_exceptions, apply_project_quote_conversion, build_lookup_url,
+    check_text_spelling, compile_inline, compile_staged, create_project_with_template,
+    create_snapshot as core_create_snapshot, delete_note as core_delete_note,
+    export_project_zip as core_export_project_zip, find_thesaurus_file,
+    import_csv as core_import_csv, import_image as core_import_image,
     import_project_zip as core_import_project_zip, install_verified_resource_from_file,
-    list_available_dictionaries, list_notes as core_list_notes, list_resources_with_status,
-    list_snapshot_files as core_list_snapshot_files, list_snapshots as core_list_snapshots,
-    load_dictionary, load_filler_words, load_presets_from_dir, load_project,
-    load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
-    maybe_create_auto_snapshot, move_project_chapter, preview_project_quote_conversion,
-    push_recent_item, read_csv_full as core_read_csv_full,
+    list_available_csl_styles, list_available_dictionaries, list_notes as core_list_notes,
+    list_resources_with_status, list_snapshot_files as core_list_snapshot_files,
+    list_snapshots as core_list_snapshots, load_dictionary, load_filler_words,
+    load_hyphenation_exceptions, load_presets_from_dir, load_project, load_resource_manifest,
+    load_settings, load_theme_css as core_load_theme_css, maybe_create_auto_snapshot,
+    move_book_block as core_move_book_block, move_project_chapter, prepare_book_export,
+    preview_project_quote_conversion, push_recent_item, read_csv_full as core_read_csv_full,
     read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
-    read_plugin_config as core_read_plugin_config, remove_project_chapter,
-    remove_resource as core_remove_resource, remove_word_from_file,
+    read_plugin_config as core_read_plugin_config, remove_book_block as core_remove_book_block,
+    remove_project_chapter, remove_resource as core_remove_resource, remove_word_from_file,
     rename_note as core_rename_note, rename_project_chapter,
     replace_in_project as core_replace_in_project, restore_snapshot as core_restore_snapshot,
     rewrite_theme_css_urls, save_settings, scan_plugins, scan_themes,
     search_project as core_search_project, suggest_word, to_typst_root_relative,
-    update_project_settings, write_csv_full as core_write_csv_full, write_manuscript,
-    write_note as core_write_note, write_plugin_config as core_write_plugin_config,
-    AtmosphereSettings, CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme,
-    EditorSettings, ExportOverrides, LektoratSettings, LoadedProject, MicrotypoMatch,
-    MicrotypoOptions, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
-    ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectQuoteConvertResult,
-    ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions, ProjectTypography,
-    ProjectUiConfig, ProjectVocabulary, QuoteReport, RecentEntry, ResourceResolver,
-    ResourceStatusDto, RulerButtonsSettings, SnapshotInfo, SpellDictionary, SpellIssue,
-    StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, ThemeAtmosphere, ThemeDesk,
-    ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, ThesaurusIndex, TypstCompiler,
-    UiSettings, VocabularyDto, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
+    update_book_block as core_update_book_block, update_project_settings,
+    write_csv_full as core_write_csv_full, write_manuscript, write_note as core_write_note,
+    write_plugin_config as core_write_plugin_config, AtmosphereSettings, BookAuthor, BookBlock,
+    CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme, EditorSettings,
+    ExportOverrides, LektoratSettings, LoadedProject, MicrotypoMatch, MicrotypoOptions, NoteEntry,
+    Preset, ProjectBibliography, ProjectFileMatches, ProjectFootnotes, ProjectLayout, ProjectMeta,
+    ProjectQuoteConvertResult, ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions,
+    ProjectTypography, ProjectUiConfig, ProjectVocabulary, QuoteReport, RecentEntry,
+    ResourceResolver, ResourceStatusDto, RulerButtonsSettings, SnapshotInfo, SpellDictionary,
+    SpellIssue, StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, ThemeAtmosphere,
+    ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, ThesaurusIndex,
+    TypstCompiler, UiSettings, VocabularyDto, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
     VOCABULARY_FILE_NAME,
 };
 
@@ -71,10 +73,34 @@ pub struct ChapterDto {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct BookBlockDto {
+    #[serde(rename = "type")]
+    pub block_type: String,
+    pub include_in_export: bool,
+    #[serde(rename = "break")]
+    pub page_break: String,
+    pub numbering: String,
+    pub reset_page: bool,
+    pub orientation: Option<String>,
+    pub file: Option<String>,
+    pub abs_path: Option<String>,
+    pub word_count: Option<usize>,
+    pub title: String,
+    pub subtitle: String,
+    pub section: String,
+    pub header_style: Option<String>,
+    pub bibliography: Option<String>,
+    pub status: String,
+    pub authors: Vec<BookAuthor>,
+    pub id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct ProjectDto {
     pub root_dir: String,
     pub manifest_path: String,
     pub meta: ProjectMeta,
+    pub book: Vec<BookBlockDto>,
     pub chapters: Vec<ChapterDto>,
     pub layout: ProjectLayout,
     pub typography: ProjectTypography,
@@ -260,10 +286,46 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
             path: resolved.to_string_lossy().into_owned(),
         });
     }
+    let effective_book = loaded.manifest.effective_book();
+    let mut book = Vec::with_capacity(effective_book.len());
+    for blk in effective_book {
+        let (abs_path, word_count) = match blk.file.as_deref().map(str::trim).filter(|s| !s.is_empty())
+        {
+            Some(rel) => {
+                let abs = loaded
+                    .resolve_project_file(rel)
+                    .ok()
+                    .map(|p| p.to_string_lossy().into_owned());
+                let wc = loaded.count_file_words(rel);
+                (abs, wc)
+            }
+            None => (None, None),
+        };
+        book.push(BookBlockDto {
+            block_type: blk.block_type,
+            include_in_export: blk.include_in_export,
+            page_break: blk.page_break,
+            numbering: blk.numbering,
+            reset_page: blk.reset_page,
+            orientation: blk.orientation,
+            file: blk.file,
+            abs_path,
+            word_count,
+            title: blk.title,
+            subtitle: blk.subtitle,
+            section: blk.section,
+            header_style: blk.header_style,
+            bibliography: blk.bibliography,
+            status: blk.status,
+            authors: blk.authors,
+            id: blk.id,
+        });
+    }
     Ok(ProjectDto {
         root_dir: loaded.root_dir.to_string_lossy().into_owned(),
         manifest_path: loaded.manifest_path.to_string_lossy().into_owned(),
         meta: loaded.manifest.project,
+        book,
         chapters,
         layout: loaded.manifest.layout,
         typography: loaded.manifest.typography,
@@ -271,6 +333,56 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
         footnotes: loaded.manifest.footnotes,
         project_ui: loaded.manifest.project_ui,
     })
+}
+
+#[tauri::command]
+pub fn add_book_block(
+    manifest_path: String,
+    block: BookBlock,
+    insert_at: Option<usize>,
+) -> Result<ProjectDto, String> {
+    let loaded = core_add_book_block(PathBuf::from(&manifest_path).as_path(), block, insert_at)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn update_book_block(
+    manifest_path: String,
+    index: usize,
+    block: BookBlock,
+) -> Result<ProjectDto, String> {
+    let loaded = core_update_book_block(PathBuf::from(&manifest_path).as_path(), index, block)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn move_book_block(
+    manifest_path: String,
+    from_index: usize,
+    to_index: usize,
+) -> Result<ProjectDto, String> {
+    let loaded =
+        core_move_book_block(PathBuf::from(&manifest_path).as_path(), from_index, to_index)
+            .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn remove_book_block(manifest_path: String, index: usize) -> Result<ProjectDto, String> {
+    let loaded = core_remove_book_block(PathBuf::from(&manifest_path).as_path(), index)
+        .map_err(|e| e.to_string())?;
+    project_to_dto(loaded)
+}
+
+#[tauri::command]
+pub fn list_csl_styles(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<Vec<String>, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    Ok(list_available_csl_styles(&resolver))
 }
 
 #[tauri::command]
@@ -1485,7 +1597,8 @@ pub fn save_atmosphere_settings(
     Ok(())
 }
 
-fn fill_project_meta_overrides(overrides: &mut ExportOverrides, meta: &ProjectMeta) {
+fn fill_project_meta_overrides(overrides: &mut ExportOverrides, loaded: &LoadedProject) {
+    let meta = &loaded.manifest.project;
     if overrides.title.as_deref().unwrap_or("").is_empty() {
         overrides.title = Some(meta.title.clone());
     }
@@ -1495,8 +1608,32 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, meta: &ProjectMe
     if overrides.author.as_deref().unwrap_or("").is_empty() {
         overrides.author = Some(meta.author.clone());
     }
+    if overrides.editor.as_deref().unwrap_or("").is_empty() {
+        overrides.editor = Some(meta.editor.clone());
+    }
+    if overrides.volume.as_deref().unwrap_or("").is_empty() {
+        overrides.volume = Some(meta.volume.clone());
+    }
+    if overrides.isbn.as_deref().unwrap_or("").is_empty() {
+        overrides.isbn = Some(meta.isbn.clone());
+    }
     if overrides.lang.as_deref().unwrap_or("").is_empty() {
         overrides.lang = Some(meta.lang.clone());
+    }
+    let fn_cfg = &loaded.manifest.footnotes;
+    if overrides.footnote_numbering.as_deref().unwrap_or("").is_empty() {
+        overrides.footnote_numbering = Some(fn_cfg.numbering.clone());
+    }
+    if overrides.footnote_style.as_deref().unwrap_or("").is_empty() {
+        overrides.footnote_style = Some(fn_cfg.style.clone());
+    }
+    if overrides
+        .footnote_hanging_indent
+        .as_deref()
+        .unwrap_or("")
+        .is_empty()
+    {
+        overrides.footnote_hanging_indent = Some(fn_cfg.hanging_indent.clone());
     }
 }
 
@@ -1536,26 +1673,64 @@ pub fn export_pdf(
             .as_ref()
             .is_some_and(|a| !a.is_empty());
 
-    let result = if has_staged {
-        if request.scope == "project" {
-            if let Some(proj_path) = request.project_path.as_deref() {
-                let loaded =
-                    load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
-                fill_project_meta_overrides(&mut overrides, &loaded.manifest.project);
+    let mut extra_warnings: Vec<String> = Vec::new();
+
+    let result = if request.scope == "project" {
+        let proj_path = request
+            .project_path
+            .as_deref()
+            .ok_or_else(|| "Kein Projektpfad für den Projektexport angegeben.".to_string())?;
+        let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
+        fill_project_meta_overrides(&mut overrides, &loaded);
+        let config = preset.to_effective_config(&overrides);
+        let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+
+        let preprocessed: HashMap<String, String> = request
+            .staged_chapters
+            .unwrap_or_default()
+            .into_iter()
+            .map(|ch| (ch.file.trim().replace('\\', "/"), ch.content))
+            .collect();
+
+        let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+        let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+        let prepared = prepare_book_export(&loaded, &resolver, &preprocessed, &config.typography.lang)
+            .map_err(|e| e.to_string())?;
+        extra_warnings.extend(prepared.warnings);
+
+        let mut generated_assets: HashMap<String, Vec<u8>> = request
+            .generated_assets
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(k, v)| (k, v.into_bytes()))
+            .collect();
+        generated_assets.extend(prepared.extra_assets);
+
+        compile_staged(
+            compiler,
+            &StagedCompileRequest {
+                template_path,
+                source_root: Some(loaded.root_dir),
+                chapters: prepared.staged_files,
+                generated_assets,
+                config_json,
+                output_pdf,
+                book_plan_json: Some(prepared.book_plan_json),
+            },
+        )
+        .map_err(|e| e.to_string())?
+    } else if has_staged {
+        let mut raw_content = request
+            .staged_chapters
+            .as_ref()
+            .and_then(|l| l.first())
+            .map(|c| c.content.clone())
+            .unwrap_or_else(|| request.content.clone().unwrap_or_default());
+        if let Some(ref root) = source_root {
+            if let Ok(ex) = load_hyphenation_exceptions(root) {
+                raw_content = apply_hyphenation_exceptions(&raw_content, &ex);
             }
         }
-
-        let chapters: Vec<(String, String)> = match request.staged_chapters {
-            Some(list) if !list.is_empty() => list
-                .into_iter()
-                .map(|ch| (ch.file, ch.content))
-                .collect(),
-            _ => vec![(
-                "manuscript.typ".to_string(),
-                request.content.unwrap_or_default(),
-            )],
-        };
-
         let generated_assets: HashMap<String, Vec<u8>> = request
             .generated_assets
             .unwrap_or_default()
@@ -1571,45 +1746,21 @@ pub fn export_pdf(
             &StagedCompileRequest {
                 template_path,
                 source_root,
-                chapters,
+                chapters: vec![("manuscript.typ".to_string(), raw_content)],
                 generated_assets,
                 config_json,
                 output_pdf,
+                book_plan_json: None,
             },
         )
         .map_err(|e| e.to_string())?
-    } else if request.scope == "project" {
-        let proj_path = request
-            .project_path
-            .as_deref()
-            .ok_or_else(|| "Kein Projektpfad für den Projektexport angegeben.".to_string())?;
-        let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
-        if loaded.manifest.chapters.is_empty() {
-            return Err("Das Projekt enthält keine Kapitel.".to_string());
-        }
-
-        fill_project_meta_overrides(&mut overrides, &loaded.manifest.project);
-
-        let mut chapters = Vec::with_capacity(loaded.manifest.chapters.len());
-        for entry in &loaded.manifest.chapters {
-            let abs = loaded.resolve_chapter(entry).map_err(|e| e.to_string())?;
-            let rel = to_typst_root_relative(&loaded.root_dir, &abs).map_err(|e| e.to_string())?;
-            chapters.push(rel);
-        }
-
-        let config = preset.to_effective_config(&overrides);
-        let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
-
-        compiler
-            .compile(&CompileRequest {
-                template_path,
-                root_dir: loaded.root_dir,
-                chapters,
-                config_json,
-                output_pdf,
-            })
-            .map_err(|e| e.to_string())?
     } else if let Some(content) = request.content.as_deref() {
+        let mut final_content = content.to_string();
+        if let Some(ref root) = source_root {
+            if let Ok(ex) = load_hyphenation_exceptions(root) {
+                final_content = apply_hyphenation_exceptions(&final_content, &ex);
+            }
+        }
         let config = preset.to_effective_config(&overrides);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         if source_root.is_some() {
@@ -1618,15 +1769,16 @@ pub fn export_pdf(
                 &StagedCompileRequest {
                     template_path,
                     source_root,
-                    chapters: vec![("manuscript.typ".to_string(), content.to_string())],
+                    chapters: vec![("manuscript.typ".to_string(), final_content)],
                     generated_assets: HashMap::new(),
                     config_json,
                     output_pdf,
+                    book_plan_json: None,
                 },
             )
             .map_err(|e| e.to_string())?
         } else {
-            compile_inline(compiler, &template_path, content, config_json, output_pdf)
+            compile_inline(compiler, &template_path, &final_content, config_json, output_pdf)
                 .map_err(|e| e.to_string())?
         }
     } else {
@@ -1650,13 +1802,15 @@ pub fn export_pdf(
                 chapters: vec![rel],
                 config_json,
                 output_pdf,
+                book_plan_json: None,
             })
             .map_err(|e| e.to_string())?
     };
 
+    extra_warnings.extend(result.warnings);
     Ok(ExportPdfResponse {
         output_pdf: result.output_pdf.to_string_lossy().into_owned(),
-        warnings: result.warnings,
+        warnings: extra_warnings,
     })
 }
 

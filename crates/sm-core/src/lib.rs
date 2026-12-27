@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod book_export;
 pub mod comma_check;
 pub mod compiler;
 pub mod doc_header;
@@ -26,6 +27,13 @@ pub use archive::{
     create_zip_from_dir, export_project_zip, extract_single_file_safe, extract_zip_safe,
     import_project_zip, list_zip_entries, ZipSummary,
 };
+pub use book_export::{
+    apply_hyphenation_exceptions, build_authors_index, derive_author_sort_key, extract_cited_keys,
+    german_sort_key, list_available_csl_styles, load_bib_library, load_hyphenation_exceptions,
+    prepare_book_export, render_chapter_bibliography_typst, resolve_csl_file_and_style,
+    AuthorIndexEntry, BookPlanBibliography, BookPlanBlock, BookPlanPayload, PreparedBookExport,
+    HYPHENATION_FILE_NAME, STAGED_BIB_DIR,
+};
 pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{
     compile_inline, compile_staged, to_typst_root_relative, CliTypstCompiler, CompileRequest,
@@ -50,12 +58,13 @@ pub use plugin::{
 };
 pub use preset::{
     load_preset, load_presets_from_dir, EffectiveExportConfig, ExportMeta, ExportOverrides,
-    HeaderConfig, PageConfig, Preset, StructureConfig, TypographyConfig,
+    FootnoteConfig, HeaderConfig, PageConfig, Preset, StructureConfig, TypographyConfig,
 };
 pub use project::{
-    add_project_chapter, create_project, create_project_with_template, load_project,
-    move_project_chapter, remove_project_chapter, rename_project_chapter, save_project_manifest,
-    update_project_settings, ChapterEntry, LoadedProject, ProjectBibliography, ProjectFootnotes,
+    add_book_block, add_project_chapter, create_project, create_project_with_template,
+    load_project, move_book_block, move_project_chapter, remove_book_block, remove_project_chapter,
+    rename_project_chapter, save_project_manifest, update_book_block, update_project_settings,
+    BookAuthor, BookBlock, ChapterEntry, LoadedProject, ProjectBibliography, ProjectFootnotes,
     ProjectLayout, ProjectLayoutOverrides, ProjectManifest, ProjectMeta, ProjectTypography,
     ProjectUiConfig, PROJECT_MANIFEST_NAME,
 };

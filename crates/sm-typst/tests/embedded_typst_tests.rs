@@ -59,6 +59,7 @@ fn compiles_all_four_presets_offline() {
                 generated_assets: HashMap::new(),
                 config_json,
                 output_pdf: out_pdf.clone(),
+                book_plan_json: None,
             },
         )
         .unwrap_or_else(|e| panic!("Preset '{id}' fehlgeschlagen: {e}"));
@@ -97,6 +98,7 @@ fn compiles_beispiel_karten_direct_and_staged() {
             chapters: vec![rel],
             config_json: config_json.clone(),
             output_pdf: out_direct.clone(),
+            book_plan_json: None,
         })
         .expect("Direkter Karten-Export mit EmbeddedTypstCompiler");
     let bytes1 = fs::read(&res1.output_pdf).unwrap();
@@ -117,6 +119,7 @@ fn compiles_beispiel_karten_direct_and_staged() {
             generated_assets: HashMap::new(),
             config_json,
             output_pdf: out_staged.clone(),
+            book_plan_json: None,
         },
     )
     .expect("Staging-Karten-Export mit EmbeddedTypstCompiler");
@@ -153,6 +156,7 @@ fn compiles_staged_svg_and_reports_syntax_errors() {
             generated_assets: assets,
             config_json: config_json.clone(),
             output_pdf: out_svg.clone(),
+            book_plan_json: None,
         },
     )
     .expect("SVG-Export");
@@ -172,6 +176,7 @@ fn compiles_staged_svg_and_reports_syntax_errors() {
             generated_assets: HashMap::new(),
             config_json,
             output_pdf: out_err.clone(),
+            book_plan_json: None,
         },
     )
     .expect_err("Ungültiges Typst muss fehlschlagen");
@@ -224,6 +229,7 @@ fn compiles_spec006_typography_captions_and_rare_glyphs() {
             generated_assets: assets,
             config_json,
             output_pdf: out_pdf.clone(),
+            book_plan_json: None,
         },
     )
     .expect("Spec 006 Typografie-Export fehlgeschlagen");
@@ -311,6 +317,7 @@ fn compiles_spec007_tables_merges_nested_hatch_svg_and_numbered_equations() {
             generated_assets: assets,
             config_json,
             output_pdf: out_pdf.clone(),
+            book_plan_json: None,
         },
     )
     .expect("Spec 007 Export fehlgeschlagen");

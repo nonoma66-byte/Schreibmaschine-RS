@@ -111,6 +111,7 @@ fn compiles_beispiel_with_taschenbuch_preset() {
             chapters: vec![manuscript],
             config_json,
             output_pdf: out_pdf.clone(),
+            book_plan_json: None,
         })
         .expect("Taschenbuch-PDF kompilieren");
 
@@ -155,6 +156,7 @@ fn compiles_beispielprojekt_with_artikel_a4_preset() {
             chapters,
             config_json,
             output_pdf: out_pdf.clone(),
+            book_plan_json: None,
         })
         .expect("Artikel-A4-PDF kompilieren");
 
@@ -292,6 +294,7 @@ fn compiles_beispiel_karten_direct_and_staged_with_source_root() {
             chapters: vec![rel],
             config_json: config_json.clone(),
             output_pdf: out_direct.clone(),
+            book_plan_json: None,
         })
         .expect("Direkter Karten-Export");
     let bytes1 = fs::read(&res1.output_pdf).unwrap();
@@ -312,6 +315,7 @@ fn compiles_beispiel_karten_direct_and_staged_with_source_root() {
             generated_assets: HashMap::new(),
             config_json,
             output_pdf: out_staged.clone(),
+            book_plan_json: None,
         },
     )
     .expect("Staging-Karten-Export mit source_root");
@@ -505,6 +509,7 @@ fn compiles_staged_document_with_svg_asset() {
             generated_assets: assets,
             config_json,
             output_pdf: out_pdf.clone(),
+            book_plan_json: None,
         },
     )
     .expect("Staging-PDF mit SVG kompilieren");
@@ -775,4 +780,163 @@ fn discovers_builtin_glyphen_plugin() {
     assert!(glyphen.unwrap().enabled);
 
     let _ = fs::remove_dir_all(temp_user);
+}
+
+// =============================================================================
+// Spec 013: Buch-Bauplan, Autorenverzeichnis, trennung.txt & hayagriva-CSL
+// =============================================================================
+
+#[test]
+fn legacy_chapters_manifest_loads_as_book_blocks_and_saves_cleanly() {
+    let dir = temp_path("spec013_legacy");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let manifest_path = dir.join("projekt.toml");
+    fs::write(
+        &manifest_path,
+        r#"
+[project]
+title = "Altprojekt"
+author = "Test"
+
+[[chapters]]
+title = "Eins"
+file = "kapitel/01.typ"
+
+[[chapters]]
+title = "Zwei"
+file = "kapitel/02.typ"
+"#,
+    )
+    .unwrap();
+    let loaded = load_project(&manifest_path).unwrap();
+    assert_eq!(loaded.manifest.book.len(), 2);
+    assert_eq!(loaded.manifest.book[0].block_type, "chapter");
+    assert_eq!(loaded.manifest.book[0].title, "Eins");
+    assert_eq!(loaded.manifest.chapters.len(), 2);
+
+    let updated = sm_core::add_book_block(
+        &manifest_path,
+        sm_core::BookBlock::simple("autoren"),
+        Some(0),
+    )
+    .unwrap();
+    assert_eq!(updated.manifest.book.len(), 3);
+    assert_eq!(updated.manifest.book[0].block_type, "autoren");
+    assert_eq!(updated.manifest.chapters.len(), 2);
+
+    let raw_saved = fs::read_to_string(&manifest_path).unwrap();
+    assert!(raw_saved.contains("[[book]]"));
+    assert!(!raw_saved.contains("[[chapters]]"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn authors_index_sorts_german_umlauts_and_deduplicates() {
+    let mut c1 = sm_core::BookBlock::chapter("Beitrag 1", "k1.typ");
+    c1.authors = vec![
+        sm_core::BookAuthor {
+            name: "Dr. Anna Über".to_string(),
+            ort: "Dessau".to_string(),
+            sort: String::new(),
+        },
+        sm_core::BookAuthor {
+            name: "Prof. Karl Äcker".to_string(),
+            ort: "Halle".to_string(),
+            sort: String::new(),
+        },
+    ];
+    let mut c2 = sm_core::BookBlock::chapter("Beitrag 2", "k2.typ");
+    c2.authors = vec![
+        sm_core::BookAuthor {
+            name: "Dr. Anna Über".to_string(),
+            ort: "Leipzig".to_string(),
+            sort: String::new(),
+        },
+        sm_core::BookAuthor {
+            name: "Berta Braun".to_string(),
+            ort: "Wittenberg".to_string(),
+            sort: String::new(),
+        },
+    ];
+    let mut excluded = sm_core::BookBlock::chapter("Deaktiviert", "k3.typ");
+    excluded.include_in_export = false;
+    excluded.authors = vec![sm_core::BookAuthor {
+        name: "Unsichtbar".to_string(),
+        ort: String::new(),
+        sort: String::new(),
+    }];
+
+    let idx = sm_core::build_authors_index(&[c1, c2, excluded]);
+    assert_eq!(idx.len(), 3);
+    assert_eq!(idx[0].name, "Prof. Karl Äcker"); // acker
+    assert_eq!(idx[1].name, "Berta Braun"); // braun
+    assert_eq!(idx[2].name, "Dr. Anna Über"); // uber
+    assert_eq!(idx[2].orte, vec!["Dessau", "Leipzig"]);
+    assert_eq!(idx[2].anchors.len(), 2);
+}
+
+#[test]
+fn hyphenation_exceptions_apply_only_to_prose_spans() {
+    let dir = temp_path("spec013_trennung");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join(sm_core::HYPHENATION_FILE_NAME),
+        "# Kommentar\nUr|in|stinkt\nDonau·dampf\n",
+    )
+    .unwrap();
+    let ex = sm_core::load_hyphenation_exceptions(&dir).unwrap();
+    let src = "Der Urinstinkt bleibt `Urinstinkt` // Urinstinkt\nund donaudampf.";
+    let out = sm_core::apply_hyphenation_exceptions(src, &ex);
+    assert!(out.contains("Der Ur-?in-?stinkt bleibt"));
+    assert!(out.contains("`Urinstinkt`"));
+    assert!(out.contains("// Urinstinkt"));
+    assert!(out.contains("donau-?dampf."));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn hayagriva_chapter_bibliography_renders_cited_entries() {
+    let dir = temp_path("spec013_hayagriva");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let bib_path = dir.join("literatur.bib");
+    fs::write(
+        &bib_path,
+        r#"@book{mueller1819,
+  author = {Müller, Wilhelm},
+  title = {Gedichte aus den hinterlassenen Papieren},
+  year = {1819},
+  publisher = {Ackermann},
+  address = {Dessau}
+}
+@article{unused2020,
+  author = {Niemand, Otto},
+  title = {Nicht zitiert},
+  journal = {Archiv},
+  year = {2020}
+}
+"#,
+    )
+    .unwrap();
+    let lib = sm_core::load_bib_library(&bib_path).unwrap();
+    let cited = sm_core::extract_cited_keys(
+        "Siehe @mueller1819 und Abbildung @abb-1. Auch #footnote[Vgl. @mueller1819.].",
+        &lib,
+    );
+    assert_eq!(cited, vec!["mueller1819"]);
+
+    let resolver = ResourceResolver::new(Some(dir.clone()), dir.clone(), workspace_root().join("assets"));
+    let (_csl_path, style, _label) =
+        sm_core::resolve_csl_file_and_style(&resolver, Some(&dir), "chicago-author-date.csl")
+            .unwrap();
+    let typst_bib =
+        sm_core::render_chapter_bibliography_typst(&lib, &cited, &style, "de", "Literatur")
+            .expect("Typst-Literaturblock");
+    assert!(typst_bib.contains("#_sm_chapter_bib("));
+    assert!(typst_bib.contains("Müller"));
+    assert!(typst_bib.contains("1819"));
+    assert!(!typst_bib.contains("Niemand"));
+    let _ = fs::remove_dir_all(&dir);
 }

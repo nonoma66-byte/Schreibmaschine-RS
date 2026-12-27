@@ -7,6 +7,7 @@
 //
 // Eingaben über sys.inputs:
 //   - config     : JSON-Objekt (EffectiveExportConfig aus sm-core)
+//   - book_plan  : Optionaler JSON-Bauplan für [[book]] (Spec 013)
 //   - chapters   : JSON-Array mit root-relativen Kapitelpfaden (z. B. ["/kapitel_01.typ"])
 //   - manuscript : Einzelner root-relativer Manuskriptpfad (Fallback)
 // =============================================================================
@@ -16,10 +17,13 @@
 #let _typo = _cfg.at("typography", default: (:))
 #let _struct = _cfg.at("structure", default: (:))
 #let _head = _cfg.at("headers", default: (:))
+#let _fn_cfg = _cfg.at("footnotes", default: (:))
 #let _meta = _cfg.at("meta", default: (:))
 #let _proof = _cfg.at("proof", default: (:))
 #let proof_mode = _proof.at("mode", default: "clean")
 #let proof_watermark = _proof.at("watermark", default: false)
+#let _has_book_plan = sys.inputs.at("book_plan", default: "") != ""
+#let _book_plan = if _has_book_plan { json(bytes(sys.inputs.at("book_plan"))) } else { none }
 
 // --- 1. Seite & Bindung ---
 #let paper_key = _page.at("paper", default: "a4")
@@ -86,6 +90,69 @@
 #let doc_title = _meta.at("title", default: "")
 #let doc_subtitle = _meta.at("subtitle", default: "")
 #let doc_author = _meta.at("author", default: "")
+#let doc_editor = _meta.at("editor", default: "")
+#let doc_volume = _meta.at("volume", default: "")
+#let doc_isbn = _meta.at("isbn", default: "")
+
+// --- 3b. Fußnoten-Einstellungen (Spec 013) ---
+#let fn_numbering = _fn_cfg.at("numbering", default: "project")
+#let fn_style = _fn_cfg.at("style", default: "hanging")
+#let fn_hanging_raw = _fn_cfg.at("hanging_indent", default: "1.5em")
+
+#let _parse_len(raw, fallback) = {
+  if type(raw) == length {
+    raw
+  } else if type(raw) == str {
+    let s = raw.trim()
+    if s.ends-with("em") {
+      let n = float(s.slice(0, s.len() - 2))
+      n * 1em
+    } else if s.ends-with("pt") {
+      let n = float(s.slice(0, s.len() - 2))
+      n * 1pt
+    } else if s.ends-with("mm") {
+      let n = float(s.slice(0, s.len() - 2))
+      n * 1mm
+    } else {
+      fallback
+    }
+  } else {
+    fallback
+  }
+}
+
+#let fn_hanging_len = _parse_len(fn_hanging_raw, 1.5em)
+
+// Zustände für Vakatseiten, Kapitelstarts, Seitennummerierung & laufende Kolumnentitel
+#let _sm_num_fmt = state("sm-num-fmt", "1")
+#let _sm_cur_chapter = state("sm-cur-chapter", (title: "", authors: ""))
+
+#let _sm_is_vakat_page(p) = {
+  query(<sm-vakat-page>).any(m => m.location().page() == p)
+}
+
+#let _sm_is_no_header_page(p) = {
+  query(<sm-no-header-page>).any(m => m.location().page() == p)
+}
+
+#let _fn_page_ordinal(loc) = {
+  let pg = loc.page()
+  query(selector(footnote).before(loc, inclusive: false)).filter(f => f.location().page() == pg).len() + 1
+}
+
+#let _sm_num_code(key) = {
+  if key == "none" {
+    "none"
+  } else if key == "roman" {
+    "i"
+  } else if key == "Roman" {
+    "I"
+  } else if key == "arabic" {
+    "1"
+  } else {
+    none
+  }
+}
 
 // --- 4. Kopf- & Fußzeilen ---
 #let header_mode = _head.at("header_mode", default: "none")
@@ -171,14 +238,22 @@
   footer-descent: 35%,
   header: context {
     let p = here().page()
-    if p == 1 or header_mode == "none" {
+    if p == 1 or header_mode == "none" or _sm_is_vakat_page(p) or _sm_is_no_header_page(p) {
       none
     } else {
-      let label_txt = if header_mode == "title" {
+      let ch_info = _sm_cur_chapter.get()
+      let is_sammelband = _has_book_plan and ch_info.authors != ""
+      let label_txt = if is_sammelband and two_sided {
+        if calc.even(p) { ch_info.authors } else if ch_info.title != "" { ch_info.title } else { doc_title }
+      } else if header_mode == "title" {
         doc_title
       } else if header_mode == "section" {
-        let prev = query(selector(heading.where(level: 1)).before(here()))
-        if prev.len() > 0 { prev.last().body } else { doc_title }
+        if ch_info.title != "" {
+          ch_info.title
+        } else {
+          let prev = query(selector(heading.where(level: 1)).before(here()))
+          if prev.len() > 0 { prev.last().body } else { doc_title }
+        }
       } else {
         ""
       }
@@ -195,18 +270,21 @@
   },
   footer: context {
     let p = here().page()
-    let disp = counter(page).get().first()
-    if p == 1 and not page_num_first {
+    let fmt = _sm_num_fmt.get()
+    if _sm_is_vakat_page(p) or fmt == "none" or (p == 1 and not page_num_first) {
       none
-    } else if page_num_pos == "bottom-center" {
-      align(center, text(size: 9pt, fill: luma(75), [#disp]))
-    } else if page_num_pos == "bottom-right" {
-      align(right, text(size: 9pt, fill: luma(75), [#disp]))
-    } else if page_num_pos == "bottom-outer" {
-      let f_align = if two_sided and calc.even(p) { left } else { right }
-      align(f_align, text(size: 9pt, fill: luma(75), [#disp]))
     } else {
-      none
+      let disp = numbering(fmt, ..counter(page).get())
+      if page_num_pos == "bottom-center" {
+        align(center, text(size: 9pt, fill: luma(75), [#disp]))
+      } else if page_num_pos == "bottom-right" {
+        align(right, text(size: 9pt, fill: luma(75), [#disp]))
+      } else if page_num_pos == "bottom-outer" {
+        let f_align = if two_sided and calc.even(p) { left } else { right }
+        align(f_align, text(size: 9pt, fill: luma(75), [#disp]))
+      } else {
+        none
+      }
     }
   },
 )
@@ -245,7 +323,7 @@
   justify: use_justify,
   leading: line_leading,
   spacing: if par_style == "indent" { 0.65em } else { 1.05em },
-  first-line-indent: if par_style == "indent" { 1.2em } else { 0pt },
+  first-line-indent: if par_style == "indent" { (amount: 1.2em, all: false) } else { 0pt },
 )
 
 // --- 6. Überschriften ---
@@ -259,10 +337,16 @@
 #show heading.where(level: 1): set text(size: 1.45em)
 #show heading.where(level: 1): set block(above: 1.6em, below: 0.8em)
 #show heading.where(level: 1): it => {
-  if chapter_start == "right" {
-    pagebreak(weak: true, to: "odd")
-  } else if chapter_start == "any" {
-    pagebreak(weak: true)
+  if not _has_book_plan {
+    if chapter_start == "right" {
+      pagebreak(weak: true, to: "odd")
+    } else if chapter_start == "any" {
+      pagebreak(weak: true)
+    }
+    if fn_numbering == "chapter" {
+      counter(footnote).update(0)
+    }
+    [#metadata(true) <sm-no-header-page>]
   }
   it
 }
@@ -291,6 +375,16 @@
 )
 
 // --- 7. Fußnoten, Tabellen, Zitate, Code ---
+#set footnote(
+  numbering: (..nums) => {
+    if fn_numbering == "page" {
+      context { str(_fn_page_ordinal(here())) }
+    } else {
+      numbering("1", ..nums)
+    }
+  },
+)
+
 #set footnote.entry(
   indent: 0pt,
   gap: 0.5em,
@@ -301,16 +395,32 @@
 #show footnote.entry: it => {
   context {
     let loc = it.note.location()
-    let num = numbering(it.note.numbering, ..counter(footnote).at(loc))
+    let num = if fn_numbering == "page" {
+      str(_fn_page_ordinal(loc))
+    } else {
+      numbering("1", ..counter(footnote).at(loc))
+    }
     set text(size: 0.85em)
-    set par(justify: true, leading: 0.55em, first-line-indent: 0pt)
-    grid(
-      columns: (1.8em, 1fr),
-      column-gutter: 0pt,
-      align: (left + top, left + top),
-      [#num],
-      it.note.body,
-    )
+    if fn_style == "block" {
+      block(width: 100%, above: 0pt, below: 0pt)[
+        #set par(justify: true, leading: 0.55em, first-line-indent: 0pt)
+        #super[#num]#h(0.28em)#it.note.body
+      ]
+    } else if fn_style == "indent" {
+      block(width: 100%, above: 0pt, below: 0pt)[
+        #set par(justify: true, leading: 0.55em, first-line-indent: 1.2em)
+        #super[#num]#h(0.25em)#it.note.body
+      ]
+    } else {
+      set par(justify: true, leading: 0.55em, first-line-indent: 0pt)
+      grid(
+        columns: (fn_hanging_len, 1fr),
+        column-gutter: 0pt,
+        align: (left + top, left + top),
+        [#num],
+        it.note.body,
+      )
+    }
   }
 }
 
@@ -346,8 +456,8 @@
   )
 }
 
-// --- 8. Optionale Titelei ---
-#if show_frontmatter and doc_title != "" {
+// --- 8. Optionale Titelei (nur ohne [[book]]-Bauplan) ---
+#if not _has_book_plan and show_frontmatter and doc_title != "" {
   if two_sided {
     align(center + horizon)[
       #if doc_author != "" [
@@ -800,6 +910,212 @@
   body
 }
 
+// Abschnitte ohne Einzug & gestufte Einrückung (Spec 013)
+#let ohne-einzug(body) = {
+  block(width: 100%, above: 0.5em, below: 0.5em)[
+    #set par(first-line-indent: 0pt)
+    #body
+  ]
+}
+
+#let einzug(stufe: 1, body) = {
+  let clamped = calc.max(1, calc.min(6, int(stufe)))
+  pad(left: clamped * 1.5em)[
+    #set par(first-line-indent: 0pt)
+    #body
+  ]
+}
+
+// Deutsche Sortiernormalisierung (DIN 5007-1: ä->a, ö->o, ü->u, ß->ss)
+#let _sm_de_sort_key(s) = {
+  let out = lower(str(s)).trim()
+  out = out.replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
+  out = out.replace("é", "e").replace("è", "e").replace("á", "a").replace("à", "a")
+  out
+}
+
+#let _sm_content_to_plain(el) = {
+  if type(el) == str {
+    el
+  } else if type(el) == content {
+    if el.has("text") {
+      el.text
+    } else if el.has("children") {
+      el.children.map(ch => _sm_content_to_plain(ch)).join("")
+    } else if el.has("body") {
+      _sm_content_to_plain(el.body)
+    } else {
+      ""
+    }
+  } else {
+    str(el)
+  }
+}
+
+// Register-Makro (Spec 013): #reg("Dessau", art: "orte"), #reg("Dessau", unter: "Schloss", art: "orte"), #reg[Dessau]
+#let reg(begriff, unter: none, art: "stichwort", anzeigen: auto, ..rest) = {
+  let key = _sm_content_to_plain(begriff).trim()
+  let show_inline = rest.pos().len() > 0 or type(begriff) == content or anzeigen == true
+  [#metadata((begriff: key, unter: unter, art: art)) <sm-register>]
+  if rest.pos().len() > 0 {
+    rest.pos().at(0)
+  } else if show_inline {
+    begriff
+  }
+}
+
+#let _sm_format_pages(pages) = {
+  let uniq = ()
+  for p in pages.sorted() {
+    if uniq.len() == 0 or uniq.last() != p {
+      uniq.push(p)
+    }
+  }
+  if uniq.len() == 0 {
+    ""
+  } else {
+    let ranges = ()
+    let start = uniq.at(0)
+    let end = uniq.at(0)
+    for p in uniq.slice(1) {
+      if p == end + 1 {
+        end = p
+      } else {
+        ranges.push(if start == end { str(start) } else { str(start) + "–" + str(end) })
+        start = p
+        end = p
+      }
+    }
+    ranges.push(if start == end { str(start) } else { str(start) + "–" + str(end) })
+    ranges.join(", ")
+  }
+}
+
+#let _sm_render_register(reg_id, reg_title) = {
+  let title_txt = if reg_title != "" { reg_title } else { "Register" }
+  [#heading(level: 1, numbering: none, title_txt)]
+  context {
+    let raw = query(<sm-register>).filter(m => {
+      let val = m.value
+      if reg_id == "" { true } else { val.at("art", default: "stichwort") == reg_id }
+    })
+    if raw.len() == 0 {
+      text(size: 0.9em, fill: luma(110), style: "italic")[Keine Einträge.]
+    } else {
+      let main_pages = (:)
+      let main_labels = (:)
+      let sub_map = (:)
+      for item in raw {
+        let val = item.value
+        let term = str(val.at("begriff", default: "")).trim()
+        if term == "" { continue }
+        let sort_k = _sm_de_sort_key(term)
+        let pg = counter(page).at(item.location()).first()
+        let unter = val.at("unter", default: none)
+        if not (sort_k in main_labels) {
+          main_labels.insert(sort_k, term)
+          main_pages.insert(sort_k, ())
+          sub_map.insert(sort_k, (:))
+        }
+        if unter == none or str(unter).trim() == "" {
+          main_pages.at(sort_k).push(pg)
+        } else {
+          let uk = _sm_de_sort_key(str(unter))
+          let sm = sub_map.at(sort_k)
+          if not (uk in sm) {
+            sm.insert(uk, (label: str(unter).trim(), pages: ()))
+          }
+          sm.at(uk).pages.push(pg)
+          sub_map.insert(sort_k, sm)
+        }
+      }
+
+      let keys = main_labels.keys().sorted()
+      set par(first-line-indent: 0pt, justify: false, leading: 0.45em)
+      set text(size: 0.88em)
+      columns(2, gutter: 1.4em)[
+        #let prev_letter = ""
+        #for k in keys {
+          let first_ch = if k.len() > 0 { upper(k.slice(0, 1)) } else { "" }
+          if first_ch != prev_letter {
+            if prev_letter != "" { v(0.6em) }
+            text(weight: "bold", size: 1.05em, first_ch)
+            v(0.25em)
+            prev_letter = first_ch
+          }
+          let label_txt = main_labels.at(k)
+          let p_str = _sm_format_pages(main_pages.at(k))
+          block(above: 0pt, below: 0.2em)[
+            #label_txt#if p_str != "" [ #p_str]
+          ]
+          let sm = sub_map.at(k)
+          for uk in sm.keys().sorted() {
+            let entry = sm.at(uk)
+            let sp = _sm_format_pages(entry.pages)
+            block(above: 0pt, below: 0.18em, inset: (left: 1.1em))[
+              #entry.label#if sp != "" [ #sp]
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
+
+// Kapitelweises CSL-Literaturverzeichnis (vorformatiert via hayagriva in sm-core)
+#let _sm_chapter_bib(title: [Literatur], hanging: true, entries: ()) = {
+  if entries.len() > 0 {
+    block(width: 100%, above: 1.4em, below: 0.8em, breakable: true)[
+      #heading(level: 2, numbering: none, outlined: false, title)
+      #set text(size: 0.88em)
+      #set par(
+        justify: true,
+        leading: 0.5em,
+        first-line-indent: 0pt,
+        hanging-indent: if hanging { 1.4em } else { 0pt },
+      )
+      #for e in entries {
+        block(above: 0pt, below: 0.35em, e)
+      }
+    ]
+  }
+}
+
+// Seitenumbruch mit wirklich leeren Vakatseiten (Spec 013)
+#let _sm_break(kind) = {
+  if kind == "page" {
+    pagebreak(weak: true)
+  } else if kind == "right" {
+    pagebreak(weak: true)
+    context {
+      if calc.even(here().page()) {
+        [#metadata(true) <sm-vakat-page>]
+        pagebreak()
+      }
+    }
+  } else if kind == "left" {
+    pagebreak(weak: true)
+    context {
+      if calc.odd(here().page()) {
+        [#metadata(true) <sm-vakat-page>]
+        pagebreak()
+      }
+    }
+  }
+}
+
+#let _sm_format_authors_inline(authors) = {
+  authors.map(a => {
+    let n = str(a.at("name", default: "")).trim()
+    let o = str(a.at("ort", default: "")).trim()
+    if o != "" { n + " (" + o + ")" } else { n }
+  }).join(", ")
+}
+
+#let _sm_format_authors_short(authors) = {
+  authors.map(a => str(a.at("name", default: "")).trim()).filter(s => s != "").join(" / ")
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -821,17 +1137,229 @@
   mark: mark,
   notiz: notiz,
   lang: lang,
+  "ohne-einzug": ohne-einzug,
+  einzug: einzug,
+  reg: reg,
+  "_sm_chapter_bib": _sm_chapter_bib,
 )
 
-// --- 10. Manuskript einbinden (mit Prosa-Bausteinen im Scope) ---
-#let _chapters_raw = sys.inputs.at("chapters", default: "")
-#let _manuscript_raw = sys.inputs.at("manuscript", default: "")
+// --- 10. Modularer Buch-Bauplan ([[book]]) oder klassisches Kapitel-Fallback ---
+#if _has_book_plan {
+  let _blocks = _book_plan.at("blocks", default: ())
+  let _authors_idx = _book_plan.at("authors_index", default: ())
+  let _bib_info = _book_plan.at("bibliography", default: (:))
+  let _bib_file = _bib_info.at("file", default: "")
+  let _bib_csl = _bib_info.at("csl", default: "")
+  let _bib_has_visible = _bib_info.at("has_visible_block", default: false)
 
-#if _chapters_raw != "" {
-  let _chapters = json(bytes(_chapters_raw))
-  for _path in _chapters {
-    eval(read(_path), mode: "markup", scope: _prosa_scope)
+  for _b in _blocks {
+    let _t = _b.at("type", default: "")
+    let _brk = _b.at("break", default: "none")
+    let _num = _sm_num_code(_b.at("numbering", default: "inherit"))
+    let _rst = _b.at("reset_page", default: false)
+    let _title = _b.at("title", default: "")
+    let _subtitle = _b.at("subtitle", default: "")
+    let _section = _b.at("section", default: "")
+    let _path = _b.at("path", default: none)
+    let _bib_path = _b.at("bib_path", default: none)
+    let _hstyle = _b.at("header_style", default: "simple")
+    let _authors = _b.at("authors", default: ())
+    let _id = _b.at("id", default: "")
+    let _anchor = _b.at("anchor", default: none)
+
+    _sm_break(_brk)
+    if _num != none { _sm_num_fmt.update(_num) }
+    if _rst { counter(page).update(1) }
+
+    if _t == "schmutztitel" {
+      [#metadata(true) <sm-no-header-page>]
+      block(width: 100%, above: 25%, below: 2em)[
+        #set par(first-line-indent: 0pt, justify: false)
+        #align(center, text(size: 1.5em, weight: "medium", tracking: 0.04em, doc_title))
+      ]
+    } else if _t == "titel" {
+      [#metadata(true) <sm-no-header-page>]
+      block(width: 100%, above: 20%, below: 2em)[
+        #set par(first-line-indent: 0pt, justify: false)
+        #align(center)[
+          #if doc_editor != "" [
+            #text(size: 0.95em, fill: luma(70), doc_editor)
+            #v(0.8em)
+          ] else if doc_author != "" [
+            #text(size: 1.05em, tracking: 0.08em, fill: luma(70), upper(doc_author))
+            #v(1.0em)
+          ]
+          #text(size: 2.1em, weight: "bold", doc_title)
+          #if doc_subtitle != "" [
+            #v(0.65em)
+            #text(size: 1.18em, style: "italic", fill: luma(60), doc_subtitle)
+          ]
+          #if doc_volume != "" [
+            #v(1.4em)
+            #text(size: 1.0em, fill: luma(80), doc_volume)
+          ]
+        ]
+      ]
+    } else if _t == "impressum" {
+      [#metadata(true) <sm-no-header-page>]
+      block(width: 100%, above: 1em, below: 1em)[
+        #set text(size: 0.88em)
+        #set par(first-line-indent: 0pt, justify: false, leading: 0.55em)
+        #if _path != none {
+          eval(read(_path), mode: "markup", scope: _prosa_scope)
+        } else [
+          *#doc_title*\
+          #if doc_subtitle != "" [#doc_subtitle\ ]
+          #if doc_author != "" [Autor: #doc_author\ ]
+          #if doc_editor != "" [Herausgabe: #doc_editor\ ]
+          #if doc_volume != "" [Band / Ausgabe: #doc_volume\ ]
+          #if doc_isbn != "" [ISBN: #doc_isbn\ ]
+        ]
+      ]
+    } else if _t == "inhalt" {
+      let _toc_t = if _title != "" { _title } else { "Inhalt" }
+      outline(title: _toc_t, indent: 1.4em, depth: 2)
+    } else if _t == "infobox" {
+      if _path != none {
+        block(
+          width: 100%,
+          above: 1.0em,
+          below: 1.0em,
+          inset: (x: 0.9em, y: 0.7em),
+          fill: luma(246),
+          stroke: 0.5pt + luma(200),
+          radius: 2pt,
+        )[
+          #set par(first-line-indent: 0pt)
+          #set text(size: 0.92em)
+          #eval(read(_path), mode: "markup", scope: _prosa_scope)
+        ]
+      }
+    } else if _t == "autoren" {
+      let _aut_t = if _title != "" { _title } else { "Verzeichnis der Autorinnen und Autoren" }
+      [#heading(level: 1, numbering: none, _aut_t)]
+      set par(first-line-indent: 0pt, justify: false, leading: 0.5em)
+      for _a in _authors_idx {
+        let _aname = _a.at("name", default: "")
+        let _aorte = _a.at("orte", default: ()).join(", ")
+        let _aanchors = _a.at("anchors", default: ())
+        block(above: 0pt, below: 0.45em)[
+          *#_aname*#if _aorte != "" [, #_aorte]
+          #if _aanchors.len() > 0 {
+            context {
+              let pgs = ()
+              for _anc in _aanchors {
+                let hits = query(label(_anc))
+                if hits.len() > 0 {
+                  pgs.push(counter(page).at(hits.first().location()).first())
+                }
+              }
+              if pgs.len() > 0 [ — S. #_sm_format_pages(pgs)]
+            }
+          }
+        ]
+      }
+    } else if _t == "chapter" {
+      if fn_numbering == "chapter" {
+        counter(footnote).update(0)
+      }
+      [#metadata(true) <sm-no-header-page>]
+      if _anchor != none {
+        [#metadata(true) #label(_anchor)]
+      }
+      _sm_cur_chapter.update((title: _title, authors: _sm_format_authors_short(_authors)))
+
+      if _hstyle == "block" {
+        block(width: 100%, above: 0pt, below: 1.4em)[
+          #set par(first-line-indent: 0pt, justify: false)
+          #if _section != "" [
+            #text(size: 0.8em, tracking: 0.1em, fill: luma(95), upper(_section))
+            #v(0.25em)
+          ]
+          #heading(level: 1, numbering: if heading_numbering == "none" { none } else { heading_numbering }, _title)
+          #if _subtitle != "" [
+            #v(-0.4em)
+            #text(size: 1.08em, style: "italic", fill: luma(55), _subtitle)
+            #v(0.3em)
+          ]
+          #if _authors.len() > 0 [
+            #text(size: 0.92em, fill: luma(70), _sm_format_authors_inline(_authors))
+          ]
+          #v(0.55em)
+          #line(length: 100%, stroke: 0.45pt + luma(160))
+        ]
+      } else if _hstyle == "cover" {
+        block(width: 100%, above: 24%, below: 2em)[
+          #set par(first-line-indent: 0pt, justify: false)
+          #align(center)[
+            #if _section != "" [
+              #text(size: 0.85em, tracking: 0.1em, fill: luma(95), upper(_section))
+              #v(0.6em)
+            ]
+            #heading(level: 1, numbering: if heading_numbering == "none" { none } else { heading_numbering }, _title)
+            #if _subtitle != "" [
+              #v(0.4em)
+              #text(size: 1.1em, style: "italic", fill: luma(55), _subtitle)
+            ]
+            #if _authors.len() > 0 [
+              #v(1.0em)
+              #text(size: 0.95em, fill: luma(70), _sm_format_authors_inline(_authors))
+            ]
+          ]
+        ]
+        pagebreak()
+      }
+
+      if _path != none {
+        eval(read(_path), mode: "markup", scope: _prosa_scope)
+      }
+      if _bib_path != none {
+        eval(read(_bib_path), mode: "markup", scope: _prosa_scope)
+      }
+    } else if _t == "abbildungen" {
+      let _ft = if _title != "" { _title } else { "Abbildungsverzeichnis" }
+      outline(title: _ft, target: figure.where(kind: image))
+    } else if _t == "tabellen" {
+      let _tt = if _title != "" { _title } else { "Tabellenverzeichnis" }
+      outline(title: _tt, target: figure.where(kind: table))
+    } else if _t == "literatur" {
+      if _bib_file != "" {
+        let _lt = if _title != "" { _title } else { "Literaturverzeichnis" }
+        if _bib_csl != "" {
+          bibliography(_bib_file, title: _lt, style: _bib_csl)
+        } else {
+          bibliography(_bib_file, title: _lt)
+        }
+      }
+    } else if _t == "register" {
+      _sm_render_register(_id, _title)
+    } else if _t == "pagebreak" {
+      pagebreak(weak: true)
+    } else if _t == "vakat" {
+      [#metadata(true) <sm-vakat-page>]
+      pagebreak()
+    }
   }
-} else if _manuscript_raw != "" {
-  eval(read(_manuscript_raw), mode: "markup", scope: _prosa_scope)
+
+  // Wenn Zitate im Text stehen, aber kein sichtbares Gesamtverzeichnis eingebunden ist:
+  if _bib_file != "" and not _bib_has_visible {
+    show bibliography: none
+    if _bib_csl != "" {
+      bibliography(_bib_file, style: _bib_csl)
+    } else {
+      bibliography(_bib_file)
+    }
+  }
+} else {
+  let _chapters_raw = sys.inputs.at("chapters", default: "")
+  let _manuscript_raw = sys.inputs.at("manuscript", default: "")
+
+  if _chapters_raw != "" {
+    let _chapters = json(bytes(_chapters_raw))
+    for _path in _chapters {
+      eval(read(_path), mode: "markup", scope: _prosa_scope)
+    }
+  } else if _manuscript_raw != "" {
+    eval(read(_manuscript_raw), mode: "markup", scope: _prosa_scope)
+  }
 }

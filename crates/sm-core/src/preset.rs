@@ -19,6 +19,26 @@ pub struct Preset {
     pub structure: StructureConfig,
     #[serde(default)]
     pub headers: HeaderConfig,
+    #[serde(default)]
+    pub footnotes: FootnoteConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FootnoteConfig {
+    pub numbering: String,
+    pub style: String,
+    pub hanging_indent: String,
+}
+
+impl Default for FootnoteConfig {
+    fn default() -> Self {
+        Self {
+            numbering: "project".to_string(),
+            style: "hanging".to_string(),
+            hanging_indent: "1.5em".to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,6 +187,12 @@ pub struct ExportOverrides {
     pub quotes: Option<String>,
     pub proof_mode: Option<String>,
     pub proof_watermark: Option<bool>,
+    pub footnote_numbering: Option<String>,
+    pub footnote_style: Option<String>,
+    pub footnote_hanging_indent: Option<String>,
+    pub editor: Option<String>,
+    pub volume: Option<String>,
+    pub isbn: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,6 +216,12 @@ pub struct ExportMeta {
     pub title: String,
     pub subtitle: String,
     pub author: String,
+    #[serde(default)]
+    pub editor: String,
+    #[serde(default)]
+    pub volume: String,
+    #[serde(default)]
+    pub isbn: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,6 +231,8 @@ pub struct EffectiveExportConfig {
     pub typography: TypographyConfig,
     pub structure: StructureConfig,
     pub headers: HeaderConfig,
+    #[serde(default)]
+    pub footnotes: FootnoteConfig,
     pub meta: ExportMeta,
     #[serde(default)]
     pub proof: ProofConfig,
@@ -376,10 +410,31 @@ impl Preset {
             }
         }
 
+        let mut footnotes = self.footnotes.clone();
+        if let Some(ref num) = overrides.footnote_numbering {
+            if matches!(num.as_str(), "project" | "chapter" | "page") {
+                footnotes.numbering = num.clone();
+            }
+        }
+        if let Some(ref st) = overrides.footnote_style {
+            if matches!(st.as_str(), "hanging" | "block" | "indent") {
+                footnotes.style = st.clone();
+            }
+        }
+        if let Some(ref hi) = overrides.footnote_hanging_indent {
+            let trimmed = hi.trim();
+            if !trimmed.is_empty() {
+                footnotes.hanging_indent = trimmed.to_string();
+            }
+        }
+
         let meta = ExportMeta {
             title: overrides.title.clone().unwrap_or_default(),
             subtitle: overrides.subtitle.clone().unwrap_or_default(),
             author: overrides.author.clone().unwrap_or_default(),
+            editor: overrides.editor.clone().unwrap_or_default(),
+            volume: overrides.volume.clone().unwrap_or_default(),
+            isbn: overrides.isbn.clone().unwrap_or_default(),
         };
 
         let proof = ProofConfig {
@@ -396,6 +451,7 @@ impl Preset {
             typography,
             structure,
             headers,
+            footnotes,
             meta,
             proof,
         }

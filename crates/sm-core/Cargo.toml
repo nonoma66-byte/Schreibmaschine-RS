@@ -15,3 +15,5 @@ regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 spellbook = "0.4"
+hayagriva = "0.10"
+citationberg = "0.7"

@@ -48,6 +48,8 @@ export function setupEditorContextMenu({
   addVocabWordFn,
   openLookupUrlFn,
   openLektoratTabFn,
+  onInsertRegister,
+  onInsertFootnote,
   notify,
 }) {
   let menuEl = null;
@@ -224,6 +226,18 @@ export function setupEditorContextMenu({
     addItem(menu, "Ersetzen", () => insertCorrectionMark(view, "sub"), { hint: "#sub" });
     addItem(menu, "Markieren", () => insertCorrectionMark(view, "mark"), { hint: "#mark" });
     addItem(menu, "Notiz / Blase", () => insertCorrectionMark(view, "notiz"), { hint: "#notiz" });
+
+    // 3b. Buch & Satz (Spec 013)
+    if (onInsertRegister || onInsertFootnote) {
+      addSep(menu);
+      addSectionLabel(menu, "Buch & Satz");
+      if (onInsertFootnote) {
+        addItem(menu, "Fußnote einfügen", () => onInsertFootnote(), { hint: "#footnote" });
+      }
+      if (onInsertRegister) {
+        addItem(menu, "Als Registereintrag…", () => onInsertRegister(), { hint: "#reg" });
+      }
+    }
 
     // 4. Nachschlagen im Browser
     const sources = getLookupSources?.() || [];

@@ -37,3 +37,8 @@ header_mode = "section"
 header_rule = true
 page_num_pos = "bottom-outer"
 page_num_first = false
+
+[footnotes]
+numbering = "chapter"
+style = "hanging"
+hanging_indent = "1.5em"

@@ -212,6 +212,9 @@ impl TypstCompiler for EmbeddedTypstCompiler {
                 Value::Str(req.chapters[0].clone().into()),
             );
         }
+        if let Some(ref plan) = req.book_plan_json {
+            inputs.insert("book_plan".into(), Value::Str(plan.clone().into()));
+        }
 
         let library = Library::builder().with_inputs(inputs).build();
         let vpath = VirtualPath::new(VIRTUAL_MAIN_NAME)

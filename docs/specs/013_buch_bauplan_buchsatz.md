@@ -1,6 +1,6 @@
 # Spec 013: Modularer Buch-Bauplan, Register, Fußnoten-Apparat & Profi-Buchsatz
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 006 (`ResourceResolver`, Rand-Aufteilung), Spec 010 (Ressourcen-Downloader, `projekt.toml`-Kaskade), Spec 011 (Hunspell für Fußnoten-Apparat)  
 **Ziel:** Ein frei sortierbarer Buch-Bauplan (`[[book]]`) in `universal.typ` (inkl. Jahrbuch/Sammelband, Mehrfach-Autoren, globalen und kapitelweisen CSL-Literaturverzeichnissen sowie mehreren Registern), ein 2-Modi-Fußnoten-Apparat sowie klassische Buchsatz-Qualität inklusive umschaltbarem Fußnoten-Einzug und `#ohne-einzug[...]`/`#einzug[...]`.
 
@@ -178,10 +178,10 @@ title = "Ortsregister"
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **Modularer Buch-Bauplan:** Alle Baustein-Typen lassen sich ohne Zwangs-Umbruch frei anordnen; `[[chapters]]`-Altprojekte bleiben abwärtskompatibel; `jahrbuch.toml` setzt Beitrags-Kopfblöcke mit mehreren Autoren/Orten und erzeugt das sortierte, deduplizierte Autorenverzeichnis automatisch.
-- [ ] **CSL & Register:** Globale und kapitelweise Literaturverzeichnisse (via `hayagriva`) sowie mehrere getrennte Register (`personen`, `orte`, …) rendern fehlerfrei im PDF.
-- [ ] **Fußnoten-Apparat:** `#footnote[...]` zeigt Live-Zahlen im Editor, unterstützt projekt-/kapitel-/seitenweise Zählung sowie `style = "hanging" | "block" | "indent"` und lässt sich im 2-Modi-Apparat direkt korrigieren.
-- [ ] **Buchsatz-Basics & Einzüge:** Vakatseiten bleiben leer, Kapitelstarts ohne Kopfzeile, Überschriften kleben am Folgeabsatz, Tabellen nutzen Tabellenziffern, erste Absätze nach Überschriften sind einzugsfrei (`all: false`), und `#ohne-einzug[...]`/`#einzug[...]` inkl. `> `-Eingabeautomatik funktionieren in Editor und PDF-Export.
+- [x] **Modularer Buch-Bauplan:** Alle Baustein-Typen lassen sich ohne Zwangs-Umbruch frei anordnen; `[[chapters]]`-Altprojekte bleiben abwärtskompatibel; `jahrbuch.toml` setzt Beitrags-Kopfblöcke mit mehreren Autoren/Orten und erzeugt das sortierte, deduplizierte Autorenverzeichnis automatisch.
+- [x] **CSL & Register:** Globale und kapitelweise Literaturverzeichnisse (via `hayagriva`) sowie mehrere getrennte Register (`personen`, `orte`, …) rendern fehlerfrei im PDF.
+- [x] **Fußnoten-Apparat:** `#footnote[...]` zeigt Live-Zahlen im Editor, unterstützt projekt-/kapitel-/seitenweise Zählung sowie `style = "hanging" | "block" | "indent"` und lässt sich im 2-Modi-Apparat direkt korrigieren.
+- [x] **Buchsatz-Basics & Einzüge:** Vakatseiten bleiben leer, Kapitelstarts ohne Kopfzeile, Überschriften kleben am Folgeabsatz, Tabellen nutzen Tabellenziffern, erste Absätze nach Überschriften sind einzugsfrei (`all: false`), und `#ohne-einzug[...]`/`#einzug[...]` inkl. `> `-Eingabeautomatik funktionieren in Editor und PDF-Export.
 
 ---
 

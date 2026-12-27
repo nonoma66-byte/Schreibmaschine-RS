@@ -3,6 +3,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import {
   addChapter,
+  addBookBlock,
   addVocabularyWord,
   analyzeCommas,
   analyzeMicrotypography,
@@ -33,6 +34,7 @@ import {
   importProjectZip,
   isTauriRuntime,
   listDictionaries,
+  listCslStyles,
   listNotes,
   listPlugins,
   listPresets,
@@ -40,6 +42,7 @@ import {
   loadThemeCss,
   lookupSynonyms,
   moveChapter,
+  moveBookBlock,
   openDictsFolder,
   openLookupUrl,
   openManuscriptFile,
@@ -62,6 +65,7 @@ import {
   readProjectChapters,
   recordRecentItem,
   removeChapter,
+  removeBookBlock,
   removeVocabularyWord,
   renameChapter,
   renameNote,
@@ -74,6 +78,7 @@ import {
   saveRulerButtons,
   saveThemeScheduleSettings,
   saveUiSettings,
+  updateBookBlock,
   setPluginEnabled,
   setSplashStatus,
   spellcheckDocument,
@@ -93,9 +98,11 @@ import {
   refreshMathWidgets,
   replaceEditorContent,
   setEditorFocusDimming,
+  setFootnoteOffset,
   setShowInvisibleChars,
   toggleInlineWrap,
 } from "./editor/editor.js";
+import { scanFootnotes } from "./editor/bookProsa.js";
 import {
   serializeBild,
   serializeBildreihe,
@@ -112,7 +119,13 @@ import { setupCsvModal } from "./ui/csvModal.js";
 import { setupDiagramModal } from "./ui/diagramModal.js";
 import { setupDrawers } from "./ui/drawers.js";
 import { setupEditorContextMenu } from "./ui/editorContextMenu.js";
+import {
+  BOOK_BLOCK_TYPES,
+  openBookBlockEditor,
+  renderBookBlueprintList,
+} from "./ui/bookBlueprint.js";
 import { setupFindBar } from "./ui/findBar.js";
+import { setupFootnoteApparatus } from "./ui/footnoteApparatus.js";
 import { setupLektoratDrawer } from "./ui/lektoratDrawer.js";
 import { setupLockKeys } from "./ui/lockKeys.js";
 import { setupNotesDrawer } from "./ui/notesDrawer.js";
@@ -239,6 +252,7 @@ let deskDecor = null;
 let mechanics = null;
 let promptModal = null;
 let findBar = null;
+let footnoteApparatus = null;
 let notesDrawer = null;
 let diagramModal = null;
 let tableModal = null;
@@ -952,6 +966,8 @@ function renderChapterList() {
   const listEl = document.getElementById("chapter-list");
   const scopeSection = document.getElementById("export-scope-section");
   const addChapterBtn = document.getElementById("btn-add-chapter");
+  const addBlockSel = document.getElementById("sel-add-book-block");
+  const listLabel = document.getElementById("chapter-list-label");
 
   listEl.innerHTML = "";
 
@@ -959,69 +975,40 @@ function renderChapterList() {
     metaBox.hidden = false;
     scopeSection.hidden = false;
     if (addChapterBtn) addChapterBtn.hidden = false;
+    if (addBlockSel) addBlockSel.hidden = false;
+    if (listLabel) listLabel.textContent = "Buch-Bauplan";
     titleEl.textContent = state.project.meta.title || "Projekt";
     authorEl.textContent = state.project.meta.author || "";
 
-    state.project.chapters.forEach((ch, idx) => {
-      const li = document.createElement("li");
-      li.className = "chapter-row";
+    const bookBlocks =
+      Array.isArray(state.project.book) && state.project.book.length > 0
+        ? state.project.book
+        : state.project.chapters.map((ch) => ({
+            type: "chapter",
+            include_in_export: true,
+            break: "none",
+            numbering: "inherit",
+            reset_page: false,
+            title: ch.title,
+            file: ch.file,
+            abs_path: ch.path,
+          }));
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "chapter-item";
-      btn.classList.toggle("is-active", ch.path === state.filePath);
-
-      const main = document.createElement("span");
-      main.textContent = ch.title;
-      const sub = document.createElement("span");
-      sub.className = "chapter-item-sub";
-      sub.textContent = ch.file;
-
-      btn.append(main, sub);
-      btn.addEventListener("click", () => handleOpenSpecificFile(ch.path, { checkDirty: true }));
-
-      const actions = document.createElement("div");
-      actions.className = "chapter-row-actions";
-
-      const mkBtn = (label, title, disabled, onClick) => {
-        const ab = document.createElement("button");
-        ab.type = "button";
-        ab.className = "chapter-mini-btn";
-        ab.textContent = label;
-        ab.title = title;
-        ab.disabled = disabled;
-        ab.addEventListener("click", (e) => {
-          e.stopPropagation();
-          onClick();
-        });
-        return ab;
-      };
-
-      const moveRow = document.createElement("div");
-      moveRow.style.display = "flex";
-      moveRow.style.gap = "2px";
-      moveRow.append(
-        mkBtn("↑", "Nach oben", idx === 0, () => handleMoveChapter(idx, -1)),
-        mkBtn("↓", "Nach unten", idx === state.project.chapters.length - 1, () => handleMoveChapter(idx, 1)),
-      );
-      const editRow = document.createElement("div");
-      editRow.style.display = "flex";
-      editRow.style.gap = "2px";
-      editRow.append(
-        mkBtn("✎", "Umbenennen", false, () => handleRenameChapter(idx, ch.title)),
-        mkBtn("×", "Aus Projekt entfernen (Datei bleibt erhalten)", false, () =>
-          handleRemoveChapter(idx, ch.title),
-        ),
-      );
-      actions.append(moveRow, editRow);
-
-      li.append(btn, actions);
-      listEl.append(li);
+    renderBookBlueprintList(listEl, {
+      book: bookBlocks,
+      activeFilePath: state.filePath,
+      onOpenFile: (absPath) => handleOpenSpecificFile(absPath, { checkDirty: true }),
+      onToggleInclude: (idx, checked) => handleToggleBookBlockInclude(idx, checked),
+      onEditBlock: (idx) => handleEditBookBlock(idx),
+      onMoveBlock: (fromIdx, toIdx) => handleMoveBookBlock(fromIdx, toIdx),
+      onRemoveBlock: (idx, label) => handleRemoveBookBlock(idx, label),
     });
   } else {
     metaBox.hidden = true;
     scopeSection.hidden = true;
     if (addChapterBtn) addChapterBtn.hidden = true;
+    if (addBlockSel) addBlockSel.hidden = true;
+    if (listLabel) listLabel.textContent = "Kapitel & Datei";
 
     const li = document.createElement("li");
     const btn = document.createElement("button");
@@ -1223,6 +1210,9 @@ function collectLayoutOverridesFromForm() {
         : state.project?.typography?.quotes) || undefined,
     proof_mode: document.getElementById("opt-proof-mode")?.value || "clean",
     proof_watermark: Boolean(document.getElementById("opt-proof-watermark")?.checked),
+    footnote_numbering: document.getElementById("opt-fn-numbering")?.value || "project",
+    footnote_style: document.getElementById("opt-fn-style")?.value || "hanging",
+    footnote_hanging_indent: document.getElementById("opt-fn-indent")?.value?.trim() || "1.5em",
   };
 }
 
@@ -1327,6 +1317,14 @@ function applyPresetDefaultsToForm(preset) {
   document.getElementById("opt-din-fold-marks").checked = preset.page.din5008_fold_marks !== false;
   document.getElementById("opt-din-footer").value = String(preset.page.din5008_footer_mm ?? 20);
   document.getElementById("opt-din-unlock").checked = false;
+  if (preset.footnotes) {
+    const fnNum = document.getElementById("opt-fn-numbering");
+    if (fnNum && preset.footnotes.numbering) fnNum.value = preset.footnotes.numbering;
+    const fnStyle = document.getElementById("opt-fn-style");
+    if (fnStyle && preset.footnotes.style) fnStyle.value = preset.footnotes.style;
+    const fnInd = document.getElementById("opt-fn-indent");
+    if (fnInd && preset.footnotes.hanging_indent) fnInd.value = preset.footnotes.hanging_indent;
+  }
   updateLayoutFormVisibility(preset);
 }
 
@@ -1525,6 +1523,8 @@ async function handleOpenSpecificFile(path, { checkDirty = false, clearProject =
     renderChapterList();
     updateOutlineAndStats();
     findBar?.refresh();
+    updateProjectFootnoteOffset();
+    footnoteApparatus?.render();
     if (clearProject) notesDrawer?.refresh();
     lektoratDrawer?.refreshDocument();
     if (!state.project) {
@@ -1568,6 +1568,8 @@ async function handleOpenProjectByPath(dirOrManifest) {
     if (project.layout?.overrides) {
       applyProjectOverridesToForm(project.layout.overrides);
     }
+    syncProjectBookForms(project);
+    await refreshCslStylesSelect(project.root_dir);
 
     if (project.chapters.length > 0) {
       await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
@@ -1575,6 +1577,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
       renderChapterList();
       refreshInteractiveCards(editorView);
     }
+    updateProjectFootnoteOffset();
     notesDrawer?.refresh();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
@@ -1618,6 +1621,257 @@ async function handleNewProject() {
     showToast(`Projekt angelegt: ${project.meta.title}`);
   } catch (err) {
     showToast(`Projekt konnte nicht angelegt werden: ${err}`, true);
+  }
+}
+
+async function syncProjectBookForms(project) {
+  if (!project) return;
+  if (project.footnotes) {
+    const fnNum = document.getElementById("opt-fn-numbering");
+    if (fnNum && project.footnotes.numbering) fnNum.value = project.footnotes.numbering;
+    const fnStyle = document.getElementById("opt-fn-style");
+    if (fnStyle && project.footnotes.style) fnStyle.value = project.footnotes.style;
+    const fnInd = document.getElementById("opt-fn-indent");
+    if (fnInd && project.footnotes.hanging_indent) fnInd.value = project.footnotes.hanging_indent;
+  }
+  if (project.bibliography) {
+    const bf = document.getElementById("opt-bib-file");
+    if (bf && project.bibliography.file) bf.value = project.bibliography.file;
+    const bm = document.getElementById("opt-bib-mode");
+    if (bm && project.bibliography.mode) bm.value = project.bibliography.mode;
+    const bc = document.getElementById("opt-bib-csl");
+    if (bc && project.bibliography.csl) {
+      if (![...bc.options].some((o) => o.value === project.bibliography.csl)) {
+        const opt = document.createElement("option");
+        opt.value = project.bibliography.csl;
+        opt.textContent = project.bibliography.csl;
+        bc.append(opt);
+      }
+      bc.value = project.bibliography.csl;
+    }
+  }
+}
+
+async function refreshCslStylesSelect(projectDir = null) {
+  const sel = document.getElementById("opt-bib-csl");
+  if (!sel) return;
+  const fallback = [
+    "din-1505-2.csl",
+    "apa.csl",
+    "chicago-author-date.csl",
+    "historische-zeitschrift.csl",
+    "deutsche-sprache.csl",
+    "ieee.csl",
+  ];
+  let styles = fallback;
+  if (isTauriRuntime()) {
+    try {
+      const loaded = await listCslStyles(projectDir);
+      if (Array.isArray(loaded) && loaded.length > 0) styles = loaded;
+    } catch {
+      styles = fallback;
+    }
+  }
+  const prev = sel.value || state.project?.bibliography?.csl || "din-1505-2.csl";
+  sel.innerHTML = "";
+  for (const s of styles) {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    sel.append(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+}
+
+async function updateProjectFootnoteOffset() {
+  if (!editorView) return;
+  if (
+    !state.project?.manifest_path ||
+    state.project.footnotes?.numbering !== "project" ||
+    !isTauriRuntime()
+  ) {
+    setFootnoteOffset(editorView, 0);
+    return;
+  }
+  try {
+    const allChapters = await readProjectChapters(state.project.manifest_path);
+    const activeRel = state.project.chapters.find((c) => c.path === state.filePath)?.file;
+    if (!activeRel) {
+      setFootnoteOffset(editorView, 0);
+      return;
+    }
+    let offset = 0;
+    for (const ch of allChapters) {
+      if (ch.file === activeRel) break;
+      offset += scanFootnotes(ch.content || "").length;
+    }
+    setFootnoteOffset(editorView, offset);
+  } catch {
+    setFootnoteOffset(editorView, 0);
+  }
+}
+
+function getProjectRegisterIds() {
+  const blocks = state.project?.book || [];
+  const ids = blocks
+    .filter((b) => b.type === "register" && b.id)
+    .map((b) => b.id);
+  const defaults = ["personen", "orte", "stichwort"];
+  for (const d of defaults) {
+    if (!ids.includes(d)) ids.push(d);
+  }
+  return ids;
+}
+
+async function handleInsertRegisterEntry() {
+  if (!editorView) return;
+  const main = editorView.state.selection.main;
+  const selText = main.empty ? "" : editorView.state.sliceDoc(main.from, main.to).trim();
+  const ids = getProjectRegisterIds();
+  const info = await promptModal.promptForm?.({
+    title: "Als Registereintrag auszeichnen",
+    fields: [
+      { id: "term", label: "Begriff", value: selText, placeholder: "z. B. Müller, Wilhelm" },
+      { id: "art", label: "Register", value: ids[0], options: ids.map((id) => ({ value: id, label: id })) },
+      { id: "unter", label: "Untereintrag (optional)", value: "", placeholder: "z. B. Schloss" },
+    ],
+    confirmLabel: "Einfügen",
+  });
+  let term = selText;
+  let art = ids[0];
+  let unter = "";
+  if (info) {
+    term = (info.term || "").trim();
+    art = (info.art || ids[0]).trim();
+    unter = (info.unter || "").trim();
+  } else {
+    // Fallback ohne promptForm
+    const fallbackTerm = await promptModal.promptInput({
+      title: "Als Registereintrag auszeichnen",
+      label: `Begriff (Register: ${ids.join(", ")})`,
+      initialValue: selText,
+      confirmLabel: "Einfügen",
+    });
+    if (!fallbackTerm) return;
+    term = fallbackTerm.trim();
+  }
+  if (!term) return;
+  const args = [`"${term.replace(/"/g, '\\"')}"`];
+  if (unter) args.push(`unter: "${unter.replace(/"/g, '\\"')}"`);
+  if (art) args.push(`art: "${art.replace(/"/g, '\\"')}"`);
+  const snippet = selText ? `#reg(${args.join(", ")})[${selText}]` : `#reg(${args.join(", ")})`;
+  editorView.dispatch({
+    changes: { from: main.from, to: main.to, insert: snippet },
+    selection: { anchor: main.from + snippet.length },
+  });
+  editorView.focus();
+}
+
+function handleInsertFootnote() {
+  if (!editorView) return;
+  const main = editorView.state.selection.main;
+  const selText = editorView.state.sliceDoc(main.from, main.to);
+  const insert = `#footnote[${selText}]`;
+  const cursor = main.from + "#footnote[".length + selText.length;
+  editorView.dispatch({
+    changes: { from: main.from, to: main.to, insert },
+    selection: { anchor: cursor },
+  });
+  editorView.focus();
+}
+
+async function handleAddBookBlockByType(type) {
+  if (!state.project?.manifest_path || !type) return;
+  const meta = BOOK_BLOCK_TYPES.find((t) => t.type === type) || { label: type };
+  const initial = {
+    type,
+    include_in_export: true,
+    break: "none",
+    numbering: "inherit",
+    reset_page: false,
+    orientation: null,
+    file:
+      type === "impressum"
+        ? "titelei/impressum.typ"
+        : type === "infobox"
+          ? "titelei/hinweis.typ"
+          : null,
+    title: type === "chapter" ? "" : meta.label,
+    subtitle: "",
+    section: "",
+    header_style: type === "chapter" ? "simple" : null,
+    bibliography: type === "chapter" ? "inherit" : null,
+    status: type === "chapter" ? "entwurf" : "",
+    authors: [],
+    id: type === "register" ? "stichwort" : null,
+  };
+  const edited = await openBookBlockEditor(initial, { isNew: true });
+  if (!edited) return;
+  try {
+    state.project = await addBookBlock(state.project.manifest_path, edited, null);
+    renderChapterList();
+    showToast(`Baustein hinzugefügt: ${edited.title || meta.label}`);
+  } catch (err) {
+    showToast(`Baustein konnte nicht angelegt werden: ${err}`, true);
+  }
+}
+
+async function handleEditBookBlock(index) {
+  if (!state.project?.manifest_path) return;
+  const blk = state.project.book?.[index];
+  if (!blk) return;
+  const edited = await openBookBlockEditor(blk, { isNew: false });
+  if (!edited) return;
+  try {
+    state.project = await updateBookBlock(state.project.manifest_path, index, edited);
+    renderChapterList();
+    showToast("Baustein gespeichert.");
+  } catch (err) {
+    showToast(`Baustein nicht gespeichert: ${err}`, true);
+  }
+}
+
+async function handleToggleBookBlockInclude(index, include) {
+  if (!state.project?.manifest_path) return;
+  const blk = state.project.book?.[index];
+  if (!blk) return;
+  try {
+    state.project = await updateBookBlock(state.project.manifest_path, index, {
+      ...blk,
+      include_in_export: Boolean(include),
+    });
+    renderChapterList();
+  } catch (err) {
+    showToast(`Export-Status nicht geändert: ${err}`, true);
+  }
+}
+
+async function handleMoveBookBlock(fromIdx, toIdx) {
+  if (!state.project?.manifest_path) return;
+  try {
+    state.project = await moveBookBlock(state.project.manifest_path, fromIdx, toIdx);
+    renderChapterList();
+    updateProjectFootnoteOffset();
+  } catch (err) {
+    showToast(`Reihenfolge nicht geändert: ${err}`, true);
+  }
+}
+
+async function handleRemoveBookBlock(index, label) {
+  if (!state.project?.manifest_path) return;
+  const ok = await promptModal.confirmAction({
+    title: "Baustein entfernen",
+    message: `„${label}“ aus dem Buch-Bauplan in projekt.toml entfernen? Eventuelle .typ-Dateien bleiben erhalten.`,
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    state.project = await removeBookBlock(state.project.manifest_path, index);
+    renderChapterList();
+    showToast(`Aus Bauplan entfernt: ${label}`);
+  } catch (err) {
+    showToast(`Baustein nicht entfernt: ${err}`, true);
   }
 }
 
@@ -1815,11 +2069,24 @@ async function handlePersistLayoutSettings() {
           din5008_footer: `${ov.din5008_footer_mm}mm`,
         },
       };
+      const footnotes = {
+        numbering: ov.footnote_numbering || "project",
+        style: ov.footnote_style || "hanging",
+        hanging_indent: ov.footnote_hanging_indent || "1.5em",
+      };
+      const bibliography = {
+        file: document.getElementById("opt-bib-file")?.value?.trim() || "literatur.bib",
+        csl: document.getElementById("opt-bib-csl")?.value || "din-1505-2.csl",
+        mode: document.getElementById("opt-bib-mode")?.value || "global",
+      };
       state.project = await saveProjectSettings({
         manifestPath: state.project.manifest_path,
         layout,
+        footnotes,
+        bibliography,
       });
-      showToast("Layout-Einstellungen in projekt.toml gespeichert.");
+      updateProjectFootnoteOffset();
+      showToast("Layout-, Fußnoten- & Literatur-Einstellungen in projekt.toml gespeichert.");
     } catch (err) {
       showToast(`Speichern fehlgeschlagen: ${err}`, true);
     }
@@ -2033,6 +2300,11 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
   pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
   pluginHost.registerCoreCommand({ id: "core.linkCsv", title: "CSV/TSV-Tabelle verknüpfen…", run: handleLinkCsv });
+  pluginHost.registerCoreCommand({ id: "core.insertFootnote", title: "Fußnote einfügen (#footnote[...])", run: handleInsertFootnote });
+  pluginHost.registerCoreCommand({ id: "core.toggleFootnoteApparatus", title: "Fußnoten-Apparat ein-/ausblenden", shortcut: "Mod-Alt-F", run: () => footnoteApparatus?.toggle() });
+  pluginHost.registerCoreCommand({ id: "core.insertRegister", title: "Als Registereintrag auszeichnen (#reg)", shortcut: "Mod-Alt-R", run: handleInsertRegisterEntry });
+  pluginHost.registerCoreCommand({ id: "core.insertNoIndent", title: "Abschnitt ohne Einzug (#ohne-einzug[...])", run: () => insertBlockSnippet("#ohne-einzug[\n  \n]") });
+  pluginHost.registerCoreCommand({ id: "core.insertIndent", title: "Eingerückter Block (#einzug[...])", run: () => insertAtCursor(editorView, "#einzug[]") });
   pluginHost.registerCoreCommand({ id: "core.insertHalfBlank", title: "Halbe Leerzeile einfügen (#v(0.5em))", shortcut: "Mod-Alt-Enter", run: () => insertBlankLineFromCommand("0.5em") });
   pluginHost.registerCoreCommand({ id: "core.insertFullBlank", title: "Ganze Leerzeile einfügen (#v(1em))", shortcut: "Mod-Shift-Enter", run: () => insertBlankLineFromCommand("1em") });
   pluginHost.registerCoreCommand({ id: "core.insertNbsp", title: "Festes Leerzeichen einfügen", shortcut: "Mod-Shift-Space", run: () => insertAtCursor(editorView, getTypographyChars().nbsp) });
@@ -2294,6 +2566,7 @@ async function init() {
     mathConfig,
     showInvisibleChars: Boolean(state.editorSettings.show_invisible_chars),
     getTypographyChars,
+    onOpenFootnoteApparatus: (idx) => footnoteApparatus?.open(idx),
     getSmartQuotesConfig: () =>
       lektoratDrawer?.getSmartQuotesConfig?.() || {
         enabled: true,
@@ -2308,6 +2581,7 @@ async function init() {
       scheduleAutoSave();
       scheduleOutlineAndStats();
       lektoratDrawer?.onDocChanged();
+      footnoteApparatus?.onDocChanged();
       if (findBar?.isOpen()) findBar.refresh();
       if (docChangedTimer) clearTimeout(docChangedTimer);
       docChangedTimer = setTimeout(() => {
@@ -2331,6 +2605,7 @@ async function init() {
     onCursorChange: ({ line, column, docChanged, head }) => {
       ruler.updateCursor({ line, column, typed: docChanged });
       lektoratDrawer?.onCursorChanged();
+      footnoteApparatus?.onCursorChanged();
       if (state.atmosphere.typewriter_mode) {
         centerActiveLineInDesk(head);
       }
@@ -2359,6 +2634,16 @@ async function init() {
 
   findBar = setupFindBar({
     getView: () => editorView,
+    notify: showToast,
+  });
+
+  footnoteApparatus = setupFootnoteApparatus({
+    getEditorView: () => editorView,
+    getSpellErrors: () => lektoratDrawer?.getSpellErrors() || [],
+    onRunSpellcheck: async () => {
+      if (lektoratDrawer?.runSpellcheck) await lektoratDrawer.runSpellcheck();
+      else lektoratDrawer?.openTab("spell");
+    },
     notify: showToast,
   });
 
@@ -2452,6 +2737,8 @@ async function init() {
     addVocabWordFn: (scope, word) => lektoratDrawer?.addVocabWord(scope, word),
     openLookupUrlFn: (url, word) => openLookupUrl(url, word),
     openLektoratTabFn: (tab) => lektoratDrawer?.openTab(tab),
+    onInsertRegister: handleInsertRegisterEntry,
+    onInsertFootnote: handleInsertFootnote,
     notify: showToast,
   });
 
@@ -2553,6 +2840,14 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         toggleMasterAtmosphere();
+      } else if (mod && event.altKey && key === "f") {
+        event.preventDefault();
+        event.stopPropagation();
+        footnoteApparatus?.toggle();
+      } else if (mod && event.altKey && key === "r") {
+        event.preventDefault();
+        event.stopPropagation();
+        handleInsertRegisterEntry();
       } else if (mod && !event.altKey && !event.shiftKey && event.key === "-") {
         event.preventDefault();
         event.stopPropagation();
@@ -2609,6 +2904,21 @@ async function init() {
   document.getElementById("opt-paper")?.addEventListener("change", () => updateLayoutFormVisibility());
   document.getElementById("opt-din-unlock")?.addEventListener("change", () => updateLayoutFormVisibility());
   document.getElementById("btn-add-chapter").addEventListener("click", handleAddChapter);
+  const addBlockSel = document.getElementById("sel-add-book-block");
+  if (addBlockSel) {
+    for (const bt of BOOK_BLOCK_TYPES) {
+      const opt = document.createElement("option");
+      opt.value = bt.type;
+      opt.textContent = `${bt.icon} ${bt.label}`;
+      addBlockSel.append(opt);
+    }
+    addBlockSel.addEventListener("change", () => {
+      const chosen = addBlockSel.value;
+      addBlockSel.value = "";
+      if (chosen) handleAddBookBlockByType(chosen);
+    });
+  }
+  refreshCslStylesSelect(null);
   document.getElementById("btn-save-file").addEventListener("click", () => handleSaveFile());
   document.getElementById("btn-open-file").addEventListener("click", handleOpenFile);
   document.getElementById("btn-open-project").addEventListener("click", handleOpenProject);

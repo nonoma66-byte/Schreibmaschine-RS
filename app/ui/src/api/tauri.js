@@ -165,6 +165,26 @@ export async function removeChapter(manifestPath, index) {
   return invoke("remove_chapter", { manifestPath, index });
 }
 
+export async function addBookBlock(manifestPath, block, insertAt = null) {
+  return invoke("add_book_block", { manifestPath, block, insertAt });
+}
+
+export async function updateBookBlock(manifestPath, index, block) {
+  return invoke("update_book_block", { manifestPath, index, block });
+}
+
+export async function moveBookBlock(manifestPath, fromIndex, toIndex) {
+  return invoke("move_book_block", { manifestPath, fromIndex, toIndex });
+}
+
+export async function removeBookBlock(manifestPath, index) {
+  return invoke("remove_book_block", { manifestPath, index });
+}
+
+export async function listCslStyles(projectDir = null) {
+  return invoke("list_csl_styles", { projectDir: projectDir || null });
+}
+
 export async function getEditorSettings() {
   return invoke("get_editor_settings");
 }
