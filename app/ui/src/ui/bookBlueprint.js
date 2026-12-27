@@ -14,6 +14,7 @@ export const BOOK_BLOCK_TYPES = [
   { type: "chapter", label: "Kapitel / Beitrag", icon: "¶" },
   { type: "abbildungen", label: "Abbildungsverzeichnis", icon: "◩" },
   { type: "tabellen", label: "Tabellenverzeichnis", icon: "⊞" },
+  { type: "taxo_verzeichnis", label: "TaxoLang-Verzeichnis", icon: "◈" },
   { type: "literatur", label: "Literaturverzeichnis", icon: "❝" },
   { type: "register", label: "Register", icon: "R" },
   { type: "pagebreak", label: "Seitenumbruch", icon: "↵" },
@@ -60,6 +61,15 @@ function sanitizeBlockForApi(blk) {
           }))
       : [],
     id: blk.id || null,
+    filter_category: blk.filter_category || "",
+    filter_tag: blk.filter_tag || "",
+    filter_parent: blk.filter_parent || "",
+    layout: blk.layout || null,
+    fields: Array.isArray(blk.fields)
+      ? blk.fields.map((s) => String(s).trim()).filter(Boolean)
+      : [],
+    show_portrait: Boolean(blk.show_portrait),
+    sort: blk.sort || null,
   };
 }
 
@@ -175,6 +185,37 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
       working.status || "",
     );
 
+    const taxoCatInp = mkInput(working.filter_category, "z. B. autor, zutat, figur");
+    const taxoTagInp = mkInput(working.filter_tag, "z. B. glossar");
+    const taxoParentInp = mkInput(working.filter_parent, "Optionaler Unterbaum-Knoten");
+    const taxoFieldsInp = mkInput((working.fields || []).join(", "), "z. B. saison, lagerung, ersatz");
+    const taxoLayoutSel = mkSelect(
+      [
+        ["glossar", "Glossar"],
+        ["autoren", "Autoren (mit Porträt)"],
+        ["karten", "Karten (Warenkunde)"],
+        ["bestimmung", "Bestimmungsbuch (Stammbaum)"],
+        ["liste", "Kompakte Liste"],
+      ],
+      working.layout || "glossar",
+    );
+    const taxoSortSel = mkSelect(
+      [
+        ["alpha", "Alphabetisch (deutsch)"],
+        ["tree", "Stammbaum (parent:)"],
+        ["chrono", "Chronologisch (Datum)"],
+      ],
+      working.sort || "alpha",
+    );
+    const portraitChk = document.createElement("input");
+    portraitChk.type = "checkbox";
+    portraitChk.checked = Boolean(working.show_portrait);
+    const portraitRow = document.createElement("label");
+    portraitRow.className = "check-row";
+    const portraitTxt = document.createElement("span");
+    portraitTxt.textContent = "Porträtbild (<id>.portrait.jpg) anzeigen";
+    portraitRow.append(portraitChk, portraitTxt);
+
     const resetChk = document.createElement("input");
     resetChk.type = "checkbox";
     resetChk.checked = Boolean(working.reset_page);
@@ -204,6 +245,16 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
     if (working.type === "register") {
       gridTop.append(mkField("Register-ID", idInp));
     }
+    if (working.type === "taxo_verzeichnis") {
+      gridTop.append(
+        mkField("Layout", taxoLayoutSel),
+        mkField("Sortierung", taxoSortSel),
+        mkField("Filter: Kategorie", taxoCatInp),
+        mkField("Filter: Tag", taxoTagInp),
+        mkField("Filter: Unterbaum (parent)", taxoParentInp),
+        mkField("Felder (Komma-Liste)", taxoFieldsInp),
+      );
+    }
     if (working.type === "chapter") {
       gridTop.append(
         mkField("Untertitel", subtitleInp),
@@ -219,6 +270,9 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
       mkField("Ausrichtung", orientSel),
     );
     formEl.append(gridTop, resetRow, includeRow);
+    if (working.type === "taxo_verzeichnis") {
+      formEl.append(portraitRow);
+    }
 
     // Autorenliste für Kapitel/Beiträge
     let authors = working.authors.map((a) => ({ ...a }));
@@ -307,6 +361,16 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
           reset_page: resetChk.checked,
           include_in_export: includeChk.checked,
           authors,
+          filter_category: working.type === "taxo_verzeichnis" ? taxoCatInp.value.trim() : working.filter_category,
+          filter_tag: working.type === "taxo_verzeichnis" ? taxoTagInp.value.trim() : working.filter_tag,
+          filter_parent: working.type === "taxo_verzeichnis" ? taxoParentInp.value.trim() : working.filter_parent,
+          layout: working.type === "taxo_verzeichnis" ? taxoLayoutSel.value : working.layout,
+          fields:
+            working.type === "taxo_verzeichnis"
+              ? taxoFieldsInp.value.split(",").map((s) => s.trim()).filter(Boolean)
+              : working.fields,
+          show_portrait: working.type === "taxo_verzeichnis" ? portraitChk.checked : working.show_portrait,
+          sort: working.type === "taxo_verzeichnis" ? taxoSortSel.value : working.sort,
         }),
       );
     };

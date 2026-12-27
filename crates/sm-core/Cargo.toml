@@ -5,6 +5,10 @@ edition = "2021"
 license = "MIT"
 description = "UI-freier Kern für Schreibmaschine RS (Projekte, Presets, Dokumente, Typst-Compiler)"
 
+[features]
+default = ["taxolang-native"]
+taxolang-native = ["dep:taxo"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -17,3 +21,4 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 spellbook = "0.4"
 hayagriva = "0.10"
 citationberg = "0.7"
+taxo = { path = "../../../TaxoLang", optional = true }

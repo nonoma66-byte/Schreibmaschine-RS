@@ -31,6 +31,22 @@ pub struct AuthorIndexEntry {
     pub anchors: Vec<String>,
 }
 
+/// Ein aufgelöster Zettel-Eintrag für `type = "taxo_verzeichnis"` in `universal.typ` (Spec 014).
+#[derive(Debug, Clone, Serialize)]
+pub struct TaxoDirectoryEntry {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub parent: String,
+    pub depth: usize,
+    pub date: String,
+    pub synonyms: Vec<String>,
+    pub tags: Vec<String>,
+    pub fields: Vec<(String, String)>,
+    pub body: String,
+    pub portrait: Option<String>,
+}
+
 /// Laufzeit-Baustein im JSON-Bauplan für `universal.typ` (`sys.inputs.book_plan`).
 #[derive(Debug, Clone, Serialize)]
 pub struct BookPlanBlock {
@@ -51,6 +67,9 @@ pub struct BookPlanBlock {
     pub status: String,
     pub authors: Vec<BookAuthor>,
     pub id: String,
+    pub layout: String,
+    pub show_portrait: bool,
+    pub taxo_entries: Vec<TaxoDirectoryEntry>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -610,6 +629,209 @@ fn normalize_staged_rel(rel: &str) -> String {
     format!("/{}", clean.trim_start_matches('/'))
 }
 
+fn collect_taxo_directory_entries(
+    loaded: &LoadedProject,
+    blk: &BookBlock,
+    extra_assets: &mut HashMap<String, Vec<u8>>,
+) -> Vec<TaxoDirectoryEntry> {
+    let Ok((_profile, all_cards)) = crate::taxo::list_taxo_cards(&loaded.root_dir) else {
+        return Vec::new();
+    };
+    if all_cards.is_empty() {
+        return Vec::new();
+    }
+
+    // Lookup für Parent-Unterbaum-Filter (`filter_parent`)
+    let parent_map: HashMap<String, Option<String>> = all_cards
+        .iter()
+        .map(|c| {
+            let p = c
+                .parent
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty());
+            (c.id.to_ascii_lowercase(), p)
+        })
+        .collect();
+    let title_to_id: HashMap<String, String> = all_cards
+        .iter()
+        .map(|c| (c.title.trim().to_ascii_lowercase(), c.id.to_ascii_lowercase()))
+        .collect();
+
+    let resolve_parent_key = |card: &crate::taxo::TaxoCard| -> Option<String> {
+        let raw = card.parent.as_deref()?.trim().to_ascii_lowercase();
+        if raw.is_empty() {
+            return None;
+        }
+        if parent_map.contains_key(&raw) {
+            Some(raw)
+        } else {
+            title_to_id.get(&raw).cloned().or(Some(raw))
+        }
+    };
+
+    let cat_filter = blk.filter_category.trim().to_ascii_lowercase();
+    let tag_filter = blk.filter_tag.trim().to_ascii_lowercase();
+    let parent_filter = blk.filter_parent.trim().to_ascii_lowercase();
+
+    let is_in_subtree = |card: &crate::taxo::TaxoCard| -> bool {
+        if parent_filter.is_empty() {
+            return true;
+        }
+        let target = title_to_id
+            .get(&parent_filter)
+            .cloned()
+            .unwrap_or_else(|| parent_filter.clone());
+        let mut cur = card.id.to_ascii_lowercase();
+        let mut seen = HashSet::new();
+        while seen.insert(cur.clone()) {
+            if cur == target {
+                return true;
+            }
+            if let Some(Some(p_raw)) = parent_map.get(&cur) {
+                cur = title_to_id.get(p_raw).cloned().unwrap_or_else(|| p_raw.clone());
+            } else {
+                break;
+            }
+        }
+        false
+    };
+
+    let mut filtered: Vec<&crate::taxo::TaxoCard> = all_cards
+        .iter()
+        .filter(|c| {
+            if !cat_filter.is_empty() && !c.category.eq_ignore_ascii_case(&cat_filter) {
+                return false;
+            }
+            if !tag_filter.is_empty() && !c.tags.iter().any(|t| t.eq_ignore_ascii_case(&tag_filter))
+            {
+                return false;
+            }
+            is_in_subtree(c)
+        })
+        .collect();
+
+    let sort_mode = blk.sort.as_deref().unwrap_or("alpha").to_ascii_lowercase();
+    let mut ordered_with_depth: Vec<(&crate::taxo::TaxoCard, usize)> = Vec::new();
+
+    if sort_mode == "tree" {
+        let included_ids: HashSet<String> = filtered
+            .iter()
+            .map(|c| c.id.to_ascii_lowercase())
+            .collect();
+        let mut children: HashMap<Option<String>, Vec<&crate::taxo::TaxoCard>> = HashMap::new();
+        for c in &filtered {
+            let pk = resolve_parent_key(c).filter(|p| included_ids.contains(p));
+            children.entry(pk).or_default().push(*c);
+        }
+        for list in children.values_mut() {
+            list.sort_by(|a, b| german_sort_key(&a.title).cmp(&german_sort_key(&b.title)));
+        }
+        let mut visited: HashSet<String> = HashSet::new();
+        fn dfs<'a>(
+            node: &'a crate::taxo::TaxoCard,
+            depth: usize,
+            children: &HashMap<Option<String>, Vec<&'a crate::taxo::TaxoCard>>,
+            visited: &mut HashSet<String>,
+            out: &mut Vec<(&'a crate::taxo::TaxoCard, usize)>,
+        ) {
+            if !visited.insert(node.id.to_ascii_lowercase()) {
+                return;
+            }
+            out.push((node, depth));
+            if let Some(kids) = children.get(&Some(node.id.to_ascii_lowercase())) {
+                for kid in kids {
+                    dfs(kid, depth + 1, children, visited, out);
+                }
+            }
+        }
+        if let Some(roots) = children.get(&None) {
+            for r in roots {
+                dfs(r, 0, &children, &mut visited, &mut ordered_with_depth);
+            }
+        }
+        for c in filtered {
+            if !visited.contains(&c.id.to_ascii_lowercase()) {
+                dfs(c, 0, &children, &mut visited, &mut ordered_with_depth);
+            }
+        }
+    } else if sort_mode == "chrono" {
+        filtered.sort_by(|a, b| {
+            let da = a.date.as_deref().unwrap_or("9999");
+            let db = b.date.as_deref().unwrap_or("9999");
+            da.cmp(db)
+                .then_with(|| german_sort_key(&a.title).cmp(&german_sort_key(&b.title)))
+        });
+        ordered_with_depth = filtered.into_iter().map(|c| (c, 0)).collect();
+    } else {
+        filtered.sort_by(|a, b| german_sort_key(&a.title).cmp(&german_sort_key(&b.title)));
+        ordered_with_depth = filtered.into_iter().map(|c| (c, 0)).collect();
+    }
+
+    let mut out = Vec::with_capacity(ordered_with_depth.len());
+    for (card, depth) in ordered_with_depth {
+        let mut fields = Vec::new();
+        if !blk.fields.is_empty() {
+            for fname in &blk.fields {
+                if let Some(val) = card.fields.get(fname) {
+                    if !val.trim().is_empty() {
+                        fields.push((fname.clone(), val.clone()));
+                    }
+                }
+            }
+        } else {
+            for (k, v) in &card.fields {
+                if !matches!(
+                    k.as_str(),
+                    "title" | "category" | "parent" | "parents" | "synonyms" | "tags" | "date"
+                ) && !v.trim().is_empty()
+                {
+                    fields.push((k.clone(), v.clone()));
+                }
+            }
+        }
+
+        let portrait = if blk.show_portrait {
+            if let Some(ref rel) = card.portrait_rel {
+                if let Ok(abs) = loaded.resolve_project_file(rel) {
+                    if let Ok(bytes) = fs::read(&abs) {
+                        if let Some(fname) = abs.file_name().and_then(|n| n.to_str()) {
+                            let asset_rel = format!("__sm_taxo_media__/{fname}");
+                            extra_assets.insert(asset_rel.clone(), bytes);
+                            Some(format!("/{asset_rel}"))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        out.push(TaxoDirectoryEntry {
+            id: card.id.clone(),
+            title: card.title.clone(),
+            category: card.category.clone(),
+            parent: card.parent.clone().unwrap_or_default(),
+            depth,
+            date: card.date.clone().unwrap_or_default(),
+            synonyms: card.synonyms.clone(),
+            tags: card.tags.clone(),
+            fields,
+            body: crate::taxo::taxo_body_to_plain(&card.body),
+            portrait,
+        });
+    }
+    out
+}
+
 /// Bereitet den gesamten Buch-Bauplan eines Projekts für `compile_staged` vor:
 /// - Filtert `include_in_export == true`
 /// - Wendet `trennung.txt` auf Prosa-Spans an
@@ -753,6 +975,11 @@ pub fn prepare_book_export(
             .header_style
             .clone()
             .unwrap_or_else(|| "simple".to_string());
+        let taxo_entries = if blk.block_type == "taxo_verzeichnis" {
+            collect_taxo_directory_entries(loaded, blk, &mut extra_assets)
+        } else {
+            Vec::new()
+        };
 
         plan_blocks.push(BookPlanBlock {
             block_type: blk.block_type.clone(),
@@ -774,6 +1001,9 @@ pub fn prepare_book_export(
             status: blk.status.clone(),
             authors: blk.authors.clone(),
             id: blk.id.clone().unwrap_or_default(),
+            layout: blk.layout.clone().unwrap_or_else(|| "liste".to_string()),
+            show_portrait: blk.show_portrait,
+            taxo_entries,
         });
     }
 

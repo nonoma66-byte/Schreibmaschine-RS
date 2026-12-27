@@ -13,6 +13,8 @@ pub const VOCABULARY_FILE_NAME: &str = "woerterbuch.txt";
 pub struct VocabularyDto {
     pub project_words: Vec<String>,
     pub personal_words: Vec<String>,
+    #[serde(default)]
+    pub taxo_words: Vec<String>,
     pub project_path: Option<String>,
     pub personal_path: String,
 }
@@ -95,6 +97,12 @@ impl ProjectVocabulary {
             project_path,
             personal_path: Some(personal_path),
         };
+        if let Some(dir) = project_dir {
+            let taxo_terms = crate::taxo::collect_taxo_vocabulary_terms(dir);
+            if !taxo_terms.is_empty() {
+                vocab.extend_extra_terms(taxo_terms);
+            }
+        }
         vocab.rebuild_index();
         Ok(vocab)
     }
@@ -188,6 +196,7 @@ impl ProjectVocabulary {
         VocabularyDto {
             project_words: self.project_words.iter().cloned().collect(),
             personal_words: self.personal_words.iter().cloned().collect(),
+            taxo_words: self.extra_terms.iter().cloned().collect(),
             project_path: self
                 .project_path
                 .as_ref()

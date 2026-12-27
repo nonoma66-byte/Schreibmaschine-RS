@@ -116,12 +116,12 @@ Ohne bereits eine KI-Abhängigkeit einzuführen, stellt `crates/sm-core/src/taxo
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **Engine & Fallback:** `taxolang` kompiliert nativ über das Feature `taxolang-native` (`../taxolang`); ein Build ohne dieses Feature liest und schreibt `.taxo`-Dateien fehlerfrei über den Rust-Fallback-Parser.
-- [ ] **Notizkasten & Editor:** Alle drei Sichten (*Baum / Kategorie / Chronologie*), Live-Filter, Porträt-Vorschau sowie der dynamische, maximierbare Profil-Editor (Formular ↔ Rohtext) funktionieren zuverlässig.
-- [ ] **Kapitel-Radar:** Erkennt Titel, `~`-Synonyme und `#anker("ID")`, filtert *Gemeinsame Auftritte* bei Mehrfachauswahl und springt per Klick exakt an die Textstelle.
-- [ ] **Synergien:** `#infobox`, `#anker` und `#reg` lassen sich einfügen; Zettel-Titel/Synonyme fließen automatisch in `ProjectVocabulary` (Hunspell-Entlastung).
-- [ ] **Buch-Bauplan (`taxo_verzeichnis`):** Mindestens die Layouts `glossar`, `autoren`, `karten` und `bestimmung` (inkl. `sort = "tree"` und `show_portrait = true`) rendern sauber in `universal.typ`.
-- [ ] **ProjektGedächtnis-Hooks:** `build_chapter_context` und `TaxoDraft` sind als saubere, KI-freie Rust-Schnittstellen mit Unit-Tests vorhanden.
+- [x] **Engine & Fallback:** `taxolang` kompiliert nativ über das Feature `taxolang-native` (`../taxolang`); ein Build ohne dieses Feature liest und schreibt `.taxo`-Dateien fehlerfrei über den Rust-Fallback-Parser.
+- [x] **Notizkasten & Editor:** Alle drei Sichten (*Baum / Kategorie / Chronologie*), Live-Filter, Porträt-Vorschau sowie der dynamische, maximierbare Profil-Editor (Formular ↔ Rohtext) funktionieren zuverlässig.
+- [x] **Kapitel-Radar:** Erkennt Titel, `~`-Synonyme und `#anker("ID")`, filtert *Gemeinsame Auftritte* bei Mehrfachauswahl und springt per Klick exakt an die Textstelle.
+- [x] **Synergien:** `#infobox`, `#anker` und `#reg` lassen sich einfügen; Zettel-Titel/Synonyme fließen automatisch in `ProjectVocabulary` (Hunspell-Entlastung).
+- [x] **Buch-Bauplan (`taxo_verzeichnis`):** Mindestens die Layouts `glossar`, `autoren`, `karten` und `bestimmung` (inkl. `sort = "tree"` und `show_portrait = true`) rendern sauber in `universal.typ`.
+- [x] **ProjektGedächtnis-Hooks:** `build_chapter_context` und `TaxoDraft` sind als saubere, KI-freie Rust-Schnittstellen mit Unit-Tests vorhanden.
 
 ---
 

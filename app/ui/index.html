@@ -107,9 +107,9 @@
         type="button"
         aria-controls="drawer-notes"
         aria-expanded="false"
-        title="Notizen / Notizkasten öffnen (Links)"
+        title="Notizkasten (TaxoLang & freie Notizen)"
       >
-        Notizen
+        Notizkasten
       </button>
       <button
         id="tab-export"
@@ -1021,15 +1021,15 @@
       </section>
     </aside>
 
-    <!-- Linker Overlay-Drawer: Plaintext-Notizen / Notizkasten -->
+    <!-- Linker Overlay-Drawer: TaxoLang-Notizkasten & freie Klartext-Notizen (Spec 014) -->
     <aside
       id="drawer-notes"
       class="drawer sm-drawer drawer-left"
-      aria-label="Klartext-Notizen"
+      aria-label="Notizkasten"
       aria-hidden="true"
     >
       <div class="drawer-header">
-        <h2 class="drawer-title">Notizen</h2>
+        <h2 class="drawer-title">Notizkasten</h2>
         <button
           id="pin-notes"
           class="pin-btn"
@@ -1041,30 +1041,73 @@
         </button>
       </div>
 
-      <section class="drawer-section">
-        <div class="section-label-row">
-          <span id="notes-scope" class="field-hint">Notizen</span>
-          <button id="btn-note-add" class="sm-card-btn" type="button">+ Neu</button>
-        </div>
-        <ul id="notes-list" class="notes-list"></ul>
-      </section>
+      <div class="ws-tabs" role="tablist" aria-label="Notizkasten-Modus">
+        <button id="nk-mode-taxo" class="ws-tab is-active" type="button" role="tab">TaxoLang</button>
+        <button id="nk-mode-notes" class="ws-tab" type="button" role="tab">Notizen</button>
+      </div>
 
-      <section class="drawer-section drawer-grow notes-editor-section">
-        <div class="section-label-row">
-          <span id="notes-active-name" class="field-hint">Keine Notiz ausgewählt</span>
-          <span id="notes-save-status" class="field-hint"></span>
-        </div>
-        <textarea
-          id="notes-editor"
-          class="field-control notes-textarea"
-          placeholder="UTF-8-Klartext-Notizen…"
-          disabled
-        ></textarea>
-        <div class="notes-actions">
-          <button id="btn-note-rename" class="btn" type="button" disabled>Umbenennen</button>
-          <button id="btn-note-delete" class="btn btn-danger" type="button" disabled>Löschen</button>
-        </div>
-      </section>
+      <!-- TaxoLang-Pane -->
+      <div id="nk-pane-taxo" class="taxo-pane-wrap">
+        <section class="drawer-section">
+          <div class="section-label-row">
+            <span id="taxo-profile-badge" class="field-hint">Kein Projekt</span>
+            <select id="taxo-sel-profile" class="field-control sm-select-compact" title="Profil-Vorlage schreiben" style="width: auto; padding: 2px 4px; font-size: 11px;">
+              <option value="">Profil…</option>
+              <option value="allgemein">Allgemein</option>
+              <option value="biologie">Biologie</option>
+              <option value="warenkunde">Warenkunde</option>
+              <option value="kosmos">Kosmos</option>
+            </select>
+          </div>
+          <div class="taxo-view-tabs">
+            <button id="taxo-view-cat" class="sm-card-btn is-active" type="button">Kategorie</button>
+            <button id="taxo-view-tree" class="sm-card-btn" type="button">Baum</button>
+            <button id="taxo-view-chrono" class="sm-card-btn" type="button">Chrono</button>
+          </div>
+          <input id="taxo-search" class="field-control" type="search" placeholder="Filtern (Titel, ~Synonym, #Tag)…" style="margin-top: 6px;" />
+          <div class="action-grid" style="margin-top: 6px;">
+            <button id="taxo-btn-new" class="btn sm-btn btn-primary" type="button">+ Zettel</button>
+            <button id="taxo-btn-import" class="btn sm-btn" type="button" title="Externe .taxo-Zettel inkl. Medien kopieren">Import…</button>
+            <button id="taxo-btn-yaml" class="btn sm-btn" type="button" title="lexikon.yaml / zeitschiene.yaml migrieren">YAML…</button>
+          </div>
+        </section>
+
+        <section id="taxo-coocc" class="drawer-section taxo-coocc" hidden></section>
+
+        <section class="drawer-section drawer-grow taxo-scroll-section">
+          <ul id="taxo-list" class="taxo-list"></ul>
+        </section>
+
+        <section id="taxo-preview" class="drawer-section taxo-preview" hidden></section>
+      </div>
+
+      <!-- Freie Klartext-Notizen (bestehend) -->
+      <div id="nk-pane-notes" class="taxo-pane-wrap" hidden>
+        <section class="drawer-section">
+          <div class="section-label-row">
+            <span id="notes-scope" class="field-hint">Notizen</span>
+            <button id="btn-note-add" class="sm-card-btn" type="button">+ Neu</button>
+          </div>
+          <ul id="notes-list" class="notes-list"></ul>
+        </section>
+
+        <section class="drawer-section drawer-grow notes-editor-section">
+          <div class="section-label-row">
+            <span id="notes-active-name" class="field-hint">Keine Notiz ausgewählt</span>
+            <span id="notes-save-status" class="field-hint"></span>
+          </div>
+          <textarea
+            id="notes-editor"
+            class="field-control notes-textarea"
+            placeholder="UTF-8-Klartext-Notizen…"
+            disabled
+          ></textarea>
+          <div class="notes-actions">
+            <button id="btn-note-rename" class="btn" type="button" disabled>Umbenennen</button>
+            <button id="btn-note-delete" class="btn btn-danger" type="button" disabled>Löschen</button>
+          </div>
+        </section>
+      </div>
     </aside>
 
     <!-- Befehlspalette (Strg+P) -->
@@ -1343,6 +1386,44 @@
         <div class="csv-modal-footer">
           <button id="book-block-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
           <button id="book-block-btn-save" class="btn btn-primary sm-btn" type="button">Speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamischer TaxoLang Profil-Zettel-Editor (Spec 014) -->
+    <div id="taxo-editor-backdrop" class="csv-modal-backdrop" hidden>
+      <div id="taxo-editor-modal" class="csv-modal sm-modal taxo-editor-modal" role="dialog" aria-modal="true" aria-labelledby="taxo-editor-title">
+        <div class="csv-modal-header">
+          <h2 id="taxo-editor-title" class="drawer-title">TaxoLang-Zettel</h2>
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <button id="taxo-mode-form" class="sm-card-btn is-active" type="button">Formular</button>
+            <button id="taxo-mode-raw" class="sm-card-btn" type="button">Rohtext</button>
+            <button id="taxo-btn-maximize" class="pin-btn sm-btn" type="button" title="Maximieren / Verkleinern">⤢</button>
+            <button id="taxo-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+          </div>
+        </div>
+        <div id="taxo-draft-banner" class="lek-banner" hidden>
+          Entwurf zur Prüfung — wird erst nach Klick auf <strong>Übernehmen</strong> als <code>.taxo</code>-Datei gespeichert.
+        </div>
+        <div id="taxo-sigil-bar" class="taxo-sigil-bar">
+          <span class="field-hint">Sigils:</span>
+          <button type="button" class="sm-card-btn" data-sigil="@Begriff{ziel_id}">@ Verweis</button>
+          <button type="button" class="sm-card-btn" data-sigil="~Synonym{de}">~ Synonym</button>
+          <button type="button" class="sm-card-btn" data-sigil="#Merkmal{wert%einheit}"># Merkmal</button>
+          <button type="button" class="sm-card-btn" data-sigil="&Beziehung{ziel_id}">&amp; Relation</button>
+        </div>
+        <div id="taxo-pane-form" class="taxo-editor-form">
+          <div id="taxo-meta-pane" class="taxo-meta-pane"></div>
+          <div id="taxo-splitter" class="taxo-splitter" title="Höhe anpassen"></div>
+          <textarea id="taxo-body-input" class="field-control taxo-body-textarea" placeholder="Beschreibung, Notizen, Biografie… (TaxoLang-Sigils erlaubt)"></textarea>
+        </div>
+        <div id="taxo-pane-raw" class="taxo-editor-raw" hidden>
+          <textarea id="taxo-raw-input" class="field-control taxo-raw-textarea" spellcheck="false"></textarea>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="taxo-btn-delete" class="btn btn-danger sm-btn" type="button" style="margin-right: auto;">Löschen</button>
+          <button id="taxo-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
+          <button id="taxo-btn-save" class="btn btn-primary sm-btn" type="button">Speichern</button>
         </div>
       </div>
     </div>

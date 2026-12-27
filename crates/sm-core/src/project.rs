@@ -130,6 +130,21 @@ pub struct BookBlock {
     pub authors: Vec<BookAuthor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    // Spec 014: taxo_verzeichnis-Filter & Darstellungsoptionen
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub filter_category: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub filter_tag: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub filter_parent: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<String>,
+    #[serde(default)]
+    pub show_portrait: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
 }
 
 impl BookBlock {
@@ -150,6 +165,13 @@ impl BookBlock {
             status: String::new(),
             authors: Vec::new(),
             id: None,
+            filter_category: String::new(),
+            filter_tag: String::new(),
+            filter_parent: String::new(),
+            layout: None,
+            fields: Vec::new(),
+            show_portrait: false,
+            sort: None,
         }
     }
 

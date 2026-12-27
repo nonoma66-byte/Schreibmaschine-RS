@@ -19,6 +19,7 @@ pub mod settings;
 pub mod snapshots;
 pub mod spellcheck;
 pub mod style_check;
+pub mod taxo;
 pub mod theme;
 pub mod thesaurus;
 pub mod vocabulary;
@@ -102,6 +103,15 @@ pub use spellcheck::{
 pub use style_check::{
     analyze_microtypography, analyze_style, load_filler_words, MicrotypoMatch, MicrotypoOptions,
     StyleIssue, StyleOptions,
+};
+pub use taxo::{
+    build_chapter_context, collect_taxo_vocabulary_terms, delete_taxo_card, find_co_occurrences,
+    import_taxo_from_external, init_taxo_profile, list_taxo_cards, load_taxo_profile,
+    migrate_legacy_yaml, parse_taxo_card, save_taxo_card, save_taxo_card_raw, scan_chapter_radar,
+    serialize_taxo_card, slugify_taxo_id, taxo_body_to_plain, taxo_dir, taxo_engine_name,
+    ChapterContextCard, ChapterContextPacket, RadarHit, RadarSectionGroup, TaxoAttribute,
+    TaxoCard, TaxoDraft, TaxoFieldSpec, TaxoProfile, TaxoRelation, TAXO_DIR_NAME,
+    TAXO_PROFILE_FILE_NAME,
 };
 pub use theme::{
     load_theme_css, resolve_theme_asset, rewrite_theme_css_urls, scan_themes, DiscoveredTheme,

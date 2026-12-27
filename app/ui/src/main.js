@@ -50,6 +50,7 @@ import {
   openProjectFolder,
   pickCsvFile,
   pickImageFiles,
+  pickLegacyYamlFile,
   pickNewProjectDir,
   pickOpenFile,
   pickOpenZip,
@@ -57,6 +58,7 @@ import {
   pickSaveFile,
   pickSavePdf,
   pickSaveZip,
+  pickTaxoFiles,
   previewProjectQuotes,
   readCsvFull,
   readCsvPreview,
@@ -83,6 +85,15 @@ import {
   setSplashStatus,
   spellcheckDocument,
   spellcheckSuggest,
+  taxoBuildChapterContext,
+  taxoDeleteCard,
+  taxoImportExternal,
+  taxoInitProfile,
+  taxoList,
+  taxoMigrateYaml,
+  taxoSaveCard,
+  taxoSaveRaw,
+  taxoScanRadar,
   writeCsvFull,
   writeNote,
   writePluginConfig,
@@ -142,6 +153,8 @@ import { setupResourcesModal } from "./ui/resourcesModal.js";
 import { setupRuler } from "./ui/ruler.js";
 import { setupSnapshotsModal } from "./ui/snapshotsModal.js";
 import { setupTableModal } from "./ui/tableModal.js";
+import { setupTaxoDrawer } from "./ui/taxoDrawer.js";
+import { setupTaxoEditorModal } from "./ui/taxoEditorModal.js";
 import { renderThemeGallery } from "./ui/themeGallery.js";
 import { setupTitlebar } from "./ui/titlebar.js";
 import { setupWorkshopsDrawer } from "./ui/workshopsDrawer.js";
@@ -254,6 +267,8 @@ let promptModal = null;
 let findBar = null;
 let footnoteApparatus = null;
 let notesDrawer = null;
+let taxoDrawer = null;
+let taxoEditorModal = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
@@ -1525,7 +1540,11 @@ async function handleOpenSpecificFile(path, { checkDirty = false, clearProject =
     findBar?.refresh();
     updateProjectFootnoteOffset();
     footnoteApparatus?.render();
-    if (clearProject) notesDrawer?.refresh();
+    taxoDrawer?.scheduleRadar();
+    if (clearProject) {
+      notesDrawer?.refresh();
+      taxoDrawer?.refresh();
+    }
     lektoratDrawer?.refreshDocument();
     if (!state.project) {
       applyDocHeaderToForm(opened.content);
@@ -1579,6 +1598,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
     }
     updateProjectFootnoteOffset();
     notesDrawer?.refresh();
+    taxoDrawer?.refresh();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
     showToast(`Projekt geöffnet: ${project.meta.title}`);
@@ -2285,7 +2305,10 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.saveFile", title: "Speichern", shortcut: "Mod-S", run: handleSaveFile });
   pluginHost.registerCoreCommand({ id: "core.find", title: "Suchen", shortcut: "Mod-F", run: () => findBar?.open({ withReplace: false }) });
   pluginHost.registerCoreCommand({ id: "core.replace", title: "Suchen & Ersetzen", shortcut: "Mod-H", run: () => findBar?.open({ withReplace: true }) });
-  pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizen öffnen", run: () => drawers.open("notes") });
+  pluginHost.registerCoreCommand({ id: "core.openNotes", title: "Notizkasten öffnen", run: () => drawers.open("notes") });
+  pluginHost.registerCoreCommand({ id: "core.newTaxoCard", title: "TaxoLang: Neuen Zettel anlegen", run: () => taxoEditorModal?.open({ card: {}, profile: taxoDrawer?.getProfile(), cards: taxoDrawer?.getCards() || [], isNewCard: true }) });
+  pluginHost.registerCoreCommand({ id: "core.insertAnker", title: "TaxoLang: Anker einfügen (#anker)", run: () => insertAtCursor(editorView, '#anker("")') });
+  pluginHost.registerCoreCommand({ id: "core.insertInfobox", title: "TaxoLang: Infobox einfügen (#infobox)", run: () => insertBlockSnippet('#infobox(titel: "Hinweis")[\n  \n]') });
   pluginHost.registerCoreCommand({ id: "core.openWorkshops", title: "Werkstätten öffnen", run: () => drawers.open("workshops") });
   pluginHost.registerCoreCommand({ id: "core.openLektorat", title: "Lektorat öffnen", run: () => lektoratDrawer?.openTab("spell") });
   pluginHost.registerCoreCommand({ id: "core.openMicrotypography", title: "Lektorat: Mikrotypografie prüfen", run: () => lektoratDrawer?.openTab("microtypo") });
@@ -2567,6 +2590,7 @@ async function init() {
     showInvisibleChars: Boolean(state.editorSettings.show_invisible_chars),
     getTypographyChars,
     onOpenFootnoteApparatus: (idx) => footnoteApparatus?.open(idx),
+    getTaxoTitleById: (id) => taxoDrawer?.getTitleById(id) || "",
     getSmartQuotesConfig: () =>
       lektoratDrawer?.getSmartQuotesConfig?.() || {
         enabled: true,
@@ -2582,6 +2606,7 @@ async function init() {
       scheduleOutlineAndStats();
       lektoratDrawer?.onDocChanged();
       footnoteApparatus?.onDocChanged();
+      taxoDrawer?.scheduleRadar();
       if (findBar?.isOpen()) findBar.refresh();
       if (docChangedTimer) clearTimeout(docChangedTimer);
       docChangedTimer = setTimeout(() => {
@@ -2656,6 +2681,75 @@ async function init() {
     renameNote,
     deleteNote,
     promptModal,
+    notify: showToast,
+  });
+
+  taxoEditorModal = setupTaxoEditorModal({
+    onSaveCard: async (card) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      await taxoSaveCard(dir, card);
+      showToast(`Zettel gespeichert: ${card.title}`);
+      await taxoDrawer?.refresh();
+    },
+    onSaveRaw: async (id, raw) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      const saved = await taxoSaveRaw(dir, id, raw);
+      showToast(`Zettel gespeichert: ${saved.title}`);
+      await taxoDrawer?.refresh();
+    },
+    onDeleteCard: async (id) => {
+      const dir = getActiveProjectDir();
+      if (!dir) return;
+      await taxoDeleteCard(dir, id);
+      showToast("Zettel entfernt.");
+      await taxoDrawer?.refresh();
+    },
+    notify: showToast,
+  });
+
+  taxoDrawer = setupTaxoDrawer({
+    isTauriRuntime,
+    getProjectDir: () => state.project?.root_dir || null,
+    getManifestPath: () => state.project?.manifest_path || null,
+    getActiveFile: () => state.filePath,
+    getActiveContent: () => editorView?.state.doc.toString() || "",
+    getAssetBaseUrl: () => state.assetBaseUrl,
+    api: {
+      taxoList,
+      taxoInitProfile,
+      taxoImportExternal,
+      taxoMigrateYaml,
+      taxoScanRadar,
+      taxoBuildChapterContext,
+    },
+    openCardEditor: (opts) => taxoEditorModal.open(opts),
+    onInsertAnker: (card) => {
+      insertAtCursor(editorView, `#anker("${card.id}")`);
+      showToast(`Anker eingefügt: ${card.title}`);
+    },
+    onInsertInfobox: (card) => {
+      const txt = (card.summary || "").replace(/\]/g, "\\]");
+      insertBlockSnippet(`#infobox(titel: "${card.title.replace(/"/g, '\\"')}")[\n  ${txt}\n]`);
+      showToast(`Infobox eingefügt: ${card.title}`);
+    },
+    onInsertRegister: (card) => {
+      const art = card.category === "ort" ? "orte" : card.category === "figur" || card.category === "autor" ? "personen" : "stichwort";
+      insertAtCursor(editorView, `#reg("${card.title.replace(/"/g, '\\"')}", art: "${art}")`);
+      showToast(`Registereintrag eingefügt: ${card.title}`);
+    },
+    onJumpToHit: async (hit) => {
+      if (!hit?.file) return;
+      const normHit = hit.file.replace(/\\/g, "/");
+      const normCur = (state.filePath || "").replace(/\\/g, "/");
+      if (normHit && normHit !== normCur && isTauriRuntime()) {
+        await handleOpenSpecificFile(hit.file, { checkDirty: true });
+      }
+      jumpToEditorPos(editorView, hit.char_start, hit.char_end, { focus: true });
+    },
+    pickTaxoFiles,
+    pickLegacyYamlFile,
     notify: showToast,
   });
 
@@ -2739,6 +2833,8 @@ async function init() {
     openLektoratTabFn: (tab) => lektoratDrawer?.openTab(tab),
     onInsertRegister: handleInsertRegisterEntry,
     onInsertFootnote: handleInsertFootnote,
+    onInsertAnker: () => insertAtCursor(editorView, '#anker("")'),
+    onInsertInfobox: () => insertBlockSnippet('#infobox(titel: "Hinweis")[\n  \n]'),
     notify: showToast,
   });
 
@@ -3046,7 +3142,7 @@ async function init() {
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();
-    await Promise.all([reloadPlugins(), notesDrawer.refresh(), lektoratDrawer.init()]);
+    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), lektoratDrawer.init()]);
     lektoratDrawer.refreshDocument();
 
     report("Bereit zum Schreiben", 1.0);

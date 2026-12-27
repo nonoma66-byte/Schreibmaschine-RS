@@ -19,21 +19,21 @@ ambience_preset = "clockwork_steam"
 ui_click_style = "mechanical"
 
 [desk.corners]
-image = "corner.svg"
+image = "corner.webp"
 mode = "mirror"
 size = "140px"
 opacity = 0.85
 
 [ruler]
 style = "brass"
-button_image = "ruler_button.svg"
+button_image = "ruler_button.webp"
 button_text_color = "#2b1d0e"
 button_engraved = true
 
 [mechanics]
 mode = "typebar"
-chassis_image = "chassis.svg"
-typebar_sprite = "typebar_sprite.svg"
+chassis_image = "chassis.webp"
+typebar_sprite = "typebar_sprite.webp"
 frames = 8
 pivot_x = 0.5
 pivot_y = 0.92
@@ -41,7 +41,7 @@ strike_ms = 35
 return_ms = 95
 
 [[mechanics.gears]]
-image = "gear_big.svg"
+image = "gear_big.webp"
 x = 0.08
 y = 0.86
 scale = 1.05
@@ -51,7 +51,7 @@ layer = "behind"
 idle_rpm = 0.0
 
 [[mechanics.gears]]
-image = "gear_small.svg"
+image = "gear_small.webp"
 x = 0.145
 y = 0.78
 scale = 0.65
@@ -61,7 +61,7 @@ layer = "behind"
 idle_rpm = 0.0
 
 [[mechanics.gears]]
-image = "gear_big.svg"
+image = "gear_big.webp"
 x = 0.92
 y = 0.86
 scale = 0.95

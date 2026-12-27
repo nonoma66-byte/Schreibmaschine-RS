@@ -52,13 +52,13 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **011** | [`011_lektorat_basis.md`](specs/011_lektorat_basis.md) | Lektorat Basis: `spellbook`, `ProjectVocabulary`, Korrekturmarkierungen, OpenThesaurus, Mikrotypografie |
 | **012** | [`012_lektorat_komma_zitate.md`](specs/012_lektorat_komma_zitate.md) | 80/20-Kommavorschläge, Anführungszeichen-Zustandsautomat, Zitate- & Beleg-Prüfer |
 | **013** | [`013_buch_bauplan_buchsatz.md`](specs/013_buch_bauplan_buchsatz.md) | Modularer Buch-Bauplan (`[[book]]`), CSL, Register, 2-Modi-Fußnoten-Apparat, Einzüge |
+| **014** | [`014_taxolang_notizkasten.md`](specs/014_taxolang_notizkasten.md) | TaxoLang-Notizkasten, Profil-Editor, Kapitel-Radar, `taxo_verzeichnis`, KI-Hooks |
 
-### Weg zur v1.0 (`014` – `022`)
+### Weg zur v1.0 (`015` – `022`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **014** | [`014_taxolang_notizkasten.md`](specs/014_taxolang_notizkasten.md) | **Aktiv:** TaxoLang-Notizkasten, Profil-Editor, Kapitel-Radar, `taxo_verzeichnis`, KI-Hooks |
-| **015** | [`015_quellen_werkstatt.md`](specs/015_quellen_werkstatt.md) | Quellen-Werkstatt (`literatur.bib`), `stadtarchiv.csl`, SSRF-Schutz, BibTeX-Assistent, `bib_hygiene` |
+| **015** | [`015_quellen_werkstatt.md`](specs/015_quellen_werkstatt.md) | **Aktiv:** Quellen-Werkstatt (`literatur.bib`), `stadtarchiv.csl`, SSRF-Schutz, BibTeX-Assistent, `bib_hygiene` |
 | **016** | [`016_layout_vorschau_leuchttisch.md`](specs/016_layout_vorschau_leuchttisch.md) | `#vollbild`/Vakat, Ausbruch, linker Start, `#zweispaltig`, `F5`-Vorschau + Buch-Leuchttisch |
 | **017** | [`017_export_druckvorstufe_preflight_diff.md`](specs/017_export_druckvorstufe_preflight_diff.md) | Ghostscript/PDF/X/A, Pandoc, Import, einheitlicher `preflight.rs` + Verpacken, Redaktions-Diff |
 | **018** | [`018_briefmaschine.md`](specs/018_briefmaschine.md) | Absender-Profile (`brief_profile.toml`), Briefkopf-Editor, `.dotx`/`.docx`-Extraktor |

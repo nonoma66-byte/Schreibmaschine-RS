@@ -1116,6 +1116,160 @@
   authors.map(a => str(a.at("name", default: "")).trim()).filter(s => s != "").join(" / ")
 }
 
+// Spec 014: Unsichtbare TaxoLang-Anker & gestylte Infobox im Manuskript
+#let anker(id) = none
+
+#let infobox(titel: none, body) = {
+  block(
+    width: 100%,
+    above: 0.9em,
+    below: 0.9em,
+    inset: (x: 0.95em, y: 0.7em),
+    fill: luma(246),
+    stroke: (left: 2.5pt + luma(110), rest: 0.4pt + luma(205)),
+    radius: 2pt,
+    breakable: true,
+  )[
+    #set par(first-line-indent: 0pt)
+    #set text(size: 0.92em)
+    #if titel != none and titel != "" [
+      #text(weight: "bold", titel)
+      #v(0.25em)
+    ]
+    #body
+  ]
+}
+
+// Spec 014: Universeller Baustein `taxo_verzeichnis` (glossar | autoren | karten | bestimmung | liste)
+#let _sm_render_taxo_verzeichnis(blk) = {
+  let vtitle = blk.at("title", default: "Verzeichnis")
+  let layout = blk.at("layout", default: "liste")
+  let show_portrait = blk.at("show_portrait", default: false)
+  let entries = blk.at("taxo_entries", default: ())
+
+  [#heading(level: 1, numbering: none, if vtitle != "" { vtitle } else { "Verzeichnis" })]
+  set par(first-line-indent: 0pt, justify: false)
+
+  if entries.len() == 0 {
+    text(size: 0.9em, fill: luma(115), style: "italic")[Keine passenden Einträge gefunden.]
+  } else {
+    for e in entries {
+      let etitle = str(e.at("title", default: ""))
+      let ecat = str(e.at("category", default: ""))
+      let edate = str(e.at("date", default: ""))
+      let edepth = int(e.at("depth", default: 0))
+      let esyns = e.at("synonyms", default: ())
+      let efields = e.at("fields", default: ())
+      let ebody = str(e.at("body", default: ""))
+      let eportrait = e.at("portrait", default: none)
+      let has_img = show_portrait and eportrait != none and eportrait != ""
+
+      let field_line = if efields.len() > 0 {
+        efields.map(pair => [*#pair.at(0):* #pair.at(1)]).join([ · ])
+      } else {
+        none
+      }
+
+      if layout == "glossar" {
+        block(width: 100%, above: 0.25em, below: 0.65em, breakable: false)[
+          *#etitle*#if esyns.len() > 0 [ #emph[(#esyns.join(", "))]]#if edate != "" [ (#edate)]
+          #if ebody != "" [ — #ebody]
+          #if field_line != none [\ #text(size: 0.85em, fill: luma(80), field_line)]
+        ]
+      } else if layout == "autoren" {
+        block(width: 100%, above: 0.4em, below: 0.95em, breakable: false)[
+          #let content_col = [
+            *#text(size: 1.04em, etitle)*#if edate != "" [ #text(size: 0.88em, fill: luma(90), [(#edate)])]
+            #if field_line != none [\ #text(size: 0.86em, fill: luma(75), field_line)]
+            #if ebody != "" [\ #text(size: 0.92em, ebody)]
+          ]
+          #if has_img {
+            grid(
+              columns: (24mm, 1fr),
+              column-gutter: 4mm,
+              align: (top + left, top + left),
+              image(eportrait, width: 24mm),
+              content_col,
+            )
+          } else {
+            content_col
+          }
+        ]
+      } else if layout == "karten" {
+        block(
+          width: 100%,
+          above: 0.45em,
+          below: 0.85em,
+          inset: (x: 0.9em, y: 0.65em),
+          fill: luma(248),
+          stroke: 0.5pt + luma(200),
+          radius: 3pt,
+          breakable: false,
+        )[
+          #let body_col = [
+            #text(size: 1.05em, weight: "bold", etitle)
+            #if ecat != "" [ #h(0.4em) #text(size: 0.78em, fill: luma(95), upper(ecat))]
+            #if esyns.len() > 0 [\ #text(size: 0.86em, style: "italic", fill: luma(80), esyns.join(", "))]
+            #if efields.len() > 0 [
+              #v(0.25em)
+              #text(size: 0.86em, field_line)
+            ]
+            #if ebody != "" [
+              #v(0.25em)
+              #text(size: 0.92em, ebody)
+            ]
+          ]
+          #if has_img {
+            grid(
+              columns: (28mm, 1fr),
+              column-gutter: 4.5mm,
+              align: (top + left, top + left),
+              image(eportrait, width: 28mm),
+              body_col,
+            )
+          } else {
+            body_col
+          }
+        ]
+      } else if layout == "bestimmung" {
+        pad(left: calc.min(5, edepth) * 1.2em)[
+          #block(
+            width: 100%,
+            above: 0.35em,
+            below: 0.75em,
+            inset: (left: 0.65em),
+            stroke: (left: if edepth > 0 { 1.2pt + luma(185) } else { 2pt + luma(100) }),
+            breakable: false,
+          )[
+            #let bcol = [
+              *#etitle*#if ecat != "" [ #text(size: 0.8em, fill: luma(95), [(#ecat)])]
+              #if esyns.len() > 0 [\ #text(size: 0.85em, style: "italic", fill: luma(80), esyns.join(", "))]
+              #if field_line != none [\ #text(size: 0.85em, field_line)]
+              #if ebody != "" [\ #text(size: 0.9em, ebody)]
+            ]
+            #if has_img {
+              grid(
+                columns: (22mm, 1fr),
+                column-gutter: 4mm,
+                align: (top + left, top + left),
+                image(eportrait, width: 22mm),
+                bcol,
+              )
+            } else {
+              bcol
+            }
+          ]
+        ]
+      } else {
+        block(width: 100%, above: 0.2em, below: 0.5em, breakable: false)[
+          *#etitle*#if ecat != "" [ (#ecat)]#if edate != "" [ · #edate]
+          #if ebody != "" [\ #text(size: 0.9em, ebody)]
+        ]
+      }
+    }
+  }
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -1140,6 +1294,8 @@
   "ohne-einzug": ohne-einzug,
   einzug: einzug,
   reg: reg,
+  anker: anker,
+  infobox: infobox,
   "_sm_chapter_bib": _sm_chapter_bib,
 )
 
@@ -1333,6 +1489,8 @@
       }
     } else if _t == "register" {
       _sm_render_register(_id, _title)
+    } else if _t == "taxo_verzeichnis" {
+      _sm_render_taxo_verzeichnis(_b)
     } else if _t == "pagebreak" {
       pagebreak(weak: true)
     } else if _t == "vakat" {

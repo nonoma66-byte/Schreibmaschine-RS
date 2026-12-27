@@ -17,17 +17,21 @@ use sm_core::{
     add_book_block as core_add_book_block, add_project_chapter, add_word_to_file,
     analyze_commas as core_analyze_commas, analyze_microtypography as core_analyze_microtypography,
     analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
-    apply_hyphenation_exceptions, apply_project_quote_conversion, build_lookup_url,
-    check_text_spelling, compile_inline, compile_staged, create_project_with_template,
-    create_snapshot as core_create_snapshot, delete_note as core_delete_note,
-    export_project_zip as core_export_project_zip, find_thesaurus_file,
+    apply_hyphenation_exceptions, apply_project_quote_conversion, build_chapter_context,
+    build_lookup_url, check_text_spelling, compile_inline, compile_staged,
+    create_project_with_template, create_snapshot as core_create_snapshot,
+    delete_note as core_delete_note, delete_taxo_card as core_delete_taxo_card,
+    export_project_zip as core_export_project_zip, find_co_occurrences, find_thesaurus_file,
     import_csv as core_import_csv, import_image as core_import_image,
-    import_project_zip as core_import_project_zip, install_verified_resource_from_file,
+    import_project_zip as core_import_project_zip,
+    import_taxo_from_external as core_import_taxo_from_external,
+    init_taxo_profile as core_init_taxo_profile, install_verified_resource_from_file,
     list_available_csl_styles, list_available_dictionaries, list_notes as core_list_notes,
     list_resources_with_status, list_snapshot_files as core_list_snapshot_files,
-    list_snapshots as core_list_snapshots, load_dictionary, load_filler_words,
-    load_hyphenation_exceptions, load_presets_from_dir, load_project, load_resource_manifest,
-    load_settings, load_theme_css as core_load_theme_css, maybe_create_auto_snapshot,
+    list_snapshots as core_list_snapshots, list_taxo_cards as core_list_taxo_cards,
+    load_dictionary, load_filler_words, load_hyphenation_exceptions, load_presets_from_dir,
+    load_project, load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
+    maybe_create_auto_snapshot, migrate_legacy_yaml as core_migrate_legacy_yaml,
     move_book_block as core_move_book_block, move_project_chapter, prepare_book_export,
     preview_project_quote_conversion, push_recent_item, read_csv_full as core_read_csv_full,
     read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
@@ -35,21 +39,23 @@ use sm_core::{
     remove_project_chapter, remove_resource as core_remove_resource, remove_word_from_file,
     rename_note as core_rename_note, rename_project_chapter,
     replace_in_project as core_replace_in_project, restore_snapshot as core_restore_snapshot,
-    rewrite_theme_css_urls, save_settings, scan_plugins, scan_themes,
+    rewrite_theme_css_urls, save_settings, save_taxo_card as core_save_taxo_card,
+    save_taxo_card_raw as core_save_taxo_card_raw, scan_chapter_radar, scan_plugins, scan_themes,
     search_project as core_search_project, suggest_word, to_typst_root_relative,
     update_book_block as core_update_book_block, update_project_settings,
     write_csv_full as core_write_csv_full, write_manuscript, write_note as core_write_note,
     write_plugin_config as core_write_plugin_config, AtmosphereSettings, BookAuthor, BookBlock,
-    CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo, DiscoveredTheme, EditorSettings,
-    ExportOverrides, LektoratSettings, LoadedProject, MicrotypoMatch, MicrotypoOptions, NoteEntry,
-    Preset, ProjectBibliography, ProjectFileMatches, ProjectFootnotes, ProjectLayout, ProjectMeta,
-    ProjectQuoteConvertResult, ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions,
-    ProjectTypography, ProjectUiConfig, ProjectVocabulary, QuoteReport, RecentEntry,
+    ChapterContextPacket, CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo,
+    DiscoveredTheme, EditorSettings, ExportOverrides, LektoratSettings, LoadedProject,
+    MicrotypoMatch, MicrotypoOptions, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
+    ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectQuoteConvertResult,
+    ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions, ProjectTypography,
+    ProjectUiConfig, ProjectVocabulary, QuoteReport, RadarHit, RadarSectionGroup, RecentEntry,
     ResourceResolver, ResourceStatusDto, RulerButtonsSettings, SnapshotInfo, SpellDictionary,
-    SpellIssue, StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, ThemeAtmosphere,
-    ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler, ThemeSettings, ThesaurusIndex,
-    TypstCompiler, UiSettings, VocabularyDto, ZipSummary, NOTES_DIR_NAME, PROJECT_MANIFEST_NAME,
-    VOCABULARY_FILE_NAME,
+    SpellIssue, StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, TaxoCard,
+    TaxoProfile, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler,
+    ThemeSettings, ThesaurusIndex, TypstCompiler, UiSettings, VocabularyDto, ZipSummary,
+    NOTES_DIR_NAME, PROJECT_MANIFEST_NAME, VOCABULARY_FILE_NAME,
 };
 
 use crate::paths::{
@@ -93,6 +99,13 @@ pub struct BookBlockDto {
     pub status: String,
     pub authors: Vec<BookAuthor>,
     pub id: Option<String>,
+    pub filter_category: String,
+    pub filter_tag: String,
+    pub filter_parent: String,
+    pub layout: Option<String>,
+    pub fields: Vec<String>,
+    pub show_portrait: bool,
+    pub sort: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -319,6 +332,13 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
             status: blk.status,
             authors: blk.authors,
             id: blk.id,
+            filter_category: blk.filter_category,
+            filter_tag: blk.filter_tag,
+            filter_parent: blk.filter_parent,
+            layout: blk.layout,
+            fields: blk.fields,
+            show_portrait: blk.show_portrait,
+            sort: blk.sort,
         });
     }
     Ok(ProjectDto {
@@ -383,6 +403,149 @@ pub fn list_csl_styles(
 ) -> Result<Vec<String>, String> {
     let resolver = build_resolver(&app, project_dir.as_deref())?;
     Ok(list_available_csl_styles(&resolver))
+}
+
+// =============================================================================
+// Spec 014: TaxoLang-Notizkasten, Profil-Editor, Kapitel-Radar & Hooks
+// =============================================================================
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TaxoListDto {
+    pub profile: TaxoProfile,
+    pub cards: Vec<TaxoCard>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TaxoRadarDto {
+    pub hits: Vec<RadarHit>,
+    pub co_occurrences: Vec<RadarSectionGroup>,
+}
+
+#[tauri::command]
+pub fn taxo_list(project_dir: String) -> Result<TaxoListDto, String> {
+    let (profile, cards) =
+        core_list_taxo_cards(PathBuf::from(&project_dir).as_path()).map_err(|e| e.to_string())?;
+    Ok(TaxoListDto { profile, cards })
+}
+
+#[tauri::command]
+pub fn taxo_save_card(project_dir: String, card: TaxoCard) -> Result<TaxoCard, String> {
+    core_save_taxo_card(PathBuf::from(&project_dir).as_path(), &card).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn taxo_save_raw(project_dir: String, id: String, raw: String) -> Result<TaxoCard, String> {
+    core_save_taxo_card_raw(PathBuf::from(&project_dir).as_path(), &id, &raw)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn taxo_delete_card(project_dir: String, id: String) -> Result<(), String> {
+    core_delete_taxo_card(PathBuf::from(&project_dir).as_path(), &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn taxo_init_profile(project_dir: String, preset: String) -> Result<TaxoProfile, String> {
+    core_init_taxo_profile(PathBuf::from(&project_dir).as_path(), &preset)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn taxo_import_external(
+    project_dir: String,
+    source_paths: Vec<String>,
+) -> Result<Vec<TaxoCard>, String> {
+    let paths: Vec<PathBuf> = source_paths.into_iter().map(PathBuf::from).collect();
+    core_import_taxo_from_external(PathBuf::from(&project_dir).as_path(), &paths)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn taxo_migrate_yaml(project_dir: String, yaml_path: String) -> Result<Vec<TaxoCard>, String> {
+    core_migrate_legacy_yaml(
+        PathBuf::from(&project_dir).as_path(),
+        PathBuf::from(&yaml_path).as_path(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn taxo_scan_radar(
+    project_dir: String,
+    manifest_path: Option<String>,
+    active_file: Option<String>,
+    active_content: Option<String>,
+    selected_card_ids: Vec<String>,
+) -> Result<TaxoRadarDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let proj = PathBuf::from(&project_dir);
+        let (_profile, cards) = core_list_taxo_cards(&proj).map_err(|e| e.to_string())?;
+        if cards.is_empty() {
+            return Ok(TaxoRadarDto {
+                hits: Vec::new(),
+                co_occurrences: Vec::new(),
+            });
+        }
+        let mut all_hits: Vec<RadarHit> = Vec::new();
+        let active_rel_norm = active_file
+            .as_deref()
+            .map(|f| f.replace('\\', "/"));
+
+        if let Some(ref mp) = manifest_path {
+            if let Ok(loaded) = load_project(PathBuf::from(mp).as_path()) {
+                for ch in &loaded.manifest.chapters {
+                    let ch_rel_norm = ch.file.replace('\\', "/");
+                    let abs = match loaded.resolve_chapter(ch) {
+                        Ok(p) => p,
+                        Err(_) => continue,
+                    };
+                    let abs_norm = abs.to_string_lossy().replace('\\', "/");
+                    let content = if active_rel_norm.as_deref() == Some(abs_norm.as_str())
+                        || active_rel_norm.as_deref() == Some(ch_rel_norm.as_str())
+                    {
+                        active_content.clone().unwrap_or_default()
+                    } else {
+                        read_manuscript(&abs).unwrap_or_default()
+                    };
+                    let mut hits = scan_chapter_radar(&cards, &abs.to_string_lossy(), &ch.title, &content);
+                    all_hits.append(&mut hits);
+                }
+            }
+        } else if let Some(ref content) = active_content {
+            let f = active_file.unwrap_or_else(|| "manuscript.typ".to_string());
+            let mut hits = scan_chapter_radar(&cards, &f, "", content);
+            all_hits.append(&mut hits);
+        }
+
+        let co_occurrences = if selected_card_ids.len() >= 2 {
+            find_co_occurrences(&all_hits, &selected_card_ids)
+        } else {
+            Vec::new()
+        };
+        Ok(TaxoRadarDto {
+            hits: all_hits,
+            co_occurrences,
+        })
+    })
+    .await
+    .map_err(|e| format!("Kapitel-Radar fehlgeschlagen: {e}"))?
+}
+
+#[tauri::command]
+pub fn taxo_build_chapter_context(
+    project_dir: String,
+    chapter_path: String,
+    content: String,
+    start_line: Option<usize>,
+    end_line: Option<usize>,
+) -> Result<ChapterContextPacket, String> {
+    let (_profile, cards) =
+        core_list_taxo_cards(PathBuf::from(&project_dir).as_path()).map_err(|e| e.to_string())?;
+    let range = match (start_line, end_line) {
+        (Some(s), Some(e)) if e >= s => Some((s, e)),
+        _ => None,
+    };
+    Ok(build_chapter_context(&cards, &chapter_path, &content, range))
 }
 
 #[tauri::command]

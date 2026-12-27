@@ -185,6 +185,54 @@ export async function listCslStyles(projectDir = null) {
   return invoke("list_csl_styles", { projectDir: projectDir || null });
 }
 
+export async function taxoList(projectDir) {
+  return invoke("taxo_list", { projectDir });
+}
+
+export async function taxoSaveCard(projectDir, card) {
+  return invoke("taxo_save_card", { projectDir, card });
+}
+
+export async function taxoSaveRaw(projectDir, id, raw) {
+  return invoke("taxo_save_raw", { projectDir, id, raw });
+}
+
+export async function taxoDeleteCard(projectDir, id) {
+  return invoke("taxo_delete_card", { projectDir, id });
+}
+
+export async function taxoInitProfile(projectDir, preset) {
+  return invoke("taxo_init_profile", { projectDir, preset });
+}
+
+export async function taxoImportExternal(projectDir, sourcePaths) {
+  return invoke("taxo_import_external", { projectDir, sourcePaths });
+}
+
+export async function taxoMigrateYaml(projectDir, yamlPath) {
+  return invoke("taxo_migrate_yaml", { projectDir, yamlPath });
+}
+
+export async function taxoScanRadar({ projectDir, manifestPath, activeFile, activeContent, selectedCardIds }) {
+  return invoke("taxo_scan_radar", {
+    projectDir,
+    manifestPath: manifestPath || null,
+    activeFile: activeFile || null,
+    activeContent: activeContent ?? null,
+    selectedCardIds: selectedCardIds || [],
+  });
+}
+
+export async function taxoBuildChapterContext({ projectDir, chapterPath, content, startLine = null, endLine = null }) {
+  return invoke("taxo_build_chapter_context", {
+    projectDir,
+    chapterPath,
+    content,
+    startLine,
+    endLine,
+  });
+}
+
 export async function getEditorSettings() {
   return invoke("get_editor_settings");
 }
@@ -449,6 +497,29 @@ export async function pickOpenZip() {
     multiple: false,
     directory: false,
     filters: [{ name: "Projekt-Archiv (.zip)", extensions: ["zip"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickTaxoFiles() {
+  if (!isTauriRuntime()) return [];
+  const selected = await openDialog({
+    multiple: true,
+    directory: false,
+    title: "Externe TaxoLang-Zettel wählen (.taxo)",
+    filters: [{ name: "TaxoLang-Zettel (.taxo)", extensions: ["taxo"] }],
+  });
+  if (!selected) return [];
+  return Array.isArray(selected) ? selected : [selected];
+}
+
+export async function pickLegacyYamlFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Altdatei importieren (lexikon.yaml / zeitschiene.yaml)",
+    filters: [{ name: "YAML-Dateien", extensions: ["yaml", "yml"] }],
   });
   return typeof selected === "string" ? selected : null;
 }

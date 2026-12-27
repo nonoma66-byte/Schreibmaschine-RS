@@ -411,7 +411,60 @@ class BlockPillWidget extends WidgetType {
   }
 }
 
-function buildBookProsaDecorations(view, onOpenApparatus) {
+/**
+ * Scannt `#anker("ID")` (Spec 014).
+ */
+export function scanAnkers(text) {
+  const out = [];
+  if (!text || !text.includes("#anker(")) return out;
+  const fences = buildFenceMask(text);
+  const re = /#anker\(\s*"([^"]+)"\s*\)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const start = m.index;
+    if (isInsideRanges(start, fences) || isInLineComment(text, start)) continue;
+    out.push({ from: start, to: start + m[0].length, id: m[1].trim() });
+  }
+  return out;
+}
+
+class AnkerPinWidget extends WidgetType {
+  constructor(id, title, jumpPos) {
+    super();
+    this.id = id;
+    this.title = title;
+    this.jumpPos = jumpPos;
+  }
+
+  eq(other) {
+    return (
+      other instanceof AnkerPinWidget &&
+      other.id === this.id &&
+      other.title === this.title &&
+      other.jumpPos === this.jumpPos
+    );
+  }
+
+  toDOM(view) {
+    const pin = document.createElement("span");
+    pin.className = "cm-anker-badge";
+    pin.textContent = "📌";
+    pin.title = this.title ? `Anker: ${this.title} (${this.id})` : `Anker: ${this.id}`;
+    pin.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      view.dispatch({ selection: { anchor: this.jumpPos } });
+      view.focus();
+    });
+    return pin;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+function buildBookProsaDecorations(view, onOpenApparatus, getTaxoTitleById) {
   const doc = view.state.doc;
   const sel = view.state.selection;
   const text = doc.toString();
@@ -457,6 +510,21 @@ function buildBookProsaDecorations(view, onOpenApparatus) {
     }
   }
 
+  // 2b. Unsichtbare TaxoLang-Anker (#anker("ID")) als winzige Stecknadel
+  const ankers = scanAnkers(text);
+  for (const a of ankers) {
+    if (!selectionTouches(sel, a.from, a.to)) {
+      const label = getTaxoTitleById ? getTaxoTitleById(a.id) : "";
+      items.push({
+        from: a.from,
+        to: a.to,
+        deco: Decoration.replace({
+          widget: new AnkerPinWidget(a.id, label || "", a.from + 7),
+        }),
+      });
+    }
+  }
+
   // 3. #ohne-einzug[...] & #einzug(stufe: N)[...]
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
@@ -464,6 +532,20 @@ function buildBookProsaDecorations(view, onOpenApparatus) {
       const line = doc.lineAt(pos);
       const t = line.text;
       const lineActive = selectionTouches(sel, line.from, line.to);
+
+      const infoboxMatch = t.match(/^\s*#infobox(?:\(\s*titel\s*:\s*"([^"]*)"\s*\))?\[\s*$/);
+      if (infoboxMatch && !lineActive) {
+        items.push({
+          from: line.from,
+          to: line.to,
+          deco: Decoration.replace({
+            widget: new BlockPillWidget(
+              infoboxMatch[1] ? `Infobox: ${infoboxMatch[1]}` : "Infobox",
+              line.from,
+            ),
+          }),
+        });
+      }
 
       const indentMatch = t.match(/^\s*#einzug(?:\(\s*stufe\s*:\s*(\d+)\s*\))?\[(.*)\]?\s*$/);
       if (indentMatch) {
@@ -548,11 +630,14 @@ function createIndentInputHandler() {
   });
 }
 
-export function createBookProsaExtension({ onOpenApparatus = null } = {}) {
+export function createBookProsaExtension({
+  onOpenApparatus = null,
+  getTaxoTitleById = null,
+} = {}) {
   const plugin = ViewPlugin.fromClass(
     class {
       constructor(view) {
-        this.decorations = buildBookProsaDecorations(view, onOpenApparatus);
+        this.decorations = buildBookProsaDecorations(view, onOpenApparatus, getTaxoTitleById);
       }
 
       update(update) {
@@ -560,7 +645,11 @@ export function createBookProsaExtension({ onOpenApparatus = null } = {}) {
           tr.effects.some((e) => e.is(setFootnoteOffsetEffect)),
         );
         if (update.docChanged || update.viewportChanged || update.selectionSet || offsetChanged) {
-          this.decorations = buildBookProsaDecorations(update.view, onOpenApparatus);
+          this.decorations = buildBookProsaDecorations(
+            update.view,
+            onOpenApparatus,
+            getTaxoTitleById,
+          );
         }
       }
     },

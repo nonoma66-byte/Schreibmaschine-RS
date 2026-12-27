@@ -50,6 +50,8 @@ export function setupEditorContextMenu({
   openLektoratTabFn,
   onInsertRegister,
   onInsertFootnote,
+  onInsertAnker,
+  onInsertInfobox,
   notify,
 }) {
   let menuEl = null;
@@ -228,7 +230,7 @@ export function setupEditorContextMenu({
     addItem(menu, "Notiz / Blase", () => insertCorrectionMark(view, "notiz"), { hint: "#notiz" });
 
     // 3b. Buch & Satz (Spec 013)
-    if (onInsertRegister || onInsertFootnote) {
+    if (onInsertRegister || onInsertFootnote || onInsertAnker || onInsertInfobox) {
       addSep(menu);
       addSectionLabel(menu, "Buch & Satz");
       if (onInsertFootnote) {
@@ -236,6 +238,12 @@ export function setupEditorContextMenu({
       }
       if (onInsertRegister) {
         addItem(menu, "Als Registereintrag…", () => onInsertRegister(), { hint: "#reg" });
+      }
+      if (onInsertAnker) {
+        addItem(menu, "Taxo-Anker einfügen", () => onInsertAnker(), { hint: "#anker" });
+      }
+      if (onInsertInfobox) {
+        addItem(menu, "Infobox einfügen", () => onInsertInfobox(), { hint: "#infobox" });
       }
     }
 
