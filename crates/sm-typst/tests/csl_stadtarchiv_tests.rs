@@ -121,7 +121,7 @@ fn stadtarchiv_csl_reference_tests() {
         &locales,
         Some(1),
     ));
-    // 2. Direkter Folgebeleg (Ebd., (wie Anm. 1), S. 200.)
+    // 2. Direkter Folgebeleg (Ebd., S. 200. — ohne „wie Anm.“)
     driver.citation(CitationRequest::new(
         vec![CitationItem::with_locator(
             e_book,
@@ -184,7 +184,11 @@ fn stadtarchiv_csl_reference_tests() {
         .collect();
 
     assert!(cites[0].contains("Gedichte aus den hinterlassenen Papieren"), "Erstbeleg: {}", cites[0]);
-    assert!(cites[1].contains("Ebd.") && cites[1].contains("wie Anm. 1") && cites[1].contains("200"), "Ibid: {}", cites[1]);
+    assert!(
+        cites[1].contains("Ebd.") && cites[1].contains("200") && !cites[1].contains("wie Anm."),
+        "Ibid ohne 'wie Anm.': {}",
+        cites[1]
+    );
     assert!(cites[2].contains(" / "), "Zwei Autoren Delimiter: {}", cites[2]);
     assert!(cites[3].contains("Gedichte") && !cites[3].contains("hinterlassenen") && cites[3].contains("wie Anm. 1"), "Kurzbeleg: {}", cites[3]);
     assert!(cites[4].contains("u.") && cites[4].contains("a."), "et-al: {}", cites[4]);
@@ -273,6 +277,108 @@ fn compiles_jahrbuch_pdf_with_stadtarchiv_csl_and_manuscript() {
         },
     )
     .expect("PDF mit stadtarchiv.csl kompilieren");
+
+    assert!(res.warnings.iter().all(|w| !w.contains("converge")), "Konvergenzwarnung: {:?}", res.warnings);
+    assert!(fs::read(&out_pdf).unwrap().starts_with(b"%PDF-"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn stadtarchiv_csl_renders_ebd_without_note_numbers_and_in_infobox() {
+    let root = workspace_root();
+    let resolver = ResourceResolver::new(None, root.join("assets"), root.join("assets"));
+    let lib = parse_bib_library_enriched(TEST_BIB).expect("TEST_BIB parsen");
+    let e_book = lib.get("mueller1825").unwrap();
+    let locales = hayagriva_locales();
+    let de = Some(LocaleCode("de-DE".to_string()));
+
+    // 1. Typst übergibt note_number: None -> first-reference-note-number ist leer.
+    //    CSL-1.0 darf <text term="ibid"/> dabei nicht unterdrücken.
+    for style_name in ["stadtarchiv.csl", "stadtarchiv_lang.csl"] {
+        let (_path, style, _label) =
+            resolve_csl_file_and_style(&resolver, None, style_name).expect(style_name);
+        let mut driver = BibliographyDriver::new();
+        driver.citation(CitationRequest::new(
+            vec![CitationItem::with_entry(e_book)],
+            &style,
+            de.clone(),
+            &locales,
+            None,
+        ));
+        driver.citation(CitationRequest::new(
+            vec![CitationItem::with_entry(e_book)],
+            &style,
+            de.clone(),
+            &locales,
+            None,
+        ));
+        driver.citation(CitationRequest::new(
+            vec![CitationItem::with_locator(
+                e_book,
+                Some(SpecificLocator(Locator::Page, LocatorPayload::Str("200"))),
+            )],
+            &style,
+            de.clone(),
+            &locales,
+            None,
+        ));
+        let rendered = driver.finish(BibliographyRequest::new(&style, de.clone(), &locales));
+        let c1 = elem_to_plain(&rendered.citations[1].citation);
+        let c2 = elem_to_plain(&rendered.citations[2].citation);
+        assert!(
+            c1.contains("Ebd.") && !c1.contains("wie Anm."),
+            "{style_name}: direkter Folgebeleg ohne note_number muss 'Ebd.' (ohne 'wie Anm.') liefern, erhielt: {c1:?}"
+        );
+        assert!(
+            c2.contains("Ebd.") && c2.contains("200") && !c2.contains("wie Anm."),
+            "{style_name}: Folgebeleg mit Seitenzahl ohne note_number muss 'Ebd., S. 200.' (ohne 'wie Anm.') liefern, erhielt: {c2:?}"
+        );
+    }
+
+    // 2. Staging-Fallback-Shim prüft <text variable="first-reference-note-number" .../>
+    let sample = br#"<text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>"#;
+    let patched = String::from_utf8(sm_core::book_export::inject_first_note_number_fallback(sample)).unwrap();
+    assert!(patched.contains(r#"<if variable="first-reference-note-number">"#));
+    assert!(patched.contains(r#"<text value="&#xE000;" prefix="(wie Anm. " suffix=")"/>"#));
+    let untouched = br#"<text variable="title" form="short"/>"#;
+    assert_eq!(sm_core::book_export::inject_first_note_number_fallback(untouched), untouched);
+
+    // 3. Staged Jahrbuch-Kompilierung mit manueller Fußnote, direktem Folgebeleg und späterem Folgebeleg in #infobox[...]
+    let dir = temp_dir("infobox_ebd");
+    let _ = fs::remove_dir_all(&dir);
+    let project = create_project_with_template(&dir, "Archivband", "Anna Test", "jahrbuch", Some("jahrbuch")).unwrap();
+    fs::write(dir.join("literatur.bib"), TEST_BIB).unwrap();
+    let ch1 = project.manifest.chapters[0].file.clone();
+    fs::write(
+        dir.join(&ch1),
+        "= Beitrag\n\nVorab.#footnote[Manuelle Anmerkung.]\nErster Beleg.@mueller1825\nDirekt.@mueller1825\nDazwischen.@zwei_autoren\nSpäter.@mueller1825\n\n#infobox(titel: \"Hinweis\")[Mit Seite.#cite(<mueller1825>, supplement: [S. 99])]\n",
+    )
+    .unwrap();
+
+    let proj_resolver = ResourceResolver::new(Some(dir.clone()), dir.clone(), root.join("assets"));
+    let prepared = prepare_book_export(&project, &proj_resolver, &HashMap::new(), "de").unwrap();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let preset = presets.iter().find(|p| p.id == "jahrbuch").unwrap();
+    let cfg = preset.to_effective_config(&ExportOverrides {
+        title: Some("Archivband".to_string()),
+        ..Default::default()
+    });
+
+    let out_pdf = dir.join("infobox_ebd.pdf");
+    let compiler = EmbeddedTypstCompiler::new();
+    let res = compile_staged(
+        &compiler,
+        &StagedCompileRequest {
+            template_path: root.join("assets/templates/universal.typ"),
+            source_root: Some(dir.clone()),
+            chapters: prepared.staged_files,
+            generated_assets: prepared.extra_assets,
+            config_json: serde_json::to_string(&cfg).unwrap(),
+            output_pdf: out_pdf.clone(),
+            book_plan_json: Some(prepared.book_plan_json),
+        },
+    )
+    .expect("PDF mit #infobox und aufeinanderfolgendem @mueller1825 kompilieren");
 
     assert!(res.warnings.iter().all(|w| !w.contains("converge")), "Konvergenzwarnung: {:?}", res.warnings);
     assert!(fs::read(&out_pdf).unwrap().starts_with(b"%PDF-"));

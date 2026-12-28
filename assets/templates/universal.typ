@@ -42,6 +42,7 @@
 #let page_columns = calc.max(1, calc.min(2, int(_page.at("columns", default: 1))))
 #let page_column_gutter_raw = _page.at("column_gutter", default: "5mm")
 #let page_bleed = _page.at("bleed_mm", default: 0.0) * 1mm
+#let crop_marks = _page.at("crop_marks", default: false)
 
 // --- 2. Typografie & Absatzstil ---
 #let font_family = _typo.at("font_family", default: "serif")
@@ -223,7 +224,20 @@
   ("Libertinus Serif", "Noto Serif", "Georgia", "Times New Roman", "Segoe UI Symbol")
 }
 
-#let page_setup = if paper_key == "custom" and width_mm != none and height_mm != none {
+#let _base_dims = if paper_key == "custom" and width_mm != none and height_mm != none {
+  (width_mm * 1mm, height_mm * 1mm)
+} else if paper_key == "a5" {
+  (148mm, 210mm)
+} else {
+  (210mm, 297mm)
+}
+
+#let _trim_w = if page_orientation == "landscape" { _base_dims.at(1) } else { _base_dims.at(0) }
+#let _trim_h = if page_orientation == "landscape" { _base_dims.at(0) } else { _base_dims.at(1) }
+
+#let page_setup = if page_bleed > 0pt {
+  (width: _trim_w + 2 * page_bleed, height: _trim_h + 2 * page_bleed)
+} else if paper_key == "custom" and width_mm != none and height_mm != none {
   (width: width_mm * 1mm, height: height_mm * 1mm)
 } else if paper_key == "a5" {
   (paper: "a5")
@@ -233,18 +247,40 @@
 
 #let page_margin = if two_sided {
   (
-    inside: margin_inside + binding_correction,
-    outside: margin_outside,
-    top: margin_top,
-    bottom: margin_bottom,
+    inside: margin_inside + binding_correction + page_bleed,
+    outside: margin_outside + page_bleed,
+    top: margin_top + page_bleed,
+    bottom: margin_bottom + page_bleed,
   )
 } else {
   (
-    left: margin_inside,
-    right: margin_outside,
-    top: margin_top,
-    bottom: margin_bottom,
+    left: margin_inside + page_bleed,
+    right: margin_outside + page_bleed,
+    top: margin_top + page_bleed,
+    bottom: margin_bottom + page_bleed,
   )
+}
+
+#let _crop_marks_fg = if crop_marks and page_bleed > 0pt {
+  let b = page_bleed
+  let ml = calc.min(2.5mm, b)
+  let st = 0.25pt + cmyk(0%, 0%, 0%, 100%)
+  context {
+    // Oben links
+    place(top + left, dx: 0pt, dy: b, line(length: ml, stroke: st))
+    place(top + left, dx: b, dy: 0pt, line(start: (0pt, 0pt), end: (0pt, ml), stroke: st))
+    // Oben rechts
+    place(top + right, dx: 0pt, dy: b, line(length: ml, stroke: st))
+    place(top + right, dx: -b, dy: 0pt, line(start: (0pt, 0pt), end: (0pt, ml), stroke: st))
+    // Unten links
+    place(bottom + left, dx: 0pt, dy: -b, line(length: ml, stroke: st))
+    place(bottom + left, dx: b, dy: 0pt, line(start: (0pt, 0pt), end: (0pt, -ml), stroke: st))
+    // Unten rechts
+    place(bottom + right, dx: 0pt, dy: -b, line(length: ml, stroke: st))
+    place(bottom + right, dx: -b, dy: 0pt, line(start: (0pt, 0pt), end: (0pt, -ml), stroke: st))
+  }
+} else {
+  none
 }
 
 #let din5008_bg = if margin_mode == "din5008" and din5008_fold_marks {
@@ -284,10 +320,11 @@
 
 #set page(
   ..page_setup,
-  flipped: page_orientation == "landscape",
+  flipped: if page_bleed > 0pt { false } else { page_orientation == "landscape" },
   margin: page_margin,
   columns: page_columns,
   background: page_bg,
+  foreground: _crop_marks_fg,
   header-ascent: 35%,
   footer-descent: 35%,
   header: context {
@@ -461,6 +498,25 @@
     } else {
       numbering("1", ..counter(footnote).at(loc))
     }
+    let _first_cite_num = none
+    let _cites_up_to = query(selector(cite).before(loc, inclusive: true))
+    if _cites_up_to.len() > 0 {
+      let _cur_cite = _cites_up_to.last()
+      let _same_key = _cites_up_to.filter(c => c.key == _cur_cite.key)
+      if _same_key.len() > 1 {
+        let _first_loc = _same_key.first().location()
+        let _first_fns = query(selector(footnote).after(_first_loc, inclusive: true))
+        if _first_fns.len() > 0 {
+          let _fn_loc = _first_fns.first().location()
+          _first_cite_num = if fn_numbering == "page" {
+            str(_fn_page_ordinal(_fn_loc))
+          } else {
+            numbering("1", ..counter(footnote).at(_fn_loc))
+          }
+        }
+      }
+    }
+    show "\u{E000}": if _first_cite_num != none [#_first_cite_num] else []
     set text(size: 0.85em)
     if fn_style == "block" {
       block(width: 100%, above: 0pt, below: 0pt)[

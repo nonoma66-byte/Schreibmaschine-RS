@@ -6,9 +6,11 @@ import {
   addBookBlock,
   addVocabularyWord,
   analyzeCommas,
+  analyzeImportText,
   analyzeMicrotypography,
   analyzeQuotes,
   analyzeStyle,
+  applyDiffMarks,
   audioListAmbiencePresets,
   audioListProfiles,
   audioTriggerKey,
@@ -27,10 +29,14 @@ import {
   bibScanRadar,
   closeSplashscreen,
   convertProjectQuotes,
+  createPrintPackage,
   createProjectFolder,
   deleteNote,
+  detectExternalTools,
+  exportPandoc,
   exportPdf,
   exportProjectZip,
+  fixImportText,
   getAssetBaseUrl,
   getAtmosphereSettings,
   getDataDirInfo,
@@ -39,17 +45,21 @@ import {
   getRulerButtons,
   getThemeBaseUrl,
   getThemeScheduleSettings,
+  getToolsSettings,
   getUiSettings,
   getVocabulary,
   importCsv,
+  importExternalDocument,
   importImage,
   importProjectZip,
   isTauriRuntime,
   listDictionaries,
   listCslStyles,
+  listIccProfiles,
   listNotes,
   listPlugins,
   listPresets,
+  listSnapshots,
   listThemes,
   loadThemeCss,
   lookupSynonyms,
@@ -60,17 +70,24 @@ import {
   openManuscriptFile,
   openExportedPdf,
   openProjectFolder,
+  pickBatchDir,
   pickCsvFile,
+  pickDiffFile,
   pickImageFiles,
+  pickImportFile,
   pickLegacyYamlFile,
   pickNewProjectDir,
   pickOpenFile,
   pickOpenZip,
   pickProjectDir,
+  pickReferenceDoc,
   pickSaveFile,
+  pickSaveFormat,
   pickSavePdf,
   pickSaveZip,
   pickTaxoFiles,
+  computeDiffAgainstFile,
+  computeDiffAgainstSnapshot,
   previewProjectQuotes,
   readCsvFull,
   readCsvPreview,
@@ -85,6 +102,7 @@ import {
   renameNote,
   renderMathSvg,
   renderPreviewSvgs,
+  runProjectPreflight,
   saveAtmosphereSettings,
   saveEditorSettings,
   saveLektoratSettings,
@@ -92,6 +110,7 @@ import {
   saveProjectSettings,
   saveRulerButtons,
   saveThemeScheduleSettings,
+  saveToolsSettings,
   saveUiSettings,
   updateBookBlock,
   setPluginEnabled,
@@ -161,6 +180,9 @@ import {
   renderStatsBar,
 } from "./ui/outlineAndStats.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
+import { setupDiffModal } from "./ui/diffModal.js";
+import { setupImportAssistantModal } from "./ui/importAssistantModal.js";
+import { setupPreflightPane } from "./ui/preflightPane.js";
 import { setupPreviewOverlay } from "./ui/previewOverlay.js";
 import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
 import { setupPromptModal } from "./ui/promptModal.js";
@@ -294,6 +316,10 @@ let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
 let previewOverlay = null;
+let preflightPane = null;
+let importAssistantModal = null;
+let diffModal = null;
+let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
 let titlebar = null;
 let lockKeys = null;
 let autoTheme = null;
@@ -1252,6 +1278,8 @@ function collectLayoutOverridesFromForm() {
     footnote_hanging_indent: document.getElementById("opt-fn-indent")?.value?.trim() || "1.5em",
     columns: parseInt(document.getElementById("opt-columns")?.value || "1", 10) || 1,
     column_gutter: document.getElementById("opt-column-gutter")?.value?.trim() || "5mm",
+    bleed_mm: document.getElementById("opt-bleed-3mm")?.checked ? 3.0 : 0.0,
+    crop_marks: Boolean(document.getElementById("opt-crop-marks")?.checked),
   };
 }
 
@@ -1705,28 +1733,71 @@ async function handleNewProject() {
     return;
   }
   if (!(await confirmDiscardOrSave())) return;
+  const fallbackCsl = [
+    "stadtarchiv.csl",
+    "stadtarchiv_lang.csl",
+    "din-1505-2.csl",
+    "apa.csl",
+    "chicago-author-date.csl",
+    "historische-zeitschrift.csl",
+    "deutsche-sprache.csl",
+    "ieee.csl",
+  ];
+  let cslStyles = fallbackCsl;
+  try {
+    const loaded = await listCslStyles(null);
+    if (Array.isArray(loaded) && loaded.length > 0) cslStyles = loaded;
+  } catch {
+    cslStyles = fallbackCsl;
+  }
   const info = await promptModal.promptNewProject({
     presets: state.presets,
     defaultPresetId: state.selectedPresetId || "taschenbuch",
+    cslStyles,
   });
   if (!info) return;
   const dir = await pickNewProjectDir();
   if (!dir) return;
   try {
-    const project = await createProjectFolder(dir, info.title, info.author, info.template || "roman", info.defaultPreset);
+    let project = await createProjectFolder(dir, info.title, info.author, info.template || "roman", info.defaultPreset);
+    if (info.csl && info.csl !== project.bibliography?.csl) {
+      project = await saveProjectSettings({
+        manifestPath: project.manifest_path,
+        bibliography: {
+          file: project.bibliography?.file || "literatur.bib",
+          csl: info.csl,
+          mode: project.bibliography?.mode || "global",
+        },
+      });
+    }
     state.project = project;
+    syncProjectBookForms(state.project);
+    await refreshCslStylesSelect(state.project.root_dir);
     if (project.chapters.length > 0) {
       await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
     } else {
       renderChapterList();
     }
     notesDrawer?.refresh();
+    taxoDrawer?.refresh();
+    sourcesDrawer?.refresh();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title);
     showToast(`Projekt angelegt: ${project.meta.title}`);
   } catch (err) {
     showToast(`Projekt konnte nicht angelegt werden: ${err}`, true);
   }
+}
+
+function syncCslSelectValue(el, csl) {
+  if (!el || !csl) return;
+  if (![...el.options].some((o) => o.value === csl)) {
+    const opt = document.createElement("option");
+    opt.value = csl;
+    opt.textContent = csl;
+    el.append(opt);
+  }
+  el.value = csl;
 }
 
 async function syncProjectBookForms(project) {
@@ -1744,23 +1815,22 @@ async function syncProjectBookForms(project) {
     if (bf && project.bibliography.file) bf.value = project.bibliography.file;
     const bm = document.getElementById("opt-bib-mode");
     if (bm && project.bibliography.mode) bm.value = project.bibliography.mode;
-    const bc = document.getElementById("opt-bib-csl");
-    if (bc && project.bibliography.csl) {
-      if (![...bc.options].some((o) => o.value === project.bibliography.csl)) {
-        const opt = document.createElement("option");
-        opt.value = project.bibliography.csl;
-        opt.textContent = project.bibliography.csl;
-        bc.append(opt);
-      }
-      bc.value = project.bibliography.csl;
+    if (project.bibliography.csl) {
+      syncCslSelectValue(document.getElementById("opt-bib-csl"), project.bibliography.csl);
+      syncCslSelectValue(document.getElementById("project-csl-select"), project.bibliography.csl);
     }
   }
 }
 
 async function refreshCslStylesSelect(projectDir = null) {
-  const sel = document.getElementById("opt-bib-csl");
-  if (!sel) return;
+  const selects = [
+    document.getElementById("opt-bib-csl"),
+    document.getElementById("project-csl-select"),
+  ].filter(Boolean);
+  if (selects.length === 0) return;
   const fallback = [
+    "stadtarchiv.csl",
+    "stadtarchiv_lang.csl",
     "din-1505-2.csl",
     "apa.csl",
     "chicago-author-date.csl",
@@ -1777,15 +1847,20 @@ async function refreshCslStylesSelect(projectDir = null) {
       styles = fallback;
     }
   }
-  const prev = sel.value || state.project?.bibliography?.csl || "din-1505-2.csl";
-  sel.innerHTML = "";
-  for (const s of styles) {
-    const opt = document.createElement("option");
-    opt.value = s;
-    opt.textContent = s;
-    sel.append(opt);
+  const prev =
+    state.project?.bibliography?.csl ||
+    selects[0].value ||
+    "din-1505-2.csl";
+  for (const sel of selects) {
+    sel.innerHTML = "";
+    for (const s of styles) {
+      const opt = document.createElement("option");
+      opt.value = s;
+      opt.textContent = s;
+      sel.append(opt);
+    }
+    if (prev) syncCslSelectValue(sel, prev);
   }
-  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
 }
 
 async function updateProjectFootnoteOffset() {
@@ -2193,6 +2268,8 @@ async function handlePersistLayoutSettings() {
         footnotes,
         bibliography,
       });
+      syncCslSelectValue(document.getElementById("project-csl-select"), bibliography.csl);
+      sourcesDrawer?.refresh();
       updateProjectFootnoteOffset();
       showToast("Layout-, Fußnoten- & Literatur-Einstellungen in projekt.toml gespeichert.");
     } catch (err) {
@@ -2292,27 +2369,239 @@ async function fetchPreviewData({ scope, correctionMode }) {
   });
 }
 
+function formatBytesHuman(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
+function setExportDrawerTab(tabId) {
+  document.querySelectorAll("[data-exp-tab]").forEach((btn) => {
+    const active = btn.dataset.expTab === tabId;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  for (const id of ["export", "import", "preflight"]) {
+    const pane = document.getElementById(`exp-pane-${id}`);
+    if (pane) pane.hidden = id !== tabId;
+  }
+  if (tabId === "preflight" && state.project?.manifest_path) {
+    preflightPane?.render();
+  }
+}
+
+function updateExportControlsUi() {
+  const fmt = document.getElementById("export-format")?.value || "pdf";
+  const scope = state.project ? document.getElementById("export-scope")?.value || "project" : "current";
+  const gsProf = document.getElementById("opt-gs-profile")?.value || "standard";
+  const pdfOpts = document.getElementById("export-pdf-opts");
+  const pandocOpts = document.getElementById("export-pandoc-opts");
+  const pdfxBox = document.getElementById("opt-pdfx-box");
+  const expBtn = document.getElementById("btn-export-pdf");
+
+  if (pdfOpts) pdfOpts.hidden = fmt !== "pdf";
+  if (pandocOpts) pandocOpts.hidden = fmt === "pdf" || fmt !== "docx";
+  if (pdfxBox) pdfxBox.hidden = !(fmt === "pdf" && (gsProf === "pdfx3" || gsProf === "pdfx4"));
+
+  const gsSel = document.getElementById("opt-gs-profile");
+  if (gsSel) {
+    const hasGs = Boolean(externalToolsStatus.ghostscript?.found);
+    for (const opt of gsSel.options) {
+      opt.disabled = opt.value !== "standard" && !hasGs;
+    }
+    if (!hasGs && gsSel.value !== "standard") gsSel.value = "standard";
+  }
+
+  const fmtSel = document.getElementById("export-format");
+  if (fmtSel) {
+    const hasPandoc = Boolean(externalToolsStatus.pandoc?.found);
+    for (const opt of fmtSel.options) {
+      opt.disabled = opt.value !== "pdf" && !hasPandoc;
+    }
+    if (!hasPandoc && fmtSel.value !== "pdf") fmtSel.value = "pdf";
+  }
+
+  if (expBtn && !expBtn.disabled) {
+    const fmtLabel = fmt.toUpperCase();
+    expBtn.textContent =
+      scope === "chapters_batch"
+        ? `Kapitelweise als ${fmtLabel} exportieren…`
+        : `Als ${fmtLabel} exportieren…`;
+  }
+}
+
+async function refreshExternalToolsAndIcc() {
+  if (!isTauriRuntime()) return;
+  try {
+    const [status, savedTools, iccs] = await Promise.all([
+      detectExternalTools(),
+      getToolsSettings(),
+      listIccProfiles(state.project?.root_dir || null),
+    ]);
+    externalToolsStatus = status;
+
+    const gsBadge = document.getElementById("tool-badge-gs");
+    if (gsBadge) {
+      gsBadge.classList.toggle("is-ok", status.ghostscript.found);
+      gsBadge.classList.toggle("is-missing", !status.ghostscript.found);
+      gsBadge.textContent = status.ghostscript.found
+        ? `GS ${status.ghostscript.version || "OK"}`
+        : "GS: fehlt";
+      gsBadge.title = status.ghostscript.found
+        ? `Ghostscript gefunden (${status.ghostscript.path})`
+        : "Optional: Ghostscript für /ebook, PDF/X & PDF/A";
+    }
+    const pBadge = document.getElementById("tool-badge-pandoc");
+    if (pBadge) {
+      pBadge.classList.toggle("is-ok", status.pandoc.found);
+      pBadge.classList.toggle("is-missing", !status.pandoc.found);
+      pBadge.textContent = status.pandoc.found
+        ? `Pandoc ${status.pandoc.version || "OK"}`
+        : "Pandoc: fehlt";
+      pBadge.title = status.pandoc.found
+        ? `Pandoc gefunden (${status.pandoc.path})`
+        : "Optional: Pandoc für DOCX/EPUB/ODT/HTML";
+    }
+    const gsInput = document.getElementById("tool-path-gs");
+    if (gsInput && !gsInput.matches(":focus")) gsInput.value = savedTools.ghostscript_path || "";
+    const pInput = document.getElementById("tool-path-pandoc");
+    if (pInput && !pInput.matches(":focus")) pInput.value = savedTools.pandoc_path || "";
+
+    const iccSel = document.getElementById("opt-icc-profile");
+    if (iccSel) {
+      const prev = iccSel.value;
+      iccSel.innerHTML = '<option value="">(Standard / keines installiert)</option>';
+      for (const icc of iccs || []) {
+        const opt = document.createElement("option");
+        opt.value = icc.path;
+        opt.textContent = `${icc.name} (${icc.source === "project" ? "Projekt" : "Nutzer"})`;
+        iccSel.append(opt);
+      }
+      if (prev && [...iccSel.options].some((o) => o.value === prev)) iccSel.value = prev;
+    }
+    updateExportControlsUi();
+  } catch {
+    // optional
+  }
+}
+
+async function handleImportDocument() {
+  if (!isTauriRuntime()) {
+    showToast("Dokument-Import ist nur in der Desktop-App verfügbar.", true);
+    return;
+  }
+  const sourcePath = await pickImportFile();
+  if (!sourcePath) return;
+  const targetMode = document.getElementById("import-target-mode")?.value || "project_chapter";
+  const projDir = targetMode === "project_chapter" && state.project?.root_dir ? state.project.root_dir : null;
+  try {
+    const res = await importExternalDocument(sourcePath, projDir);
+    const stem = sourcePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || "Import";
+    if (targetMode === "project_chapter" && state.project?.manifest_path) {
+      const updated = await addChapter(state.project.manifest_path, stem);
+      state.project = updated;
+      renderChapterList();
+      const added = updated.chapters[updated.chapters.length - 1];
+      if (added) {
+        await saveManuscriptFile(added.path, res.typst_content);
+        await handleOpenSpecificFile(added.path, { checkDirty: false });
+      }
+    } else {
+      if (!(await confirmDiscardOrSave())) return;
+      state.filePath = null;
+      state.fileDir = null;
+      state.fileName = `${stem}.typ`;
+      state.dirty = true;
+      setEditorDocument(res.typst_content);
+      updateDocIndicator();
+    }
+    const imgNote = res.extracted_images?.length ? ` · ${res.extracted_images.length} Bild(er)` : "";
+    showToast(`Importiert (${res.source_format}${res.used_pandoc ? ", Pandoc" : ""}${imgNote}).`);
+    importAssistantModal?.open();
+  } catch (err) {
+    showToast(`Import fehlgeschlagen: ${err}`, true);
+  }
+}
+
 async function handleExportPdf() {
   if (!isTauriRuntime()) {
-    showToast("PDF-Export ist nur in der Desktop-App (Tauri) verfügbar.", true);
+    showToast("Export ist nur in der Desktop-App (Tauri) verfügbar.", true);
     return;
   }
 
+  const format = document.getElementById("export-format")?.value || "pdf";
+  const includeFrontmatter = document.getElementById("opt-include-frontmatter")?.checked !== false;
+  const scope = state.project ? document.getElementById("export-scope").value : "current";
+  const gsProfile = document.getElementById("opt-gs-profile")?.value || "standard";
+  const iccProfilePath = document.getElementById("opt-icc-profile")?.value || null;
+  const proofMode = document.getElementById("opt-proof-mode")?.value === "proof";
   const preset = getSelectedPreset();
+
+  const btn = document.getElementById("btn-export-pdf");
+  const baseName =
+    scope === "project" && state.project?.meta.title
+      ? state.project.meta.title.replace(/[^\p{L}\p{N}_-]+/gu, "_")
+      : state.fileName.replace(/\.typ$/i, "");
+
+  // Pandoc-Export (DOCX / EPUB / ODT / HTML)
+  if (format !== "pdf") {
+    let outputPath = "";
+    let batchDir = null;
+    if (scope === "chapters_batch") {
+      batchDir = await pickBatchDir();
+      if (!batchDir) return;
+      outputPath = batchDir;
+    } else {
+      outputPath = await pickSaveFormat(`${baseName}.${format}`, format);
+      if (!outputPath) return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Exportiere…";
+    try {
+      const res = await exportPandoc({
+        format,
+        scope,
+        output_path: outputPath,
+        batch_dir: batchDir,
+        project_path: state.project?.manifest_path || null,
+        file_path: state.filePath || null,
+        content: editorView?.state.doc.toString() || "",
+        include_frontmatter: includeFrontmatter,
+        proof_mode: proofMode,
+        reference_doc: document.getElementById("opt-ref-doc")?.value?.trim() || null,
+        cover_image: null,
+      });
+      const label =
+        scope === "chapters_batch"
+          ? `${res.output_files.length} ${format.toUpperCase()}-Datei(en) erstellt.`
+          : `${format.toUpperCase()} erstellt (${formatBytesHuman(res.output_bytes)}).`;
+      showToast(label);
+    } catch (err) {
+      showToast(`Export fehlgeschlagen: ${err}`, true);
+    } finally {
+      btn.disabled = false;
+      updateExportControlsUi();
+    }
+    return;
+  }
+
   if (!preset) {
     showToast("Kein Layout-Preset ausgewählt.", true);
     return;
   }
 
-  const scope = state.project ? document.getElementById("export-scope").value : "current";
-  const baseName =
-    scope === "project" && state.project?.meta.title
-      ? state.project.meta.title.replace(/[^\p{L}\p{N}_-]+/gu, "_")
-      : state.fileName.replace(/\.typ$/i, "");
-  const outputPdf = await pickSavePdf(`${baseName}_${preset.id}.pdf`);
-  if (!outputPdf) return;
+  let outputPdf = "";
+  let batchDir = null;
+  if (scope === "chapters_batch") {
+    batchDir = await pickBatchDir();
+    if (!batchDir) return;
+    outputPdf = batchDir;
+  } else {
+    outputPdf = await pickSavePdf(`${baseName}_${preset.id}.pdf`);
+    if (!outputPdf) return;
+  }
 
-  const btn = document.getElementById("btn-export-pdf");
   btn.disabled = true;
   btn.textContent = "Exportiere…";
 
@@ -2331,7 +2620,7 @@ async function handleExportPdf() {
         file: ch.file,
         content: ch.content,
       }));
-    } else {
+    } else if (scope === "current") {
       jobChapters = [
         {
           title: state.fileName.replace(/\.typ$/i, ""),
@@ -2341,20 +2630,23 @@ async function handleExportPdf() {
       ];
     }
 
-    const job = await pluginHost.runBeforeCompile({
-      scope,
-      presetId: preset.id,
-      chapters: jobChapters,
-      assets: {},
-      overrides,
-    });
+    const job =
+      scope === "chapters_batch"
+        ? { chapters: [], assets: {}, overrides }
+        : await pluginHost.runBeforeCompile({
+            scope: scope === "project" ? "project" : "current",
+            presetId: preset.id,
+            chapters: jobChapters,
+            assets: {},
+            overrides,
+          });
 
     const hasAssets = job.assets && Object.keys(job.assets).length > 0;
     const request = {
       preset_id: preset.id,
       output_pdf: outputPdf,
       scope,
-      project_path: scope === "project" ? state.project?.manifest_path : null,
+      project_path: state.project?.manifest_path || null,
       file_path: scope === "current" ? state.filePath : null,
       content: scope === "current" ? job.chapters[0]?.content ?? "" : null,
       staged_chapters: hasAssets
@@ -2362,24 +2654,40 @@ async function handleExportPdf() {
         : null,
       generated_assets: hasAssets ? job.assets : null,
       overrides: job.overrides || overrides,
+      include_frontmatter: includeFrontmatter,
+      batch_dir: batchDir,
+      gs_profile: gsProfile,
+      icc_profile_path: iccProfilePath,
     };
 
     const res = await exportPdf(request);
-    const outName = res.output_pdf.split(/[\\/]/).pop() || res.output_pdf;
-    if (res.warnings && res.warnings.length > 0) {
-      showToast(`PDF erstellt (${outName}) — ${res.warnings.length} Hinweis(e).`);
+    if (scope === "chapters_batch") {
+      const savings =
+        gsProfile !== "standard" && res.input_bytes && res.output_bytes
+          ? ` — ${formatBytesHuman(res.output_bytes)} (vorher ${formatBytesHuman(res.input_bytes)})`
+          : "";
+      showToast(`${res.output_files.length} Kapitel-PDFs erstellt${savings}.`);
     } else {
-      showToast(`PDF erstellt: ${outName}`);
-    }
-    const openAfter = document.getElementById("opt-open-after-export")?.checked;
-    if (openAfter && res.output_pdf) {
-      openExportedPdf(res.output_pdf).catch(() => {});
+      const outName = res.output_pdf.split(/[\\/]/).pop() || res.output_pdf;
+      const savings =
+        gsProfile !== "standard" && res.input_bytes && res.output_bytes
+          ? `: ${formatBytesHuman(res.output_bytes)} (vorher ${formatBytesHuman(res.input_bytes)})`
+          : `: ${outName}`;
+      if (res.warnings && res.warnings.length > 0) {
+        showToast(`PDF erstellt${savings} — ${res.warnings.length} Hinweis(e).`);
+      } else {
+        showToast(`PDF erstellt${savings}`);
+      }
+      const openAfter = document.getElementById("opt-open-after-export")?.checked;
+      if (openAfter && res.output_pdf) {
+        openExportedPdf(res.output_pdf).catch(() => {});
+      }
     }
   } catch (err) {
     showToast(`Export fehlgeschlagen: ${err}`, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Als PDF exportieren…";
+    updateExportControlsUi();
   }
 }
 
@@ -2506,6 +2814,11 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.insertSoftHyphen", title: "Bedingten Trenner einfügen", shortcut: "Mod--", run: () => insertAtCursor(editorView, getTypographyChars().softHyphen) });
   pluginHost.registerCoreCommand({ id: "core.toggleInvisibleChars", title: "Unsichtbare Typografie-Zeichen ein-/ausblenden", run: toggleInvisibleChars });
   pluginHost.registerCoreCommand({ id: "core.exportPdf", title: "Als PDF exportieren…", run: handleExportPdf });
+  pluginHost.registerCoreCommand({ id: "core.importDocument", title: "Dokument importieren (.docx/.odt/.html/.md/.dj)…", run: handleImportDocument });
+  pluginHost.registerCoreCommand({ id: "core.openImportAssistant", title: "Import-Struktur-Assistent öffnen…", run: () => importAssistantModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.runPreflight", title: "Druck-Preflight starten", run: () => { drawers.open("export"); setExportDrawerTab("preflight"); preflightPane?.run(); } });
+  pluginHost.registerCoreCommand({ id: "core.createPrintPackage", title: "Druckpaket verpacken (.zip)…", run: () => preflightPane?.packageProject() });
+  pluginHost.registerCoreCommand({ id: "core.openEditorialDiff", title: "Redaktions-Diff öffnen…", run: () => diffModal?.open() });
   pluginHost.registerCoreCommand({ id: "core.toggleFocus", title: "Fokus-Modus umschalten", shortcut: "F8", run: toggleFocusMode });
   pluginHost.registerCoreCommand({ id: "core.toggleTypewriter", title: "Schreibmaschinen-Modus (Zeile zentrieren)", shortcut: "F9", run: toggleTypewriterMode });
   pluginHost.registerCoreCommand({ id: "core.toggleAtmosphere", title: "Atmosphäre-Effekte (Ton & Mechanik) ein/aus", shortcut: "Mod-Alt-A", run: toggleMasterAtmosphere });
@@ -3046,10 +3359,14 @@ async function init() {
       try {
         state.project = await saveProjectSettings({
           manifestPath: state.project.manifest_path,
-          bibliography: { csl },
+          bibliography: {
+            file: state.project.bibliography?.file || "literatur.bib",
+            csl,
+            mode: state.project.bibliography?.mode || "global",
+          },
         });
-        const sel = document.getElementById("proj-bib-csl");
-        if (sel) sel.value = csl;
+        syncCslSelectValue(document.getElementById("opt-bib-csl"), csl);
+        syncCslSelectValue(document.getElementById("project-csl-select"), csl);
         showToast(`Zitierstil gesetzt: ${csl}`);
       } catch (err) {
         showToast(`Zitierstil konnte nicht gespeichert werden: ${err}`, true);
@@ -3349,6 +3666,25 @@ async function init() {
     });
   }
   refreshCslStylesSelect(null);
+  document.getElementById("project-csl-select")?.addEventListener("change", async (e) => {
+    const csl = e.target.value;
+    if (!csl || !state.project?.manifest_path || !isTauriRuntime()) return;
+    try {
+      state.project = await saveProjectSettings({
+        manifestPath: state.project.manifest_path,
+        bibliography: {
+          file: state.project.bibliography?.file || "literatur.bib",
+          csl,
+          mode: state.project.bibliography?.mode || "global",
+        },
+      });
+      syncCslSelectValue(document.getElementById("opt-bib-csl"), csl);
+      sourcesDrawer?.refresh();
+      showToast(`Zitierstil gespeichert: ${csl}`);
+    } catch (err) {
+      showToast(`Zitierstil konnte nicht gespeichert werden: ${err}`, true);
+    }
+  });
   document.getElementById("btn-save-file").addEventListener("click", () => handleSaveFile());
   document.getElementById("btn-open-file").addEventListener("click", handleOpenFile);
   document.getElementById("btn-open-project").addEventListener("click", handleOpenProject);
@@ -3365,6 +3701,106 @@ async function init() {
     previewOverlay?.open({ mode: "single", scope: "chapter" });
   });
   document.getElementById("btn-export-pdf").addEventListener("click", handleExportPdf);
+
+  // Spec 017: Export-Drawer-Tabs, Werkzeugpfade, Import, Preflight & Redaktions-Diff
+  document.querySelectorAll("[data-exp-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setExportDrawerTab(btn.dataset.expTab));
+  });
+  document.getElementById("export-format")?.addEventListener("change", updateExportControlsUi);
+  document.getElementById("export-scope")?.addEventListener("change", updateExportControlsUi);
+  document.getElementById("opt-gs-profile")?.addEventListener("change", updateExportControlsUi);
+  document.getElementById("btn-toggle-tool-paths")?.addEventListener("click", () => {
+    const box = document.getElementById("tool-paths-box");
+    if (box) box.hidden = !box.hidden;
+  });
+  document.getElementById("btn-save-tool-paths")?.addEventListener("click", async () => {
+    try {
+      const gs = document.getElementById("tool-path-gs")?.value?.trim() || "";
+      const pd = document.getElementById("tool-path-pandoc")?.value?.trim() || "";
+      await saveToolsSettings({ ghostscript_path: gs, pandoc_path: pd });
+      await refreshExternalToolsAndIcc();
+      showToast("Werkzeugpfade geprüft und gespeichert.");
+    } catch (err) {
+      showToast(`Speichern fehlgeschlagen: ${err}`, true);
+    }
+  });
+  document.getElementById("btn-pick-ref-doc")?.addEventListener("click", async () => {
+    const p = await pickReferenceDoc();
+    const inp = document.getElementById("opt-ref-doc");
+    if (p && inp) inp.value = p;
+  });
+  document.getElementById("btn-import-doc")?.addEventListener("click", handleImportDocument);
+  document.getElementById("btn-open-import-assistant")?.addEventListener("click", () => importAssistantModal?.open());
+  document.getElementById("btn-open-diff")?.addEventListener("click", () => diffModal?.open());
+
+  preflightPane = setupPreflightPane({
+    isTauriRuntime,
+    getProject: () => state.project,
+    getPresetId: () => state.selectedPresetId || "artikel_a4",
+    getOverrides: () => collectLayoutOverridesFromForm(),
+    getActiveFile: () => state.filePath,
+    getActiveContent: () => editorView?.state.doc.toString() ?? "",
+    getExportOptions: () => ({
+      includeFrontmatter: document.getElementById("opt-include-frontmatter")?.checked !== false,
+      gsProfile: document.getElementById("opt-gs-profile")?.value || "standard",
+      iccProfilePath: document.getElementById("opt-icc-profile")?.value || null,
+    }),
+    runPreflightFn: runProjectPreflight,
+    createPrintPackageFn: createPrintPackage,
+    pickSaveZip,
+    promptModal,
+    onJumpToFinding: async (finding) => {
+      if (!finding?.file || !state.project?.root_dir) return;
+      const sep = state.project.root_dir.includes("\\") ? "\\" : "/";
+      const cleanRel = String(finding.file).replace(/^[/\\]+/, "").replace(/\\/g, "/");
+      const absPath = cleanRel.includes(":") ? finding.file : `${state.project.root_dir}${sep}${cleanRel.replace(/\//g, sep)}`;
+      if (absPath.toLowerCase() !== (state.filePath || "").toLowerCase()) {
+        await handleOpenSpecificFile(absPath, { checkDirty: true });
+      }
+      if (editorView && finding.line) {
+        const lineNo = Math.max(1, Math.min(editorView.state.doc.lines, finding.line));
+        const lineObj = editorView.state.doc.line(lineNo);
+        editorView.dispatch({ selection: { anchor: lineObj.from }, scrollIntoView: true });
+        editorView.focus();
+      }
+    },
+    notify: showToast,
+  });
+
+  importAssistantModal = setupImportAssistantModal({
+    getDocumentText: () => editorView?.state.doc.toString() || "",
+    applyDocumentText: (nextText) => {
+      if (!editorView) return;
+      editorView.dispatch({
+        changes: { from: 0, to: editorView.state.doc.length, insert: nextText },
+      });
+      editorView.focus();
+    },
+    analyzeImportTextFn: analyzeImportText,
+    fixImportTextFn: fixImportText,
+    openBibAssistant: () => bibAssistantModal?.open(),
+    notify: showToast,
+  });
+
+  diffModal = setupDiffModal({
+    isTauriRuntime,
+    getProject: () => state.project,
+    getActiveFile: () => state.filePath,
+    getDocumentText: () => editorView?.state.doc.toString() || "",
+    applyDocumentText: (nextText) => {
+      if (!editorView) return;
+      editorView.dispatch({
+        changes: { from: 0, to: editorView.state.doc.length, insert: nextText },
+      });
+      editorView.focus();
+    },
+    listSnapshotsFn: listSnapshots,
+    computeDiffSnapshotFn: computeDiffAgainstSnapshot,
+    computeDiffFileFn: computeDiffAgainstFile,
+    applyDiffMarksFn: applyDiffMarks,
+    pickDiffFile,
+    notify: showToast,
+  });
   document.getElementById("btn-open-palette").addEventListener("click", () => palette.open());
   document.getElementById("btn-reload-plugins").addEventListener("click", async () => {
     await reloadPlugins();
@@ -3479,7 +3915,7 @@ async function init() {
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();
-    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), sourcesDrawer.refresh(), lektoratDrawer.init()]);
+    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), sourcesDrawer.refresh(), lektoratDrawer.init(), refreshExternalToolsAndIcc()]);
     lektoratDrawer.refreshDocument();
 
     report("Bereit zum Schreiben", 1.0);

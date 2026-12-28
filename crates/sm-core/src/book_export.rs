@@ -21,6 +21,70 @@ use crate::resolver::ResourceResolver;
 
 pub const HYPHENATION_FILE_NAME: &str = "trennung.txt";
 pub const STAGED_BIB_DIR: &str = "__sm_bib__";
+pub const FRONTMATTER_BLOCK_TYPES: &[&str] = &[
+    "schmutztitel",
+    "titel",
+    "impressum",
+    "inhalt",
+    "infobox",
+    "autoren",
+];
+
+fn is_frontmatter_type(block_type: &str) -> bool {
+    FRONTMATTER_BLOCK_TYPES.contains(&block_type)
+}
+
+/// Erzeugt einen sauberen Stapel-Dateinamen wie `01_mueller.pdf`.
+pub fn sanitize_batch_filename(index: usize, title: &str, file: Option<&str>, ext: &str) -> String {
+    let base_raw = file
+        .and_then(|f| Path::new(f).file_stem())
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(title);
+    let mut slug = String::new();
+    let mut last_us = false;
+    for ch in base_raw.trim().chars() {
+        let mapped = match ch {
+            'ä' | 'Ä' => Some("ae"),
+            'ö' | 'Ö' => Some("oe"),
+            'ü' | 'Ü' => Some("ue"),
+            'ß' => Some("ss"),
+            c if c.is_ascii_alphanumeric() => {
+                slug.push(c.to_ascii_lowercase());
+                last_us = false;
+                None
+            }
+            _ => {
+                if !slug.is_empty() && !last_us {
+                    slug.push('_');
+                    last_us = true;
+                }
+                None
+            }
+        };
+        if let Some(m) = mapped {
+            slug.push_str(m);
+            last_us = false;
+        }
+    }
+    let clean_slug = slug.trim_matches('_');
+    let clean_slug = if clean_slug.is_empty() {
+        "kapitel"
+    } else {
+        clean_slug
+    };
+    let clean_ext = ext.trim_start_matches('.');
+    // Wenn der Dateistamm bereits mit Ziffern beginnt (z. B. `01_kapitel`), nicht doppelt nummerieren
+    let has_leading_digits = clean_slug
+        .split('_')
+        .next()
+        .is_some_and(|first| !first.is_empty() && first.bytes().all(|b| b.is_ascii_digit()));
+    if has_leading_digits {
+        format!("{clean_slug}.{clean_ext}")
+    } else {
+        format!("{:02}_{clean_slug}.{clean_ext}", index + 1)
+    }
+}
 
 /// Ein deduplizierter, alphabetisch sortierter Eintrag für das automatische Autorenverzeichnis.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -371,6 +435,35 @@ fn fallback_archived_style(csl_name: &str) -> ArchivedStyle {
         "ieee" => ArchivedStyle::InstituteOfElectricalAndElectronicsEngineers,
         _ => ArchivedStyle::ChicagoAuthorDate,
     }
+}
+
+/// Ergänzt in der temporären Staging-Kopie einer `.csl`-Datei einen Platzhalter (`&#xE000;`)
+/// als Fallback für `first-reference-note-number`, da Typst diesen Wert derzeit nicht an
+/// hayagriva übergibt. `universal.typ` ersetzt `\u{E000}` per `query(selector(cite))`
+/// durch die echte Fußnotennummer des Erstbelegs.
+pub fn inject_first_note_number_fallback(csl_bytes: &[u8]) -> Vec<u8> {
+    let Ok(xml) = std::str::from_utf8(csl_bytes) else {
+        return csl_bytes.to_vec();
+    };
+    if !xml.contains("first-reference-note-number") {
+        return csl_bytes.to_vec();
+    }
+    let re = Regex::new(r#"<text\b[^>]*variable="first-reference-note-number"[^>]*/>"#)
+        .expect("valid regex");
+    if !re.is_match(xml) {
+        return csl_bytes.to_vec();
+    }
+    let replaced = re.replace_all(xml, |caps: &regex::Captures| {
+        let orig = &caps[0];
+        let fallback = orig.replace(
+            r#"variable="first-reference-note-number""#,
+            r#"value="&#xE000;""#,
+        );
+        format!(
+            "<choose><if variable=\"first-reference-note-number\">{orig}</if><else>{fallback}</else></choose>"
+        )
+    });
+    replaced.into_owned().into_bytes()
 }
 
 /// Löst eine CSL-Datei über Projektordner → `ResourceResolver` (Projekt / `<data_dir>/csl` / `assets/csl`)
@@ -830,16 +923,23 @@ fn collect_taxo_directory_entries(
     out
 }
 
-/// Bereitet den gesamten Buch-Bauplan eines Projekts für `compile_staged` vor:
-/// - Filtert `include_in_export == true`
-/// - Wendet `trennung.txt` auf Prosa-Spans an
-/// - Staged `.bib` / `.csl` und generiert kapitelweise Literaturverzeichnisse per `hayagriva`
-/// - Erzeugt `book_plan_json` inkl. sortiertem, dedupliziertem Autorenverzeichnis
+/// Bereitet den gesamten Buch-Bauplan eines Projekts für `compile_staged` vor (inkl. Titelei).
 pub fn prepare_book_export(
     loaded: &LoadedProject,
     resolver: &ResourceResolver,
     preprocessed_chapters: &HashMap<String, String>,
     effective_lang: &str,
+) -> Result<PreparedBookExport, CoreError> {
+    prepare_book_export_with_options(loaded, resolver, preprocessed_chapters, effective_lang, true)
+}
+
+/// Bereitet den Buch-Bauplan wahlweise mit oder ohne führende Titelei vor (Spec 017).
+pub fn prepare_book_export_with_options(
+    loaded: &LoadedProject,
+    resolver: &ResourceResolver,
+    preprocessed_chapters: &HashMap<String, String>,
+    effective_lang: &str,
+    include_frontmatter: bool,
 ) -> Result<PreparedBookExport, CoreError> {
     let effective_book = loaded.manifest.effective_book();
     let exceptions = load_hyphenation_exceptions(&loaded.root_dir)?;
@@ -901,7 +1001,7 @@ pub fn prepare_book_export(
             path: csl_path.clone(),
             source,
         })?;
-        extra_assets.insert(rel_csl.clone(), bytes);
+        extra_assets.insert(rel_csl.clone(), inject_first_note_number_fallback(&bytes));
         format!("/{rel_csl}")
     } else {
         style_label
@@ -909,10 +1009,16 @@ pub fn prepare_book_export(
 
     let authors_index = build_authors_index(&effective_book);
     let mut has_visible_lit = false;
+    let mut seen_first_chapter = false;
     let mut plan_blocks = Vec::new();
 
     for (idx, blk) in effective_book.iter().enumerate() {
         if !blk.include_in_export {
+            continue;
+        }
+        if blk.block_type == "chapter" {
+            seen_first_chapter = true;
+        } else if !include_frontmatter && !seen_first_chapter && is_frontmatter_type(&blk.block_type) {
             continue;
         }
         if blk.block_type == "literatur" {
@@ -1136,7 +1242,7 @@ pub fn prepare_chapter_preview(
             path: csl_path.clone(),
             source,
         })?;
-        extra_assets.insert(rel_csl.clone(), bytes);
+        extra_assets.insert(rel_csl.clone(), inject_first_note_number_fallback(&bytes));
         format!("/{rel_csl}")
     } else {
         style_label
@@ -1219,4 +1325,75 @@ pub fn prepare_chapter_preview(
         book_plan_json,
         warnings,
     })
+}
+
+/// Bereitet ein einzelnes Kapitel für den Export vor — wahlweise mit führender Titelei (Spec 017).
+pub fn prepare_single_chapter_export(
+    loaded: &LoadedProject,
+    resolver: &ResourceResolver,
+    active_rel_file: &str,
+    live_content_opt: Option<&str>,
+    effective_lang: &str,
+    include_frontmatter: bool,
+) -> Result<PreparedBookExport, CoreError> {
+    if !include_frontmatter {
+        let live_owned;
+        let content = match live_content_opt {
+            Some(c) => c,
+            None => {
+                let abs = loaded.resolve_project_file(active_rel_file)?;
+                live_owned = read_manuscript(&abs)?;
+                &live_owned
+            }
+        };
+        return prepare_chapter_preview(loaded, resolver, active_rel_file, content, effective_lang);
+    }
+
+    let target_norm = active_rel_file
+        .trim()
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .to_ascii_lowercase();
+
+    let mut cloned = loaded.clone();
+    let mut seen_first_chapter = false;
+    let mut found = false;
+    let mut new_book = cloned.manifest.effective_book();
+    for blk in &mut new_book {
+        if blk.block_type == "chapter" {
+            seen_first_chapter = true;
+            let matches = blk.file.as_deref().is_some_and(|f| {
+                f.trim()
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .to_ascii_lowercase()
+                    == target_norm
+            });
+            blk.include_in_export = matches;
+            if matches {
+                found = true;
+            }
+        } else if !seen_first_chapter && is_frontmatter_type(&blk.block_type) {
+            // Führende Titelei wie im Buch-Bauplan beibehalten
+        } else {
+            blk.include_in_export = false;
+        }
+    }
+    if !found {
+        return Err(CoreError::InvalidPath(format!(
+            "Kapitel '{active_rel_file}' nicht im Buch-Bauplan gefunden."
+        )));
+    }
+    cloned.manifest.book = new_book;
+
+    let mut preprocessed = HashMap::new();
+    if let Some(live) = live_content_opt {
+        let rel_clean = active_rel_file
+            .trim()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_string();
+        preprocessed.insert(rel_clean, live.to_string());
+    }
+    prepare_book_export_with_options(&cloned, resolver, &preprocessed, effective_lang, true)
 }

@@ -1,6 +1,6 @@
 # Spec 017: Export, Druckvorstufe, Preflight, „Verpacken“ & Redaktions-Diff
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 006 (linker Import-&-Export-Drawer), Spec 010 (Ressourcen-Downloader, `archive.rs`), Spec 011 (Korrekturmarkierungen), Spec 013 (Buch-Bauplan), Spec 015 (`bib_hygiene.rs`, Quellen-Assistent), Spec 016 (`#vollbild`/Vakat/Zweispaltigkeit)  
 **Ziel:** Vollständiger Ausbau des **linken Import-&-Export-Drawers** um flexible Export-Umfänge, optionale Ghostscript-Druckvorstufe (`/ebook`, PDF/X-3/4, PDF/A-2b), optionalen Pandoc-Export (DOCX, EPUB, ODT, HTML), Dokument-Import samt Struktur-Assistent, einen **einzigen zentralen Druck-Preflight** (`preflight.rs`) samt **„Verpacken“** (`.zip` via `archive.rs`) sowie einen **Redaktions-Diff** (`similar`).
 

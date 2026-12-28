@@ -220,11 +220,22 @@ pub struct ExportPdfRequest {
     pub generated_assets: Option<HashMap<String, String>>,
     #[serde(default)]
     pub overrides: ExportOverrides,
+    #[serde(default)]
+    pub include_frontmatter: Option<bool>,
+    #[serde(default)]
+    pub batch_dir: Option<String>,
+    #[serde(default)]
+    pub gs_profile: Option<String>,
+    #[serde(default)]
+    pub icc_profile_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportPdfResponse {
     pub output_pdf: String,
+    pub output_files: Vec<String>,
+    pub input_bytes: Option<u64>,
+    pub output_bytes: Option<u64>,
     pub warnings: Vec<String>,
 }
 
@@ -2029,10 +2040,33 @@ pub fn export_pdf(
         .ok_or_else(|| format!("Preset '{}' nicht gefunden.", request.preset_id))?;
 
     let mut overrides = request.overrides;
+    let include_frontmatter = request.include_frontmatter.unwrap_or(true);
+    let gs_profile = sm_core::GhostscriptProfile::from_key(request.gs_profile.as_deref());
+    let gs_binary_opt = if gs_profile.requires_ghostscript() {
+        let data_dir = resolve_data_dir(&app)?;
+        let settings = load_settings(&data_dir.path).unwrap_or_default();
+        let status = sm_core::detect_ghostscript(Some(&settings.tools.ghostscript_path));
+        if !status.found {
+            return Err("Ghostscript wurde nicht gefunden. Bitte installieren oder in den Werkzeug-Einstellungen den Pfad angeben.".to_string());
+        }
+        status.path.map(PathBuf::from)
+    } else {
+        None
+    };
+    if gs_profile.is_pdfx() {
+        overrides.pure_black_text = Some(true);
+    }
+    let icc_path_opt = request
+        .icc_profile_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+
     let output_pdf = PathBuf::from(&request.output_pdf);
     let compiler = compiler.inner();
 
-    let source_root: Option<PathBuf> = if request.scope == "project" {
+    let source_root: Option<PathBuf> = if matches!(request.scope.as_str(), "project" | "chapters_batch") {
         request
             .project_path
             .as_deref()
@@ -2051,6 +2085,114 @@ pub fn export_pdf(
             .is_some_and(|a| !a.is_empty());
 
     let mut extra_warnings: Vec<String> = Vec::new();
+
+    let maybe_apply_gs = |target_pdf: &Path, title: &str| -> Result<(Option<u64>, Option<u64>), String> {
+        let Some(ref gs_bin) = gs_binary_opt else {
+            let sz = std::fs::metadata(target_pdf).ok().map(|m| m.len());
+            return Ok((sz, sz));
+        };
+        let gs_res = sm_core::run_ghostscript(
+            target_pdf,
+            target_pdf,
+            &sm_core::GhostscriptOptions {
+                profile: gs_profile,
+                icc_profile_path: icc_path_opt.clone(),
+                title: title.to_string(),
+                gs_binary: gs_bin.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        Ok((Some(gs_res.input_bytes), Some(gs_res.output_bytes)))
+    };
+
+    // Stapel-Export: jedes aktive Kapitel als eigene Datei
+    if request.scope == "chapters_batch" {
+        let proj_path = request
+            .project_path
+            .as_deref()
+            .ok_or_else(|| "Kein Projektpfad für den Stapel-Export angegeben.".to_string())?;
+        let batch_dir_str = request
+            .batch_dir
+            .as_deref()
+            .ok_or_else(|| "Kein Zielordner für den Stapel-Export angegeben.".to_string())?;
+        let batch_dir = PathBuf::from(batch_dir_str);
+        std::fs::create_dir_all(&batch_dir).map_err(|e| e.to_string())?;
+
+        let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
+        fill_project_meta_overrides(&mut overrides, &loaded);
+        let config = preset.to_effective_config(&overrides);
+        let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+        let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+        let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+
+        let pre_assets: HashMap<String, Vec<u8>> = request
+            .generated_assets
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(k, v)| (k, v.into_bytes()))
+            .collect();
+
+        let mut output_files = Vec::new();
+        let mut total_in = 0u64;
+        let mut total_out = 0u64;
+        let active_chapters: Vec<_> = loaded
+            .manifest
+            .effective_book()
+            .into_iter()
+            .filter(|b| b.include_in_export && b.block_type == "chapter" && b.file.is_some())
+            .collect();
+
+        if active_chapters.is_empty() {
+            return Err("Keine aktiven Kapitel im Projekt gefunden.".to_string());
+        }
+
+        for (idx, ch) in active_chapters.iter().enumerate() {
+            let rel = ch.file.as_deref().unwrap_or_default();
+            let prepared = sm_core::prepare_single_chapter_export(
+                &loaded,
+                &resolver,
+                rel,
+                None,
+                &config.typography.lang,
+                include_frontmatter,
+            )
+            .map_err(|e| e.to_string())?;
+            extra_warnings.extend(prepared.warnings);
+
+            let mut assets = pre_assets.clone();
+            assets.extend(prepared.extra_assets);
+
+            let fname = sm_core::sanitize_batch_filename(idx, &ch.title, ch.file.as_deref(), "pdf");
+            let target_pdf = batch_dir.join(&fname);
+            let c_res = compile_staged(
+                compiler,
+                &StagedCompileRequest {
+                    template_path: template_path.clone(),
+                    source_root: Some(loaded.root_dir.clone()),
+                    chapters: prepared.staged_files,
+                    generated_assets: assets,
+                    config_json: config_json.clone(),
+                    output_pdf: target_pdf.clone(),
+                    book_plan_json: Some(prepared.book_plan_json),
+                },
+            )
+            .map_err(|e| e.to_string())?;
+            extra_warnings.extend(c_res.warnings);
+            let (in_b, out_b) = maybe_apply_gs(&target_pdf, &ch.title)?;
+            total_in += in_b.unwrap_or(0);
+            total_out += out_b.unwrap_or(0);
+            output_files.push(target_pdf.to_string_lossy().into_owned());
+        }
+
+        let first = output_files.first().cloned().unwrap_or_default();
+        return Ok(ExportPdfResponse {
+            output_pdf: first,
+            output_files,
+            input_bytes: Some(total_in),
+            output_bytes: Some(total_out),
+            warnings: extra_warnings,
+        });
+    }
 
     let result = if request.scope == "project" {
         let proj_path = request
@@ -2071,8 +2213,14 @@ pub fn export_pdf(
 
         let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
         let resolver = build_resolver(&app, Some(&proj_dir_str))?;
-        let prepared = prepare_book_export(&loaded, &resolver, &preprocessed, &config.typography.lang)
-            .map_err(|e| e.to_string())?;
+        let prepared = sm_core::prepare_book_export_with_options(
+            &loaded,
+            &resolver,
+            &preprocessed,
+            &config.typography.lang,
+            include_frontmatter,
+        )
+        .map_err(|e| e.to_string())?;
         extra_warnings.extend(prepared.warnings);
 
         let mut generated_assets: HashMap<String, Vec<u8>> = request
@@ -2096,6 +2244,85 @@ pub fn export_pdf(
             },
         )
         .map_err(|e| e.to_string())?
+    } else if request.scope == "current" && request.project_path.is_some() && request.file_path.is_some() {
+        let proj_path = request.project_path.as_deref().unwrap();
+        let fp = request.file_path.as_deref().unwrap();
+        let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
+        fill_project_meta_overrides(&mut overrides, &loaded);
+        let config = preset.to_effective_config(&overrides);
+        let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+        let live_content = request
+            .staged_chapters
+            .as_ref()
+            .and_then(|l| l.first())
+            .map(|c| c.content.clone())
+            .or_else(|| request.content.clone());
+        let rel = to_typst_root_relative(&loaded.root_dir, Path::new(fp)).ok();
+        if let Some(rel_path) = rel {
+            let rel_clean = rel_path.trim_start_matches('/').replace('\\', "/");
+            let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+            let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+            if let Ok(prepared) = sm_core::prepare_single_chapter_export(
+                &loaded,
+                &resolver,
+                &rel_clean,
+                live_content.as_deref(),
+                &config.typography.lang,
+                include_frontmatter,
+            ) {
+                extra_warnings.extend(prepared.warnings);
+                let mut generated_assets: HashMap<String, Vec<u8>> = request
+                    .generated_assets
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(k, v)| (k, v.into_bytes()))
+                    .collect();
+                generated_assets.extend(prepared.extra_assets);
+                compile_staged(
+                    compiler,
+                    &StagedCompileRequest {
+                        template_path,
+                        source_root: Some(loaded.root_dir),
+                        chapters: prepared.staged_files,
+                        generated_assets,
+                        config_json,
+                        output_pdf,
+                        book_plan_json: Some(prepared.book_plan_json),
+                    },
+                )
+                .map_err(|e| e.to_string())?
+            } else {
+                let final_content = live_content.unwrap_or_default();
+                compile_staged(
+                    compiler,
+                    &StagedCompileRequest {
+                        template_path,
+                        source_root: Some(loaded.root_dir),
+                        chapters: vec![("manuscript.typ".to_string(), final_content)],
+                        generated_assets: HashMap::new(),
+                        config_json,
+                        output_pdf,
+                        book_plan_json: None,
+                    },
+                )
+                .map_err(|e| e.to_string())?
+            }
+        } else {
+            let final_content = live_content.unwrap_or_default();
+            compile_staged(
+                compiler,
+                &StagedCompileRequest {
+                    template_path,
+                    source_root: source_root,
+                    chapters: vec![("manuscript.typ".to_string(), final_content)],
+                    generated_assets: HashMap::new(),
+                    config_json,
+                    output_pdf,
+                    book_plan_json: None,
+                },
+            )
+            .map_err(|e| e.to_string())?
+        }
     } else if has_staged {
         let mut raw_content = request
             .staged_chapters
@@ -2184,9 +2411,16 @@ pub fn export_pdf(
             .map_err(|e| e.to_string())?
     };
 
+    let doc_title = overrides.title.as_deref().unwrap_or("Dokument");
+    let (input_bytes, output_bytes) = maybe_apply_gs(&result.output_pdf, doc_title)?;
+
     extra_warnings.extend(result.warnings);
+    let out_str = result.output_pdf.to_string_lossy().into_owned();
     Ok(ExportPdfResponse {
-        output_pdf: result.output_pdf.to_string_lossy().into_owned(),
+        output_pdf: out_str.clone(),
+        output_files: vec![out_str],
+        input_bytes,
+        output_bytes,
         warnings: extra_warnings,
     })
 }
@@ -2776,4 +3010,562 @@ pub fn bib_scan_footnote_matches(
     let existing = core_load_bib_entries(Path::new(&project_dir), bib_file.as_deref())
         .unwrap_or_default();
     Ok(scan_footnote_citation_matches(&content, &existing))
+}
+
+// =============================================================================
+// Spec 017: Werkzeuge, Pandoc-Export, Dokument-Import, Preflight & Diff
+// =============================================================================
+
+#[tauri::command]
+pub fn detect_external_tools(app: tauri::AppHandle) -> Result<sm_core::ToolsStatusReport, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    Ok(sm_core::detect_all_tools(&settings.tools))
+}
+
+#[tauri::command]
+pub fn get_tools_settings(app: tauri::AppHandle) -> Result<sm_core::ToolsSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    Ok(settings.tools)
+}
+
+#[tauri::command]
+pub fn save_tools_settings(
+    app: tauri::AppHandle,
+    tools: sm_core::ToolsSettings,
+) -> Result<sm_core::ToolsStatusReport, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).unwrap_or_default();
+    settings.tools = tools.clone();
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    Ok(sm_core::detect_all_tools(&tools))
+}
+
+#[tauri::command]
+pub fn list_icc_profiles(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<Vec<sm_core::IccProfileInfo>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    Ok(sm_core::list_installed_icc_profiles(&data_dir.path, proj.as_deref()))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ExportPandocRequest {
+    pub format: String,
+    pub scope: String,
+    pub output_path: String,
+    #[serde(default)]
+    pub batch_dir: Option<String>,
+    #[serde(default)]
+    pub project_path: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub content: Option<String>,
+    #[serde(default)]
+    pub include_frontmatter: Option<bool>,
+    #[serde(default)]
+    pub proof_mode: bool,
+    #[serde(default)]
+    pub reference_doc: Option<String>,
+    #[serde(default)]
+    pub cover_image: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportPandocResponse {
+    pub output_files: Vec<String>,
+    pub output_bytes: u64,
+    pub warnings: Vec<String>,
+}
+
+#[tauri::command]
+pub fn export_pandoc(
+    app: tauri::AppHandle,
+    request: ExportPandocRequest,
+) -> Result<ExportPandocResponse, String> {
+    let fmt = sm_core::PandocFormat::from_key(&request.format)
+        .ok_or_else(|| format!("Unbekanntes Exportformat '{}'.", request.format))?;
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    let pandoc = sm_core::detect_pandoc(Some(&settings.tools.pandoc_path));
+    let pandoc_bin = pandoc
+        .path
+        .map(PathBuf::from)
+        .ok_or_else(|| "Pandoc wurde nicht gefunden. Bitte installieren oder Pfad in den Werkzeug-Einstellungen angeben.".to_string())?;
+
+    let include_frontmatter = request.include_frontmatter.unwrap_or(true);
+    let ref_doc = request
+        .reference_doc
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let cover_img = request
+        .cover_image
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+
+    if request.scope == "chapters_batch" {
+        let proj_path = request
+            .project_path
+            .as_deref()
+            .ok_or_else(|| "Kein Projektpfad für den Stapel-Export angegeben.".to_string())?;
+        let batch_dir_str = request
+            .batch_dir
+            .as_deref()
+            .ok_or_else(|| "Kein Zielordner für den Stapel-Export angegeben.".to_string())?;
+        let batch_dir = PathBuf::from(batch_dir_str);
+        std::fs::create_dir_all(&batch_dir).map_err(|e| e.to_string())?;
+
+        let loaded = load_project(Path::new(proj_path)).map_err(|e| e.to_string())?;
+        let bib_path = loaded
+            .resolve_project_file(&loaded.manifest.bibliography.file)
+            .ok()
+            .filter(|p| p.is_file());
+        let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+        let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+        let csl_path = resolve_csl_file_and_style(
+            &resolver,
+            Some(&loaded.root_dir),
+            &loaded.manifest.bibliography.csl,
+        )
+        .ok()
+        .and_then(|(p, _, _)| p);
+
+        let chapters: Vec<_> = loaded
+            .manifest
+            .effective_book()
+            .into_iter()
+            .filter(|b| b.include_in_export && b.block_type == "chapter" && b.file.is_some())
+            .collect();
+
+        let mut output_files = Vec::new();
+        let mut total_bytes = 0u64;
+        let mut warnings = Vec::new();
+
+        for (idx, ch) in chapters.iter().enumerate() {
+            let rel = ch.file.as_deref().unwrap_or_default();
+            let abs = loaded.resolve_project_file(rel).map_err(|e| e.to_string())?;
+            let src = read_manuscript(&abs).map_err(|e| e.to_string())?;
+            let fname = sm_core::sanitize_batch_filename(
+                idx,
+                &ch.title,
+                ch.file.as_deref(),
+                fmt.extension(),
+            );
+            let out_path = batch_dir.join(fname);
+            let res = sm_core::run_pandoc_export(&sm_core::PandocExportRequest {
+                pandoc_binary: pandoc_bin.clone(),
+                format: fmt,
+                typst_source: src,
+                output_path: out_path,
+                project_root: Some(loaded.root_dir.clone()),
+                title: ch.title.clone(),
+                author: loaded.manifest.project.author.clone(),
+                lang: loaded.manifest.project.lang.clone(),
+                bib_path: bib_path.clone(),
+                csl_path: csl_path.clone(),
+                reference_doc: ref_doc.clone(),
+                cover_image: cover_img.clone(),
+                proof_mode: request.proof_mode,
+            })
+            .map_err(|e| e.to_string())?;
+            total_bytes += res.output_bytes;
+            warnings.extend(res.warnings);
+            output_files.push(res.output_path.to_string_lossy().into_owned());
+        }
+
+        return Ok(ExportPandocResponse {
+            output_files,
+            output_bytes: total_bytes,
+            warnings,
+        });
+    }
+
+    let (typst_source, project_root, title, author, lang, bib_path, csl_path) =
+        if request.scope == "project" {
+            let proj_path = request
+                .project_path
+                .as_deref()
+                .ok_or_else(|| "Kein Projektpfad angegeben.".to_string())?;
+            let loaded = load_project(Path::new(proj_path)).map_err(|e| e.to_string())?;
+            let mut combined = String::new();
+            let mut seen_first_ch = false;
+            for blk in loaded.manifest.effective_book() {
+                if !blk.include_in_export {
+                    continue;
+                }
+                if blk.block_type == "chapter" {
+                    seen_first_ch = true;
+                } else if !include_frontmatter
+                    && !seen_first_ch
+                    && sm_core::FRONTMATTER_BLOCK_TYPES.contains(&blk.block_type.as_str())
+                {
+                    continue;
+                }
+                if let Some(ref rel) = blk.file {
+                    if let Ok(abs) = loaded.resolve_project_file(rel) {
+                        if abs.is_file() {
+                            if let Ok(txt) = read_manuscript(&abs) {
+                                if !combined.is_empty() {
+                                    combined.push_str("\n\n");
+                                }
+                                combined.push_str(&txt);
+                            }
+                        }
+                    }
+                }
+            }
+            let bib = loaded
+                .resolve_project_file(&loaded.manifest.bibliography.file)
+                .ok()
+                .filter(|p| p.is_file());
+            let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+            let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+            let csl = resolve_csl_file_and_style(
+                &resolver,
+                Some(&loaded.root_dir),
+                &loaded.manifest.bibliography.csl,
+            )
+            .ok()
+            .and_then(|(p, _, _)| p);
+            (
+                combined,
+                Some(loaded.root_dir),
+                loaded.manifest.project.title,
+                loaded.manifest.project.author,
+                loaded.manifest.project.lang,
+                bib,
+                csl,
+            )
+        } else {
+            let content = request.content.unwrap_or_default();
+            let root = request
+                .project_path
+                .as_deref()
+                .and_then(|p| Path::new(p).parent().map(PathBuf::from))
+                .or_else(|| {
+                    request
+                        .file_path
+                        .as_deref()
+                        .and_then(|p| Path::new(p).parent().map(PathBuf::from))
+                });
+            let (title, author, lang, bib, csl) = if let Some(ref proj_path) = request.project_path {
+                if let Ok(loaded) = load_project(Path::new(proj_path)) {
+                    let bib = loaded
+                        .resolve_project_file(&loaded.manifest.bibliography.file)
+                        .ok()
+                        .filter(|p| p.is_file());
+                    let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+                    let csl = build_resolver(&app, Some(&proj_dir_str))
+                        .ok()
+                        .and_then(|r| {
+                            resolve_csl_file_and_style(
+                                &r,
+                                Some(&loaded.root_dir),
+                                &loaded.manifest.bibliography.csl,
+                            )
+                            .ok()
+                            .and_then(|(p, _, _)| p)
+                        });
+                    (
+                        loaded.manifest.project.title,
+                        loaded.manifest.project.author,
+                        loaded.manifest.project.lang,
+                        bib,
+                        csl,
+                    )
+                } else {
+                    (String::new(), String::new(), "de".to_string(), None, None)
+                }
+            } else {
+                (String::new(), String::new(), "de".to_string(), None, None)
+            };
+            (content, root, title, author, lang, bib, csl)
+        };
+
+    let res = sm_core::run_pandoc_export(&sm_core::PandocExportRequest {
+        pandoc_binary: pandoc_bin,
+        format: fmt,
+        typst_source,
+        output_path: PathBuf::from(&request.output_path),
+        project_root,
+        title,
+        author,
+        lang,
+        bib_path,
+        csl_path,
+        reference_doc: ref_doc,
+        cover_image: cover_img,
+        proof_mode: request.proof_mode,
+    })
+    .map_err(|e| e.to_string())?;
+
+    Ok(ExportPandocResponse {
+        output_files: vec![res.output_path.to_string_lossy().into_owned()],
+        output_bytes: res.output_bytes,
+        warnings: res.warnings,
+    })
+}
+
+#[tauri::command]
+pub fn import_external_document(
+    app: tauri::AppHandle,
+    source_path: String,
+    project_dir: Option<String>,
+) -> Result<sm_core::ImportResult, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    let pandoc = sm_core::detect_pandoc(Some(&settings.tools.pandoc_path));
+    let pandoc_bin = pandoc.path.map(PathBuf::from);
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    sm_core::import_document(
+        Path::new(&source_path),
+        proj.as_deref(),
+        pandoc_bin.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn analyze_import_text(content: String, quote_style: Option<String>) -> sm_core::ImportAnalysis {
+    sm_core::analyze_import_structure(&content, quote_style.as_deref().unwrap_or("de-standard"))
+}
+
+#[tauri::command]
+pub fn fix_import_text(
+    content: String,
+    issue_kinds: Vec<sm_core::ImportIssueKind>,
+    quote_style: Option<String>,
+) -> String {
+    sm_core::fix_import_issues(&content, &issue_kinds, quote_style.as_deref().unwrap_or("de-standard"))
+}
+
+#[tauri::command]
+pub fn run_project_preflight_cmd(
+    app: tauri::AppHandle,
+    manifest_path: String,
+    preset_id: String,
+    overrides: ExportOverrides,
+    active_file: Option<String>,
+    active_content: Option<String>,
+) -> Result<sm_core::PreflightReport, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let preset = presets
+        .into_iter()
+        .find(|p| p.id == preset_id)
+        .ok_or_else(|| format!("Preset '{preset_id}' nicht gefunden."))?;
+
+    let loaded = load_project(Path::new(&manifest_path)).map_err(|e| e.to_string())?;
+    let mut eff_ov = overrides;
+    fill_project_meta_overrides(&mut eff_ov, &loaded);
+    let effective_cfg = preset.to_effective_config(&eff_ov);
+
+    let mut live_overrides = HashMap::new();
+    if let (Some(fp), Some(content)) = (active_file.as_deref(), active_content) {
+        if let Ok(rel) = to_typst_root_relative(&loaded.root_dir, Path::new(fp)) {
+            live_overrides.insert(rel.trim_start_matches('/').replace('\\', "/"), content);
+        }
+    }
+
+    sm_core::run_project_preflight(&loaded, &effective_cfg, &live_overrides)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_print_package_cmd(
+    app: tauri::AppHandle,
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    manifest_path: String,
+    preset_id: String,
+    overrides: ExportOverrides,
+    target_zip: String,
+    include_frontmatter: Option<bool>,
+    gs_profile: Option<String>,
+    icc_profile_path: Option<String>,
+) -> Result<sm_core::ZipSummary, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let template_path = assets_dir.join("templates").join("universal.typ");
+    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let preset = presets
+        .into_iter()
+        .find(|p| p.id == preset_id)
+        .ok_or_else(|| format!("Preset '{preset_id}' nicht gefunden."))?;
+
+    let loaded = load_project(Path::new(&manifest_path)).map_err(|e| e.to_string())?;
+    let mut eff_ov = overrides;
+    fill_project_meta_overrides(&mut eff_ov, &loaded);
+    let effective_cfg = preset.to_effective_config(&eff_ov);
+    let report = sm_core::run_project_preflight(&loaded, &effective_cfg, &HashMap::new())
+        .map_err(|e| e.to_string())?;
+
+    let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+    let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+
+    // PDF im Temp-Ordner kompilieren
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_pdf = std::env::temp_dir().join(format!(
+        "{}_{stamp}.pdf",
+        loaded
+            .manifest
+            .project
+            .title
+            .chars()
+            .filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-')
+            .collect::<String>()
+            .chars()
+            .take(36)
+            .collect::<String>()
+    ));
+
+    let prepared = sm_core::prepare_book_export_with_options(
+        &loaded,
+        &resolver,
+        &HashMap::new(),
+        &effective_cfg.typography.lang,
+        include_frontmatter.unwrap_or(true),
+    )
+    .map_err(|e| e.to_string())?;
+    let config_json = serde_json::to_string(&effective_cfg).map_err(|e| e.to_string())?;
+    let _ = compile_staged(
+        compiler.inner(),
+        &StagedCompileRequest {
+            template_path,
+            source_root: Some(loaded.root_dir.clone()),
+            chapters: prepared.staged_files,
+            generated_assets: prepared.extra_assets,
+            config_json,
+            output_pdf: tmp_pdf.clone(),
+            book_plan_json: Some(prepared.book_plan_json),
+        },
+    )
+    .map_err(|e| e.to_string())?;
+
+    let profile = sm_core::GhostscriptProfile::from_key(gs_profile.as_deref());
+    if profile.requires_ghostscript() {
+        let data_dir = resolve_data_dir(&app)?;
+        let settings = load_settings(&data_dir.path).unwrap_or_default();
+        if let Some(gs_bin) = sm_core::detect_ghostscript(Some(&settings.tools.ghostscript_path)).path {
+            let icc = icc_profile_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+            let _ = sm_core::run_ghostscript(
+                &tmp_pdf,
+                &tmp_pdf,
+                &sm_core::GhostscriptOptions {
+                    profile,
+                    icc_profile_path: icc,
+                    title: loaded.manifest.project.title.clone(),
+                    gs_binary: PathBuf::from(gs_bin),
+                },
+            );
+        }
+    }
+
+    let summary = sm_core::create_print_package(
+        &loaded,
+        &resolver,
+        &report,
+        Some(&tmp_pdf),
+        Path::new(&target_zip),
+    )
+    .map_err(|e| e.to_string());
+    let _ = std::fs::remove_file(&tmp_pdf);
+    summary
+}
+
+#[tauri::command]
+pub fn compute_diff_against_snapshot(
+    project_dir: String,
+    snapshot_id: String,
+    rel_file: String,
+    current_text: String,
+) -> Result<sm_core::DiffResult, String> {
+    let snap_zip = PathBuf::from(&project_dir)
+        .join(sm_core::SNAPSHOTS_DIR_NAME)
+        .join(&snapshot_id);
+    if !snap_zip.is_file() {
+        return Err(format!("Snapshot '{snapshot_id}' nicht gefunden."));
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_file = std::env::temp_dir().join(format!("sm_diff_snap_{stamp}.typ"));
+    sm_core::extract_single_file_safe(&snap_zip, &rel_file, &tmp_file)
+        .map_err(|e| e.to_string())?;
+    let snap_text = read_manuscript(&tmp_file).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&tmp_file);
+    Ok(sm_core::compute_editorial_diff(
+        &current_text,
+        &snap_text,
+        &format!("Snapshot: {snapshot_id}"),
+    ))
+}
+
+#[tauri::command]
+pub fn compute_diff_against_file(
+    app: tauri::AppHandle,
+    external_path: String,
+    current_text: String,
+) -> Result<sm_core::DiffResult, String> {
+    let p = Path::new(&external_path);
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let other_text = if ext == "typ" || ext == "txt" {
+        read_manuscript(p).map_err(|e| e.to_string())?
+    } else {
+        let data_dir = resolve_data_dir(&app)?;
+        let settings = load_settings(&data_dir.path).unwrap_or_default();
+        let pandoc_bin = sm_core::detect_pandoc(Some(&settings.tools.pandoc_path))
+            .path
+            .map(PathBuf::from);
+        sm_core::import_document(p, None, pandoc_bin.as_deref())
+            .map_err(|e| e.to_string())?
+            .typst_content
+    };
+    let label = p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(&external_path)
+        .to_string();
+    Ok(sm_core::compute_editorial_diff(&current_text, &other_text, &label))
+}
+
+#[tauri::command]
+pub fn apply_diff_marks(
+    base_text: String,
+    revised_text: String,
+    selected_hunk_ids: Option<Vec<usize>>,
+    author: Option<String>,
+) -> String {
+    sm_core::apply_diff_as_correction_marks(
+        &base_text,
+        &revised_text,
+        selected_hunk_ids.as_deref(),
+        author.as_deref(),
+    )
 }

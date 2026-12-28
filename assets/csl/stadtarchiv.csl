@@ -175,16 +175,14 @@
       <choose>
         <if position="ibid-with-locator">
           <group delimiter=", ">
-            <text term="ibid"/>
-            <text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>
+            <group>
+              <text term="ibid"/>
+            </group>
             <text macro="locator-part"/>
           </group>
         </if>
         <else-if position="ibid">
-          <group delimiter=", ">
-            <text term="ibid"/>
-            <text variable="first-reference-note-number" prefix="(wie Anm. " suffix=")"/>
-          </group>
+          <text term="ibid"/>
         </else-if>
         <else-if position="subsequent">
           <group delimiter=", ">

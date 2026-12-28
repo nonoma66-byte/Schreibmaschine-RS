@@ -61,6 +61,7 @@ pub struct PageConfig {
     pub columns: u8,
     pub column_gutter: String,
     pub bleed_mm: f64,
+    pub crop_marks: bool,
 }
 
 impl Default for PageConfig {
@@ -83,6 +84,7 @@ impl Default for PageConfig {
             columns: 1,
             column_gutter: "5mm".to_string(),
             bleed_mm: 0.0,
+            crop_marks: false,
         }
     }
 }
@@ -202,6 +204,7 @@ pub struct ExportOverrides {
     pub columns: Option<u8>,
     pub column_gutter: Option<String>,
     pub bleed_mm: Option<f64>,
+    pub crop_marks: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -308,6 +311,9 @@ impl Preset {
             if (0.0..=20.0).contains(&bleed) {
                 page.bleed_mm = bleed;
             }
+        }
+        if let Some(crop) = overrides.crop_marks {
+            page.crop_marks = crop;
         }
 
         let is_din_locked =

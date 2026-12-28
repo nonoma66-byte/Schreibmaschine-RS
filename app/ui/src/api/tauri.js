@@ -369,6 +369,145 @@ export async function exportPdf(request) {
   return invoke("export_pdf", { request });
 }
 
+export async function exportPandoc(request) {
+  return invoke("export_pandoc", { request });
+}
+
+export async function detectExternalTools() {
+  return invoke("detect_external_tools");
+}
+
+export async function getToolsSettings() {
+  return invoke("get_tools_settings");
+}
+
+export async function saveToolsSettings(tools) {
+  return invoke("save_tools_settings", { tools });
+}
+
+export async function listIccProfiles(projectDir = null) {
+  return invoke("list_icc_profiles", { projectDir: projectDir || null });
+}
+
+export async function importExternalDocument(sourcePath, projectDir = null) {
+  return invoke("import_external_document", { sourcePath, projectDir: projectDir || null });
+}
+
+export async function analyzeImportText(content, quoteStyle = null) {
+  return invoke("analyze_import_text", { content, quoteStyle: quoteStyle || null });
+}
+
+export async function fixImportText(content, issueKinds, quoteStyle = null) {
+  return invoke("fix_import_text", { content, issueKinds, quoteStyle: quoteStyle || null });
+}
+
+export async function runProjectPreflight(manifestPath, presetId, overrides, activeFile = null, activeContent = null) {
+  return invoke("run_project_preflight_cmd", {
+    manifestPath,
+    presetId,
+    overrides,
+    activeFile: activeFile || null,
+    activeContent: activeContent ?? null,
+  });
+}
+
+export async function createPrintPackage({
+  manifestPath,
+  presetId,
+  overrides,
+  targetZip,
+  includeFrontmatter = true,
+  gsProfile = "standard",
+  iccProfilePath = null,
+}) {
+  return invoke("create_print_package_cmd", {
+    manifestPath,
+    presetId,
+    overrides,
+    targetZip,
+    includeFrontmatter,
+    gsProfile,
+    iccProfilePath: iccProfilePath || null,
+  });
+}
+
+export async function computeDiffAgainstSnapshot(projectDir, snapshotId, relFile, currentText) {
+  return invoke("compute_diff_against_snapshot", { projectDir, snapshotId, relFile, currentText });
+}
+
+export async function computeDiffAgainstFile(externalPath, currentText) {
+  return invoke("compute_diff_against_file", { externalPath, currentText });
+}
+
+export async function applyDiffMarks(baseText, revisedText, selectedHunkIds = null, author = null) {
+  return invoke("apply_diff_marks", {
+    baseText,
+    revisedText,
+    selectedHunkIds: selectedHunkIds || null,
+    author: author || null,
+  });
+}
+
+export async function pickImportFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Dokument importieren (.docx, .odt, .html, .md, .dj)",
+    filters: [{ name: "Dokumente", extensions: ["docx", "odt", "html", "htm", "md", "markdown", "dj", "djot"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickBatchDir() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: true,
+    title: "Zielordner für kapitelweisen Stapel-Export wählen",
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickSaveFormat(defaultPath, format) {
+  if (!isTauriRuntime()) return null;
+  const ext = String(format || "pdf").toLowerCase();
+  const labels = {
+    pdf: "PDF-Dokument (.pdf)",
+    docx: "Word-Dokument (.docx)",
+    epub: "E-Book (.epub)",
+    odt: "LibreOffice-Dokument (.odt)",
+    html: "Webseite (.html)",
+  };
+  const selected = await saveDialog({
+    defaultPath: defaultPath || `export.${ext}`,
+    filters: [{ name: labels[ext] || ext.toUpperCase(), extensions: [ext] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickReferenceDoc() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Word-Mustervorlage wählen (--reference-doc)",
+    filters: [{ name: "Word-Vorlage", extensions: ["docx"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickDiffFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Vergleichsdatei wählen (.typ, .docx, .odt, .md)",
+    filters: [{ name: "Text & Dokumente", extensions: ["typ", "txt", "docx", "odt", "md", "html", "dj"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
 export async function renderPreviewSvgs(request) {
   return invoke("render_preview_svgs", { request });
 }

@@ -343,3 +343,38 @@ fn book_blueprint_preview_tracks_chapter_files_vakat_and_per_block_columns() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn bleed_and_crop_marks_compile_without_convergence_warnings() {
+    let root = workspace_root();
+    let presets = load_presets_from_dir(&root.join("assets/presets")).unwrap();
+    let a5 = presets.iter().find(|p| p.id == "taschenbuch").unwrap();
+    let cfg = a5.to_effective_config(&ExportOverrides {
+        bleed_mm: Some(3.0),
+        crop_marks: Some(true),
+        pure_black_text: Some(true),
+        ..Default::default()
+    });
+    let compiler = EmbeddedTypstCompiler::new();
+    let res = compiler
+        .render_staged_preview(&StagedPreviewRequest {
+            template_path: root.join("assets/templates/universal.typ"),
+            source_root: None,
+            chapters: vec![("manuscript.typ".to_string(), "= Drucktest\n\nText mit 3 mm Beschnitt und Schnittmarken.\n".to_string())],
+            generated_assets: HashMap::new(),
+            config_json: serde_json::to_string(&cfg).unwrap(),
+            book_plan_json: None,
+            cursor_ratio: Some(0.0),
+        })
+        .expect("Beschnitt & Schnittmarken kompilieren");
+    assert!(
+        res.warnings.iter().all(|w| !w.contains("converge")),
+        "Konvergenzwarnung bei Beschnitt/Schnittmarken: {:?}",
+        res.warnings
+    );
+    // A5 (148×210 mm)? Taschenbuch ist 120×190 mm -> mit 3 mm Beschnitt je Seite = 126×196 mm
+    let expected_w_pt = 126.0 * (72.0 / 25.4);
+    let expected_h_pt = 196.0 * (72.0 / 25.4);
+    assert!((res.pages[0].width_pt - expected_w_pt).abs() < 1.5, "width_pt={}", res.pages[0].width_pt);
+    assert!((res.pages[0].height_pt - expected_h_pt).abs() < 1.5, "height_pt={}", res.pages[0].height_pt);
+}

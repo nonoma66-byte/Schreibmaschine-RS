@@ -344,6 +344,79 @@ pub fn extract_single_file_safe(
     Ok(())
 }
 
+/// Packt eine explizite Liste aus `(relativer_pfad, bytes)` atomar in eine ZIP-Datei (mit Zip-Slip-Schutz).
+pub fn create_zip_from_entries(
+    zip_path: &Path,
+    entries: &[(String, Vec<u8>)],
+) -> Result<ZipSummary, CoreError> {
+    if entries.len() > MAX_ZIP_ENTRIES {
+        return Err(CoreError::InvalidPath(format!(
+            "ZIP-Archiv überschreitet das Limit von {MAX_ZIP_ENTRIES} Einträgen."
+        )));
+    }
+    if let Some(parent) = zip_path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+    }
+
+    let tmp_path = zip_path.with_extension("zip.tmp");
+    let file = File::create(&tmp_path).map_err(|source| CoreError::Io {
+        path: tmp_path.clone(),
+        source,
+    })?;
+    let mut writer = ZipWriter::new(file);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+
+    let mut total_bytes = 0u64;
+    let mut file_count = 0usize;
+    let mut seen = std::collections::HashSet::new();
+
+    for (raw_rel, bytes) in entries {
+        let clean = validate_safe_rel_path(raw_rel)?;
+        if clean.as_os_str().is_empty() {
+            continue;
+        }
+        let rel_name = clean
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        if !seen.insert(rel_name.to_ascii_lowercase()) {
+            continue;
+        }
+        writer
+            .start_file(&rel_name, options)
+            .map_err(|e| CoreError::InvalidPath(format!("ZIP-Eintrag fehlgeschlagen: {e}")))?;
+        writer.write_all(bytes).map_err(|source| CoreError::Io {
+            path: tmp_path.clone(),
+            source,
+        })?;
+        total_bytes += bytes.len() as u64;
+        file_count += 1;
+    }
+
+    writer
+        .finish()
+        .map_err(|e| CoreError::InvalidPath(format!("ZIP-Abschluss fehlgeschlagen: {e}")))?;
+
+    if zip_path.exists() {
+        let _ = fs::remove_file(zip_path);
+    }
+    fs::rename(&tmp_path, zip_path).map_err(|source| CoreError::Io {
+        path: zip_path.to_path_buf(),
+        source,
+    })?;
+
+    Ok(ZipSummary {
+        file_count,
+        total_bytes,
+    })
+}
+
 /// Exportiert ein gesamtes Projekt als `.zip` (ohne `.snapshots/`, Staging- und Build-Ordner).
 pub fn export_project_zip(project_dir: &Path, target_zip: &Path) -> Result<ZipSummary, CoreError> {
     create_zip_from_dir(project_dir, target_zip, PROJECT_EXCLUDED_DIRS)

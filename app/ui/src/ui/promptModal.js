@@ -110,7 +110,7 @@ export function setupPromptModal() {
       });
     },
 
-    promptNewProject({ presets = [], defaultPresetId = "taschenbuch" }) {
+    promptNewProject({ presets = [], defaultPresetId = "taschenbuch", cslStyles = [] }) {
       return openBase({
         title: "Neues Projekt anlegen",
         message: "Wähle zuerst Titel und Autor; danach wählst du den Zielordner.",
@@ -137,10 +137,10 @@ export function setupPromptModal() {
           const tplSelect = document.createElement("select");
           tplSelect.className = "field-control";
           const templates = [
-            { id: "roman", label: "Roman / Belletristik", preset: "taschenbuch" },
-            { id: "sachbuch", label: "Sachbuch / Fachbuch", preset: "sachbuch" },
-            { id: "jahrbuch", label: "Jahrbuch / Sammelband", preset: "jahrbuch" },
-            { id: "brief", label: "Brief / Einzelmappe (DIN 5008)", preset: "brief_din5008" },
+            { id: "roman", label: "Roman / Belletristik", preset: "taschenbuch", csl: "din-1505-2.csl" },
+            { id: "sachbuch", label: "Sachbuch / Fachbuch", preset: "sachbuch", csl: "din-1505-2.csl" },
+            { id: "jahrbuch", label: "Jahrbuch / Sammelband", preset: "jahrbuch", csl: "stadtarchiv.csl" },
+            { id: "brief", label: "Brief / Einzelmappe (DIN 5008)", preset: "brief_din5008", csl: "din-1505-2.csl" },
           ];
           for (const t of templates) {
             const opt = document.createElement("option");
@@ -164,19 +164,65 @@ export function setupPromptModal() {
             presetSelect.value = defaultPresetId;
           }
 
+          const fallbackCsl = [
+            "stadtarchiv.csl",
+            "stadtarchiv_lang.csl",
+            "din-1505-2.csl",
+            "apa.csl",
+            "chicago-author-date.csl",
+            "historische-zeitschrift.csl",
+            "deutsche-sprache.csl",
+            "ieee.csl",
+          ];
+          const styles = Array.isArray(cslStyles) && cslStyles.length > 0 ? cslStyles : fallbackCsl;
+          const cslLbl = document.createElement("label");
+          cslLbl.className = "field-label";
+          cslLbl.textContent = "Zitierstil (.csl)";
+          const cslSelect = document.createElement("select");
+          cslSelect.className = "field-control";
+          for (const s of styles) {
+            const opt = document.createElement("option");
+            opt.value = s;
+            opt.textContent = s;
+            cslSelect.append(opt);
+          }
+          const initialCsl = tplSelect.value === "jahrbuch" ? "stadtarchiv.csl" : "din-1505-2.csl";
+          if ([...cslSelect.options].some((o) => o.value === initialCsl)) {
+            cslSelect.value = initialCsl;
+          }
+          let cslTouched = false;
+          cslSelect.addEventListener("change", () => {
+            cslTouched = true;
+          });
+
           tplSelect.addEventListener("change", () => {
             const found = templates.find((t) => t.id === tplSelect.value);
             if (found && presets.some((p) => p.id === found.preset)) {
               presetSelect.value = found.preset;
             }
+            if (!cslTouched && found?.csl && [...cslSelect.options].some((o) => o.value === found.csl)) {
+              cslSelect.value = found.csl;
+            }
           });
 
-          container.append(titleLbl, titleInput, authorLbl, authorInput, tplLbl, tplSelect, presetLbl, presetSelect);
+          container.append(
+            titleLbl,
+            titleInput,
+            authorLbl,
+            authorInput,
+            tplLbl,
+            tplSelect,
+            presetLbl,
+            presetSelect,
+            cslLbl,
+            cslSelect,
+          );
           return () => ({
             title: titleInput.value.trim(),
             author: authorInput.value.trim(),
             template: tplSelect.value || "roman",
             defaultPreset: presetSelect.value || "taschenbuch",
+            csl: cslSelect.value || "",
           });
         },
         buttons: [

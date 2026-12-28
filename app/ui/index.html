@@ -179,7 +179,7 @@
     <!-- Linker Overlay-Drawer: Projekt -->
     <aside
       id="drawer-left"
-      class="drawer sm-drawer drawer-left"
+      class="drawer sm-drawer drawer-left drawer-project"
       aria-label="Projekt und Dateien"
       aria-hidden="true"
     >
@@ -227,6 +227,10 @@
         <div id="project-meta" class="project-meta" hidden>
           <div id="project-title" class="project-title"></div>
           <div id="project-author" class="project-author"></div>
+          <div class="project-csl-row">
+            <label class="project-csl-label" for="project-csl-select">Zitierstil (.csl)</label>
+            <select id="project-csl-select" class="field-control sm-select-compact"></select>
+          </div>
         </div>
         <ul id="chapter-list" class="chapter-list"></ul>
 
@@ -248,10 +252,10 @@
       </section>
     </aside>
 
-    <!-- Linker Overlay-Drawer: Import & Export -->
+    <!-- Linker Overlay-Drawer: Import & Export (Spec 017) -->
     <aside
       id="drawer-export"
-      class="drawer sm-drawer drawer-left"
+      class="drawer sm-drawer drawer-left drawer-export"
       aria-label="Import, Export und Presets"
       aria-hidden="true"
     >
@@ -268,12 +272,85 @@
         </button>
       </div>
 
+      <div class="ws-tabs" role="tablist" aria-label="Import, Export und Preflight">
+        <button id="exp-tab-export" class="ws-tab is-active" type="button" role="tab" aria-selected="true" data-exp-tab="export">Export</button>
+        <button id="exp-tab-import" class="ws-tab" type="button" role="tab" aria-selected="false" data-exp-tab="import">Import</button>
+        <button id="exp-tab-preflight" class="ws-tab" type="button" role="tab" aria-selected="false" data-exp-tab="preflight">Preflight</button>
+      </div>
+
+      <div id="exp-pane-export" class="exp-pane" role="tabpanel">
+      <section class="drawer-section">
+        <div class="tools-status-bar">
+          <span id="tool-badge-gs" class="tool-badge" title="Ghostscript-Status">GS: …</span>
+          <span id="tool-badge-pandoc" class="tool-badge" title="Pandoc-Status">Pandoc: …</span>
+          <button id="btn-toggle-tool-paths" class="sm-card-btn" type="button" title="Optionale Werkzeugpfade anpassen">⚙</button>
+        </div>
+        <div id="tool-paths-box" class="tool-paths-box" hidden>
+          <label class="field-label" for="tool-path-gs">Ghostscript-Pfad (optional)</label>
+          <input id="tool-path-gs" class="field-control" type="text" placeholder="Automatisch erkennen" />
+          <label class="field-label" for="tool-path-pandoc">Pandoc-Pfad (optional)</label>
+          <input id="tool-path-pandoc" class="field-control" type="text" placeholder="Automatisch erkennen" />
+          <button id="btn-save-tool-paths" class="btn sm-btn btn-full" type="button" style="margin-top: 4px;">Pfade speichern &amp; prüfen</button>
+        </div>
+      </section>
+
       <section id="export-scope-section" class="drawer-section" hidden>
         <label class="field-label" for="export-scope">Umfang</label>
         <select id="export-scope" class="field-control">
           <option value="project">Gesamtes Projekt</option>
-          <option value="current">Aktuelles Dokument</option>
+          <option value="current">Aktuelles Kapitel / Dokument</option>
+          <option value="chapters_batch">Kapitelweise (Stapel-Export)</option>
         </select>
+        <label class="check-row" style="margin-top: 4px;">
+          <input id="opt-include-frontmatter" type="checkbox" checked />
+          <span>Mit Titelei (Vorspann-Blöcke)</span>
+        </label>
+      </section>
+
+      <section class="drawer-section">
+        <label class="field-label" for="export-format">Ausgabeformat</label>
+        <select id="export-format" class="field-control">
+          <option value="pdf">PDF (eingebettetes Typst)</option>
+          <option value="docx">Word (.docx via Pandoc)</option>
+          <option value="epub">E-Book (.epub via Pandoc)</option>
+          <option value="odt">LibreOffice (.odt via Pandoc)</option>
+          <option value="html">Web (.html via Pandoc)</option>
+        </select>
+
+        <div id="export-pdf-opts">
+          <label class="field-label" for="opt-gs-profile" style="margin-top: 6px;">PDF-Ausgabeprofil (Ghostscript)</label>
+          <select id="opt-gs-profile" class="field-control">
+            <option value="standard">Standard (Typst direkt)</option>
+            <option value="ebook">E-Mail / Korrekturfahne (/ebook, 150 DPI)</option>
+            <option value="screen">Minimal (/screen, 72 DPI)</option>
+            <option value="pdfx3">Druckvorstufe (PDF/X-3, CMYK)</option>
+            <option value="pdfx4">Druckvorstufe (PDF/X-4, CMYK)</option>
+            <option value="pdfa2b">Langzeitarchiv (PDF/A-2b)</option>
+          </select>
+
+          <div id="opt-pdfx-box" hidden style="margin-top: 6px;">
+            <label class="field-label" for="opt-icc-profile">ECI-ICC-Farbprofil</label>
+            <select id="opt-icc-profile" class="field-control">
+              <option value="">(Standard / keines installiert)</option>
+            </select>
+            <label class="check-row" style="margin-top: 4px;">
+              <input id="opt-bleed-3mm" type="checkbox" />
+              <span>3 mm Beschnittzugabe</span>
+            </label>
+            <label class="check-row">
+              <input id="opt-crop-marks" type="checkbox" />
+              <span>Schnittmarken zeichnen</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="export-pandoc-opts" hidden style="margin-top: 6px;">
+          <label class="field-label" for="opt-ref-doc">Word-Vorlage (--reference-doc)</label>
+          <div style="display: flex; gap: 4px;">
+            <input id="opt-ref-doc" class="field-control" type="text" placeholder="Optional (.docx)" />
+            <button id="btn-pick-ref-doc" class="btn sm-btn" type="button">…</button>
+          </div>
+        </div>
       </section>
 
       <section class="drawer-section">
@@ -517,6 +594,55 @@
           Als PDF exportieren…
         </button>
       </section>
+      </div>
+
+      <!-- Sub-Tab: Import & Redaktions-Diff (Spec 017) -->
+      <div id="exp-pane-import" class="exp-pane" role="tabpanel" hidden>
+        <section class="drawer-section">
+          <div class="section-label">Dokument importieren</div>
+          <p class="field-hint">Unterstützt <code>.docx</code>, <code>.odt</code> (mit Pandoc) sowie <code>.html</code>, <code>.md</code> und <code>.dj</code> (Djot-Altprojekte).</p>
+          <label class="field-label" for="import-target-mode">Ziel nach Import</label>
+          <select id="import-target-mode" class="field-control">
+            <option value="project_chapter">Als neues Kapitel im Projekt</option>
+            <option value="new_doc">Als neue lose Datei öffnen</option>
+          </select>
+          <button id="btn-import-doc" class="btn btn-primary btn-full" type="button" style="margin-top: 8px;">
+            Dokument importieren…
+          </button>
+          <button id="btn-open-import-assistant" class="btn btn-full" type="button" style="margin-top: 6px;">
+            Struktur-Assistent öffnen…
+          </button>
+        </section>
+
+        <section class="drawer-section">
+          <div class="section-label">Redaktions-Diff</div>
+          <p class="field-hint">Vergleicht das aktuelle Kapitel gegen einen Snapshot oder eine zurückgesandte <code>.typ</code>/<code>.docx</code>-Datei und übernimmt Abweichungen als <code>#ins</code>/<code>#del</code>/<code>#sub</code>.</p>
+          <button id="btn-open-diff" class="btn btn-full" type="button" style="margin-top: 6px;">
+            Redaktions-Diff öffnen…
+          </button>
+        </section>
+      </div>
+
+      <!-- Sub-Tab: Preflight & Verpacken (Spec 017) -->
+      <div id="exp-pane-preflight" class="exp-pane drawer-grow" role="tabpanel" hidden>
+        <section class="drawer-section">
+          <div class="action-grid">
+            <button id="pf-btn-run" class="btn btn-primary sm-btn" type="button">Preflight starten</button>
+            <button id="pf-btn-package" class="btn sm-btn" type="button">Verpacken (.zip)…</button>
+          </div>
+          <div id="pf-banner" class="pf-banner" style="margin-top: 8px;">Noch keine Prüfung ausgeführt.</div>
+          <div class="sources-filter-pills" style="margin-top: 6px;">
+            <button type="button" class="sm-card-btn is-active" data-pf-filter="all">Alle</button>
+            <button type="button" class="sm-card-btn" data-pf-filter="blocker">Blocker</button>
+            <button type="button" class="sm-card-btn" data-pf-filter="warning">Warnung</button>
+            <button type="button" class="sm-card-btn" data-pf-filter="info">Hinweis</button>
+          </div>
+        </section>
+        <section class="drawer-section drawer-grow" style="overflow-y: auto;">
+          <ul id="pf-findings" class="pf-findings"></ul>
+          <div id="pf-images" class="pf-images"></div>
+        </section>
+      </div>
     </aside>
 
     <!-- Rechter Overlay-Drawer: Plugin-Manager -->
@@ -1713,6 +1839,56 @@
       <div id="preview-status" class="preview-status" hidden>Rendere Vorschau…</div>
       <div id="preview-error" class="preview-error" hidden></div>
       <div id="preview-stage" class="preview-stage" data-mode="single"></div>
+    </div>
+
+    <!-- Import-Struktur-Assistent (Spec 017) -->
+    <div id="import-assistant-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal" role="dialog" aria-modal="true" aria-labelledby="imp-ass-title" style="max-width: 560px;">
+        <div class="csv-modal-header">
+          <h2 id="imp-ass-title" class="drawer-title">Import-Struktur-Assistent</h2>
+          <button id="imp-ass-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <p class="field-hint">Wähle die gefundenen Struktur-Altlasten zur automatischen Bereinigung (1 <code>Strg+Z</code>-Schritt).</p>
+        <div id="imp-ass-list" class="imp-ass-list"></div>
+        <div id="imp-ass-bib-hint" class="field-hint" hidden style="margin-top: 8px;">
+          Manuelles Literaturverzeichnis erkannt — nutze den zentralen Assistenten aus Spec 015.
+        </div>
+        <div class="csv-modal-footer">
+          <button id="imp-ass-btn-bib" class="btn sm-btn" type="button" style="margin-right: auto;">Literatur &amp; Fußnoten → Quellen-Werkstatt…</button>
+          <button id="imp-ass-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
+          <button id="imp-ass-btn-fix" class="btn btn-primary sm-btn" type="button">Ausgewählte reparieren</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Redaktions-Diff Overlay-Modal (Spec 017) -->
+    <div id="diff-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal diff-modal" role="dialog" aria-modal="true" aria-labelledby="diff-modal-title">
+        <div class="csv-modal-header">
+          <h2 id="diff-modal-title" class="drawer-title">Redaktions-Diff</h2>
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <button id="diff-mode-inline" class="sm-card-btn is-active" type="button">Inline</button>
+            <button id="diff-mode-side" class="sm-card-btn" type="button">Nebeneinander</button>
+            <button id="diff-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+          </div>
+        </div>
+        <div class="diff-controls">
+          <select id="diff-snapshot-select" class="field-control" style="max-width: 220px;"></select>
+          <button id="diff-btn-load-snap" class="btn sm-btn" type="button">Snapshot vergleichen</button>
+          <button id="diff-btn-load-file" class="btn sm-btn" type="button">Externe Datei…</button>
+          <div style="margin-left: auto; display: flex; gap: 4px;">
+            <button id="diff-btn-prev" class="btn sm-btn" type="button" title="Vorherige Änderung">↑</button>
+            <button id="diff-btn-next" class="btn sm-btn" type="button" title="Nächste Änderung">↓</button>
+          </div>
+        </div>
+        <div id="diff-stats" class="field-hint">Quelle wählen, um den Vergleich zu starten.</div>
+        <div id="diff-view" class="diff-view"></div>
+        <div class="csv-modal-footer">
+          <input id="diff-author" class="field-control" type="text" placeholder="Autor (optional)" style="width: 150px; margin-right: auto;" />
+          <button id="diff-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
+          <button id="diff-btn-apply-all" class="btn btn-primary sm-btn" type="button" disabled>Als Korrekturmarkierungen übernehmen</button>
+        </div>
+      </div>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

@@ -303,6 +303,13 @@ pub fn build_lookup_url(template: &str, word: &str) -> Result<String, CoreError>
     Ok(url)
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToolsSettings {
+    pub ghostscript_path: String,
+    pub pandoc_path: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -314,6 +321,7 @@ pub struct AppSettings {
     pub theme: ThemeSettings,
     pub ruler: RulerSettings,
     pub lektorat: LektoratSettings,
+    pub tools: ToolsSettings,
 }
 
 impl Default for AppSettings {
@@ -327,6 +335,7 @@ impl Default for AppSettings {
             theme: ThemeSettings::default(),
             ruler: RulerSettings::default(),
             lektorat: LektoratSettings::default(),
+            tools: ToolsSettings::default(),
         }
     }
 }

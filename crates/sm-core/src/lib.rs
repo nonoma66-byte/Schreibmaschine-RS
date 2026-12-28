@@ -5,12 +5,17 @@ pub mod bib_hygiene;
 pub mod book_export;
 pub mod comma_check;
 pub mod compiler;
+pub mod diff;
 pub mod doc_header;
 pub mod document;
 pub mod error;
+pub mod ghostscript;
+pub mod import;
 pub mod media;
 pub mod notes;
+pub mod pandoc;
 pub mod plugin;
+pub mod preflight;
 pub mod preset;
 pub mod project;
 pub mod prosa_lexer;
@@ -25,11 +30,12 @@ pub mod style_check;
 pub mod taxo;
 pub mod theme;
 pub mod thesaurus;
+pub mod tools;
 pub mod vocabulary;
 
 pub use archive::{
-    create_zip_from_dir, export_project_zip, extract_single_file_safe, extract_zip_safe,
-    import_project_zip, list_zip_entries, ZipSummary,
+    create_zip_from_dir, create_zip_from_entries, export_project_zip, extract_single_file_safe,
+    extract_zip_safe, import_project_zip, list_zip_entries, ZipSummary,
 };
 pub use bib::{
     collect_bib_keys, delete_bib_entry, detect_manual_bib_section, find_duplicate_in_entries,
@@ -53,9 +59,36 @@ pub use bib_hygiene::{
 pub use book_export::{
     apply_hyphenation_exceptions, build_authors_index, derive_author_sort_key, extract_cited_keys,
     german_sort_key, list_available_csl_styles, load_bib_library, load_hyphenation_exceptions,
-    prepare_book_export, prepare_chapter_preview, render_chapter_bibliography_typst,
-    resolve_csl_file_and_style, AuthorIndexEntry, BookPlanBibliography, BookPlanBlock,
-    BookPlanPayload, PreparedBookExport, HYPHENATION_FILE_NAME, STAGED_BIB_DIR,
+    prepare_book_export, prepare_book_export_with_options, prepare_chapter_preview,
+    prepare_single_chapter_export, render_chapter_bibliography_typst, resolve_csl_file_and_style,
+    sanitize_batch_filename, AuthorIndexEntry, BookPlanBibliography, BookPlanBlock,
+    BookPlanPayload, PreparedBookExport, FRONTMATTER_BLOCK_TYPES, HYPHENATION_FILE_NAME,
+    STAGED_BIB_DIR,
+};
+pub use diff::{
+    apply_diff_as_correction_marks, compute_editorial_diff, DiffHunk, DiffHunkKind, DiffResult,
+    DiffStats,
+};
+pub use ghostscript::{
+    build_ghostscript_args, run_ghostscript, GhostscriptOptions, GhostscriptProfile,
+    GhostscriptResult,
+};
+pub use import::{
+    analyze_import_structure, clean_imported_typst, convert_djot_to_prosa_typst,
+    convert_html_fallback, convert_markdown_fallback, fix_import_issues, import_document,
+    ImportAnalysis, ImportIssue, ImportIssueKind, ImportResult,
+};
+pub use pandoc::{
+    run_pandoc_export, translate_prosa_for_pandoc, PandocExportRequest, PandocExportResult,
+    PandocFormat,
+};
+pub use preflight::{
+    create_print_package, format_preflight_report_txt, run_project_preflight, ImageDpiReport,
+    PreflightCategory, PreflightFinding, PreflightReport, PreflightSeverity,
+};
+pub use tools::{
+    detect_all_tools, detect_ghostscript, detect_pandoc, list_installed_icc_profiles,
+    IccProfileInfo, ToolStatus, ToolsStatusReport,
 };
 pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{
@@ -112,7 +145,8 @@ pub use settings::{
     build_lookup_url, load_settings, push_recent_item, read_plugin_config, save_settings,
     validate_id, write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings,
     LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot, RulerButtonsSettings,
-    RulerSettings, ThemeSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    RulerSettings, ThemeSettings, ToolsSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME,
+    SETTINGS_FILE_NAME,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,
