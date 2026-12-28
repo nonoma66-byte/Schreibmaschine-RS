@@ -7,7 +7,7 @@ description = "Schreibmaschine RS — Ablenkungsarme Schreibwerkstatt auf Basis 
 
 [lib]
 name = "schreibmaschine_rs_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
