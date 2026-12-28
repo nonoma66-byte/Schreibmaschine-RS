@@ -70,6 +70,9 @@ pub struct BookPlanBlock {
     pub layout: String,
     pub show_portrait: bool,
     pub taxo_entries: Vec<TaxoDirectoryEntry>,
+    pub columns: Option<u8>,
+    pub column_gutter: Option<String>,
+    pub source_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1015,6 +1018,9 @@ pub fn prepare_book_export(
             layout: blk.layout.clone().unwrap_or_else(|| "liste".to_string()),
             show_portrait: blk.show_portrait,
             taxo_entries,
+            columns: blk.columns,
+            column_gutter: blk.column_gutter.clone(),
+            source_file: blk.file.clone(),
         });
     }
 
@@ -1026,6 +1032,183 @@ pub fn prepare_book_export(
             csl: staged_csl_value,
             mode: bib_cfg.mode.clone(),
             has_visible_block: has_visible_lit,
+        },
+    };
+    let book_plan_json = serde_json::to_string(&payload)?;
+
+    Ok(PreparedBookExport {
+        staged_files,
+        extra_assets,
+        book_plan_json,
+        warnings,
+    })
+}
+
+/// Bereitet genau ein einzelnes Kapitel für die schnelle `F5`-Kapitelvorschau vor (Spec 016).
+/// Übernimmt dabei Kopfstil, Autoren, Rubrik, Spalten und kapitelweise CSL-Literatur.
+pub fn prepare_chapter_preview(
+    loaded: &LoadedProject,
+    resolver: &ResourceResolver,
+    active_rel_file: &str,
+    live_content: &str,
+    effective_lang: &str,
+) -> Result<PreparedBookExport, CoreError> {
+    let target_norm = active_rel_file
+        .trim()
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .to_ascii_lowercase();
+
+    let effective_book = loaded.manifest.effective_book();
+    let Some((idx, blk)) = effective_book.iter().enumerate().find(|(_, b)| {
+        b.block_type == "chapter"
+            && b.file.as_deref().is_some_and(|f| {
+                f.trim()
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .to_ascii_lowercase()
+                    == target_norm
+            })
+    }) else {
+        return Err(CoreError::InvalidPath(format!(
+            "Kapitel '{active_rel_file}' nicht im Buch-Bauplan gefunden."
+        )));
+    };
+
+    let rel_clean = blk
+        .file
+        .as_deref()
+        .unwrap_or(active_rel_file)
+        .trim()
+        .replace('\\', "/");
+    let exceptions = load_hyphenation_exceptions(&loaded.root_dir)?;
+    let mut warnings = Vec::new();
+    let mut staged_files: Vec<(String, String)> = Vec::new();
+    let mut extra_assets: HashMap<String, Vec<u8>> = HashMap::new();
+
+    // Literaturdatenbank & CSL auflösen (falls vorhanden)
+    let bib_cfg = &loaded.manifest.bibliography;
+    let bib_file_trimmed = bib_cfg.file.trim();
+    let mut staged_bib_path = String::new();
+    let mut bib_library: Option<Library> = None;
+    if !bib_file_trimmed.is_empty() {
+        if let Ok(abs_bib) = loaded.resolve_project_file(bib_file_trimmed) {
+            if abs_bib.is_file() {
+                match load_bib_library(&abs_bib) {
+                    Ok(lib) => bib_library = Some(lib),
+                    Err(e) => warnings.push(format!("Kapitel-Bibliografie übersprungen: {e}")),
+                }
+                let ext = abs_bib
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("bib")
+                    .to_ascii_lowercase();
+                let use_enriched_yaml = ext != "yml"
+                    && ext != "yaml"
+                    && bib_library
+                        .as_ref()
+                        .is_some_and(crate::bib::library_has_enriched_manuscripts);
+                if use_enriched_yaml {
+                    if let Some(ref lib) = bib_library {
+                        if let Ok(yaml) = hayagriva::io::to_yaml_str(lib) {
+                            let rel_bib = format!("{STAGED_BIB_DIR}/literatur.yml");
+                            extra_assets.insert(rel_bib.clone(), yaml.into_bytes());
+                            staged_bib_path = format!("/{rel_bib}");
+                        }
+                    }
+                }
+                if staged_bib_path.is_empty() {
+                    if let Ok(bytes) = fs::read(&abs_bib) {
+                        let rel_bib = format!("{STAGED_BIB_DIR}/literatur.{ext}");
+                        extra_assets.insert(rel_bib.clone(), bytes);
+                        staged_bib_path = format!("/{rel_bib}");
+                    }
+                }
+            }
+        }
+    }
+
+    let (csl_file_opt, parsed_style, style_label) =
+        resolve_csl_file_and_style(resolver, Some(&loaded.root_dir), &bib_cfg.csl)?;
+    let staged_csl_value = if let Some(ref csl_path) = csl_file_opt {
+        let rel_csl = format!("{STAGED_BIB_DIR}/style.csl");
+        let bytes = fs::read(csl_path).map_err(|source| CoreError::Io {
+            path: csl_path.clone(),
+            source,
+        })?;
+        extra_assets.insert(rel_csl.clone(), bytes);
+        format!("/{rel_csl}")
+    } else {
+        style_label
+    };
+
+    let header_style = blk.header_style.as_deref().unwrap_or("simple");
+    let adjusted = if matches!(header_style, "block" | "cover") {
+        strip_duplicate_leading_heading(live_content, &blk.title)
+    } else {
+        live_content.to_string()
+    };
+    let hyphenated = apply_hyphenation_exceptions(&adjusted, &exceptions);
+    staged_files.push((rel_clean.clone(), hyphenated));
+
+    let mut bib_path_for_block: Option<String> = None;
+    let effective_bib_mode = match blk.bibliography.as_deref() {
+        Some("none") => "none",
+        Some("chapter") => "chapter",
+        _ => match bib_cfg.mode.as_str() {
+            "chapter" | "both" => "chapter",
+            _ => "none",
+        },
+    };
+    if effective_bib_mode == "chapter" {
+        if let Some(ref lib) = bib_library {
+            let cited = extract_cited_keys(live_content, lib);
+            if let Some(bib_typst) = render_chapter_bibliography_typst(
+                lib,
+                &cited,
+                &parsed_style,
+                effective_lang,
+                "Literatur",
+            ) {
+                let bib_rel = format!("{STAGED_BIB_DIR}/ch_{idx}_bib.typ");
+                staged_files.push((bib_rel.clone(), bib_typst));
+                bib_path_for_block = Some(format!("/{bib_rel}"));
+            }
+        }
+    }
+
+    let plan_block = BookPlanBlock {
+        block_type: blk.block_type.clone(),
+        page_break: "none".to_string(),
+        numbering: blk.numbering.clone(),
+        reset_page: false,
+        orientation: blk.orientation.clone(),
+        path: Some(normalize_staged_rel(&rel_clean)),
+        bib_path: bib_path_for_block,
+        anchor: Some(format!("sm-ch-{idx}")),
+        title: blk.title.clone(),
+        subtitle: blk.subtitle.clone(),
+        section: blk.section.clone(),
+        header_style: header_style.to_string(),
+        status: blk.status.clone(),
+        authors: blk.authors.clone(),
+        id: blk.id.clone().unwrap_or_default(),
+        layout: blk.layout.clone().unwrap_or_else(|| "liste".to_string()),
+        show_portrait: blk.show_portrait,
+        taxo_entries: Vec::new(),
+        columns: blk.columns,
+        column_gutter: blk.column_gutter.clone(),
+        source_file: blk.file.clone(),
+    };
+
+    let payload = BookPlanPayload {
+        blocks: vec![plan_block],
+        authors_index: Vec::new(),
+        bibliography: BookPlanBibliography {
+            file: staged_bib_path,
+            csl: staged_csl_value,
+            mode: bib_cfg.mode.clone(),
+            has_visible_block: false,
         },
     };
     let book_plan_json = serde_json::to_string(&payload)?;

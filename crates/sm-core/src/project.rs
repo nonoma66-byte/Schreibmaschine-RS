@@ -30,6 +30,9 @@ pub struct ProjectLayoutOverrides {
     pub din5008_fold_marks: Option<bool>,
     pub din5008_unlock_margins: Option<bool>,
     pub din5008_footer: Option<String>,
+    pub chapter_start: Option<String>,
+    pub columns: Option<u8>,
+    pub column_gutter: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -145,6 +148,11 @@ pub struct BookBlock {
     pub show_portrait: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    // Spec 016: Spaltenanzahl pro Baustein
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_gutter: Option<String>,
 }
 
 impl BookBlock {
@@ -172,6 +180,8 @@ impl BookBlock {
             fields: Vec::new(),
             show_portrait: false,
             sort: None,
+            columns: None,
+            column_gutter: None,
         }
     }
 

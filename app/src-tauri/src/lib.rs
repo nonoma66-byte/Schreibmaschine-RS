@@ -148,6 +148,7 @@ pub fn run() {
             commands::get_atmosphere_settings,
             commands::save_atmosphere_settings,
             commands::export_pdf,
+            commands::render_preview_svgs,
             commands::open_exported_pdf,
             commands::render_math_svg,
             commands::get_theme_base_url,

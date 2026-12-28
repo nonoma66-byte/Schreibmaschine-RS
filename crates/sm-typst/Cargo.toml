@@ -7,7 +7,9 @@ description = "Eingebetteter Offline-Typst-Compiler für Schreibmaschine RS"
 
 [dependencies]
 sm-core = { path = "../sm-core" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 typst = "0.15.1"
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"

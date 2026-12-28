@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
 pub mod math;
+pub mod preview;
 use math::{compile_math_svg_uncached, normalize_formula, sanitize_hex_color, MathCacheKey, MathLruCache};
+pub use preview::{PreviewDocumentResult, PreviewPageMeta, StagedPreviewRequest};
 
 use sm_core::{CompileRequest, CompileResult, CoreError, TypstCompiler};
 use typst::diag::{eco_format, FileError, FileResult, SourceDiagnostic};
@@ -32,6 +34,7 @@ const VIRTUAL_MAIN_NAME: &str = "/__sm_universal__.typ";
 pub struct EmbeddedTypstCompiler {
     fonts: Arc<OnceLock<FontStore>>,
     math_cache: Arc<Mutex<MathLruCache>>,
+    pub(crate) preview_cache: Arc<Mutex<preview::PreviewLruCache>>,
 }
 
 impl EmbeddedTypstCompiler {
@@ -40,7 +43,21 @@ impl EmbeddedTypstCompiler {
         Self {
             fonts: Arc::new(OnceLock::new()),
             math_cache: Arc::new(Mutex::new(MathLruCache::default())),
+            preview_cache: Arc::new(Mutex::new(preview::PreviewLruCache::default())),
         }
+    }
+
+    /// Rendert gestagete Kapitel oder einen gesamten Buch-Bauplan zu gecachten SVGs inkl. Metadaten.
+    pub fn render_staged_preview(
+        &self,
+        req: &StagedPreviewRequest,
+    ) -> Result<PreviewDocumentResult, CoreError> {
+        preview::render_staged_preview(self, req)
+    }
+
+    /// Aktuelle Anzahl gecachter Vorschau-Dokumente.
+    pub fn preview_cache_len(&self) -> usize {
+        self.preview_cache.lock().map(|c| c.len()).unwrap_or(0)
     }
 
     /// Rendert eine Typst-Math-Formel (inline oder block) mit 256-Einträge-LRU-Cache zu SVG.
@@ -179,8 +196,11 @@ pub(crate) fn format_diagnostics(diags: &[SourceDiagnostic]) -> String {
         .join("\n\n")
 }
 
-impl TypstCompiler for EmbeddedTypstCompiler {
-    fn compile(&self, req: &CompileRequest) -> Result<CompileResult, CoreError> {
+impl EmbeddedTypstCompiler {
+    pub(crate) fn compile_document(
+        &self,
+        req: &CompileRequest,
+    ) -> Result<(PagedDocument, Vec<String>), CoreError> {
         let template_raw =
             fs::read_to_string(&req.template_path).map_err(|source| CoreError::Io {
                 path: req.template_path.clone(),
@@ -189,15 +209,6 @@ impl TypstCompiler for EmbeddedTypstCompiler {
         let template_clean = template_raw
             .strip_prefix('\u{feff}')
             .unwrap_or(&template_raw);
-
-        if let Some(parent) = req.output_pdf.parent() {
-            if !parent.as_os_str().is_empty() && !parent.exists() {
-                fs::create_dir_all(parent).map_err(|source| CoreError::Io {
-                    path: parent.to_path_buf(),
-                    source,
-                })?;
-            }
-        }
 
         let root_dir: PathBuf =
             fs::canonicalize(&req.root_dir).unwrap_or_else(|_| req.root_dir.clone());
@@ -236,10 +247,28 @@ impl TypstCompiler for EmbeddedTypstCompiler {
 
         let warned = typst::compile::<PagedDocument>(&world);
         let mut warnings: Vec<String> = warned.warnings.iter().map(format_diagnostic).collect();
+        warnings.retain(|w| !w.trim().is_empty());
 
         let document = warned
             .output
             .map_err(|errors| CoreError::TypstCompile(format_diagnostics(&errors)))?;
+
+        Ok((document, warnings))
+    }
+}
+
+impl TypstCompiler for EmbeddedTypstCompiler {
+    fn compile(&self, req: &CompileRequest) -> Result<CompileResult, CoreError> {
+        if let Some(parent) = req.output_pdf.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                    path: parent.to_path_buf(),
+                    source,
+                })?;
+            }
+        }
+
+        let (document, warnings) = self.compile_document(req)?;
 
         let pdf_bytes = typst_pdf::pdf(&document, &PdfOptions::default()).map_err(|errors| {
             CoreError::TypstCompile(format_diagnostics(&errors))
@@ -249,9 +278,6 @@ impl TypstCompiler for EmbeddedTypstCompiler {
             path: req.output_pdf.clone(),
             source,
         })?;
-
-        // Doppelte Leerwarnungen vermeiden
-        warnings.retain(|w| !w.trim().is_empty());
 
         Ok(CompileResult {
             output_pdf: req.output_pdf.clone(),

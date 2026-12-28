@@ -58,6 +58,9 @@ pub struct PageConfig {
     pub din5008_form: String,
     pub din5008_fold_marks: bool,
     pub din5008_footer_mm: f64,
+    pub columns: u8,
+    pub column_gutter: String,
+    pub bleed_mm: f64,
 }
 
 impl Default for PageConfig {
@@ -77,6 +80,9 @@ impl Default for PageConfig {
             din5008_form: "B".to_string(),
             din5008_fold_marks: true,
             din5008_footer_mm: 20.0,
+            columns: 1,
+            column_gutter: "5mm".to_string(),
+            bleed_mm: 0.0,
         }
     }
 }
@@ -193,6 +199,9 @@ pub struct ExportOverrides {
     pub editor: Option<String>,
     pub volume: Option<String>,
     pub isbn: Option<String>,
+    pub columns: Option<u8>,
+    pub column_gutter: Option<String>,
+    pub bleed_mm: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,6 +291,22 @@ impl Preset {
         if let Some(ref orientation) = overrides.orientation {
             if matches!(orientation.as_str(), "portrait" | "landscape") {
                 page.orientation = orientation.clone();
+            }
+        }
+        if let Some(cols) = overrides.columns {
+            if matches!(cols, 1 | 2) {
+                page.columns = cols;
+            }
+        }
+        if let Some(ref gutter) = overrides.column_gutter {
+            let trimmed = gutter.trim();
+            if !trimmed.is_empty() {
+                page.column_gutter = trimmed.to_string();
+            }
+        }
+        if let Some(bleed) = overrides.bleed_mm {
+            if (0.0..=20.0).contains(&bleed) {
+                page.bleed_mm = bleed;
             }
         }
 
@@ -397,8 +422,12 @@ impl Preset {
         let mut structure = self.structure.clone();
         if let Some(ref chapter_start) = overrides.chapter_start {
             let trimmed = chapter_start.trim();
-            if !trimmed.is_empty() {
-                structure.chapter_start = trimmed.to_string();
+            match trimmed {
+                "auto" | "flow" => structure.chapter_start = "flow".to_string(),
+                "page" | "any" => structure.chapter_start = "any".to_string(),
+                "right" | "left" => structure.chapter_start = trimmed.to_string(),
+                other if !other.is_empty() => structure.chapter_start = other.to_string(),
+                _ => {}
             }
         }
 

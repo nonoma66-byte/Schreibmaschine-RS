@@ -12,8 +12,8 @@ const BASE_GLYPHS = [
   { char: "“", code: "201C", name: "Anführungszeichen oben (left double quote)", category: "typografie" },
   { char: "‚", code: "201A", name: "Einfaches Anführungszeichen unten (single low-9 quote)", category: "typografie" },
   { char: "‘", code: "2018", name: "Einfaches Anführungszeichen oben (left single quote)", category: "typografie" },
-  { char: "»", code: "00BB", name: "Guillemet rechts (right double angle quote)", category: "typografie" },
-  { char: "«", code: "00AB", name: "Guillemet links (left double angle quote)", category: "typografie" },
+  { char: "»", code: "00BB", name: "Guillemet rechts (right double angle quote)", category: "typografie", alsoCategories: ["franzoesisch"] },
+  { char: "«", code: "00AB", name: "Guillemet links (left double angle quote)", category: "typografie", alsoCategories: ["franzoesisch"] },
   { char: "–", code: "2013", name: "Gedankenstrich / Halbgeviertstrich (en dash)", category: "typografie" },
   { char: "—", code: "2014", name: "Geviertstrich (em dash)", category: "typografie" },
   { char: "…", code: "2026", name: "Auslassungspunkte (horizontal ellipsis)", category: "typografie" },
@@ -32,10 +32,78 @@ const BASE_GLYPHS = [
   { char: "ſ", code: "017F", name: "Langes s (latin small letter long s)", category: "historisch" },
   { char: "☞", code: "261E", name: "Zeigehand / Manicula (white right pointing index)", category: "historisch" },
   { char: "❦", code: "2766", name: "Blatt / Fleuron / Aldusblatt (floral heart)", category: "historisch" },
-  { char: "æ", code: "00E6", name: "Ligatur ae klein (latin small letter ae)", category: "historisch" },
-  { char: "œ", code: "0153", name: "Ligatur oe klein (latin small ligature oe)", category: "historisch" },
-  { char: "Æ", code: "00C6", name: "Ligatur AE groß (latin capital letter ae)", category: "historisch" },
-  { char: "Œ", code: "0152", name: "Ligatur OE groß (latin capital ligature oe)", category: "historisch" },
+  { char: "æ", code: "00E6", name: "Ligatur ae klein (latin small letter ae)", category: "historisch", alsoCategories: ["nordisch"] },
+  { char: "œ", code: "0153", name: "Ligatur oe klein (latin small ligature oe)", category: "historisch", alsoCategories: ["franzoesisch"] },
+  { char: "Æ", code: "00C6", name: "Ligatur AE groß (latin capital letter ae)", category: "historisch", alsoCategories: ["nordisch"] },
+  { char: "Œ", code: "0152", name: "Ligatur OE groß (latin capital ligature oe)", category: "historisch", alsoCategories: ["franzoesisch"] },
+
+  // Nordisch (Dänisch, Norwegisch, Schwedisch, Isländisch, Färöisch)
+  { char: "ø", code: "00F8", name: "Durchgestrichenes o klein / Nordisch, Dänisch, Norwegisch, Søren (latin small letter o with stroke)", category: "nordisch" },
+  { char: "Ø", code: "00D8", name: "Durchgestrichenes O groß / Nordisch, Dänisch, Norwegisch (latin capital letter o with stroke)", category: "nordisch" },
+  { char: "å", code: "00E5", name: "a mit Ring / Skandinavisch, Nordisch (latin small letter a with ring above)", category: "nordisch" },
+  { char: "Å", code: "00C5", name: "A mit Ring / Skandinavisch, Nordisch (latin capital letter a with ring above)", category: "nordisch" },
+  { char: "ð", code: "00F0", name: "Eth klein / Isländisch, Färöisch, Nordisch (latin small letter eth)", category: "nordisch" },
+  { char: "Ð", code: "00D0", name: "Eth groß / Isländisch, Färöisch, Nordisch (latin capital letter eth)", category: "nordisch" },
+  { char: "þ", code: "00FE", name: "Thorn klein / Isländisch, Nordisch (latin small letter thorn)", category: "nordisch" },
+  { char: "Þ", code: "00DE", name: "Thorn groß / Isländisch, Nordisch (latin capital letter thorn)", category: "nordisch" },
+  { char: "á", code: "00E1", name: "a mit Akut klein / Nordisch, Tschechisch (latin small letter a with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "Á", code: "00C1", name: "A mit Akut groß / Nordisch, Tschechisch (latin capital letter a with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "í", code: "00ED", name: "i mit Akut klein / Nordisch, Tschechisch (latin small letter i with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "Í", code: "00CD", name: "I mit Akut groß / Nordisch, Tschechisch (latin capital letter i with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "ó", code: "00F3", name: "o mit Akut klein / Nordisch, Tschechisch (latin small letter o with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "Ó", code: "00D3", name: "O mit Akut groß / Nordisch, Tschechisch (latin capital letter o with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "ú", code: "00FA", name: "u mit Akut klein / Nordisch, Tschechisch (latin small letter u with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "Ú", code: "00DA", name: "U mit Akut groß / Nordisch, Tschechisch (latin capital letter u with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "ý", code: "00FD", name: "y mit Akut klein / Nordisch, Tschechisch (latin small letter y with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+  { char: "Ý", code: "00DD", name: "Y mit Akut groß / Nordisch, Tschechisch (latin capital letter y with acute)", category: "nordisch", alsoCategories: ["tschechisch"] },
+
+  // Französisch
+  { char: "é", code: "00E9", name: "e mit Akut / Accent aigu klein (latin small letter e with acute)", category: "franzoesisch", alsoCategories: ["tschechisch"] },
+  { char: "É", code: "00C9", name: "E mit Akut / Accent aigu groß (latin capital letter e with acute)", category: "franzoesisch", alsoCategories: ["tschechisch"] },
+  { char: "è", code: "00E8", name: "e mit Gravis / Accent grave klein (latin small letter e with grave)", category: "franzoesisch" },
+  { char: "È", code: "00C8", name: "E mit Gravis / Accent grave groß (latin capital letter e with grave)", category: "franzoesisch" },
+  { char: "ê", code: "00EA", name: "e mit Zirkumflex klein (latin small letter e with circumflex)", category: "franzoesisch" },
+  { char: "Ê", code: "00CA", name: "E mit Zirkumflex groß (latin capital letter e with circumflex)", category: "franzoesisch" },
+  { char: "ë", code: "00EB", name: "e mit Trema klein (latin small letter e with diaeresis)", category: "franzoesisch" },
+  { char: "Ë", code: "00CB", name: "E mit Trema groß (latin capital letter e with diaeresis)", category: "franzoesisch" },
+  { char: "à", code: "00E0", name: "a mit Gravis klein (latin small letter a with grave)", category: "franzoesisch" },
+  { char: "À", code: "00C0", name: "A mit Gravis groß (latin capital letter a with grave)", category: "franzoesisch" },
+  { char: "â", code: "00E2", name: "a mit Zirkumflex klein (latin small letter a with circumflex)", category: "franzoesisch" },
+  { char: "Â", code: "00C2", name: "A mit Zirkumflex groß (latin capital letter a with circumflex)", category: "franzoesisch" },
+  { char: "ç", code: "00E7", name: "c mit Cedille klein (latin small letter c with cedilla)", category: "franzoesisch" },
+  { char: "Ç", code: "00C7", name: "C mit Cedille groß (latin capital letter c with cedilla)", category: "franzoesisch" },
+  { char: "î", code: "00EE", name: "i mit Zirkumflex klein (latin small letter i with circumflex)", category: "franzoesisch" },
+  { char: "Î", code: "00CE", name: "I mit Zirkumflex groß (latin capital letter i with circumflex)", category: "franzoesisch" },
+  { char: "ï", code: "00EF", name: "i mit Trema klein (latin small letter i with diaeresis)", category: "franzoesisch" },
+  { char: "Ï", code: "00CF", name: "I mit Trema groß (latin capital letter i with diaeresis)", category: "franzoesisch" },
+  { char: "ô", code: "00F4", name: "o mit Zirkumflex klein (latin small letter o with circumflex)", category: "franzoesisch" },
+  { char: "Ô", code: "00D4", name: "O mit Zirkumflex groß (latin capital letter o with circumflex)", category: "franzoesisch" },
+  { char: "ù", code: "00F9", name: "u mit Gravis klein (latin small letter u with grave)", category: "franzoesisch" },
+  { char: "Ù", code: "00D9", name: "U mit Gravis groß (latin capital letter u with grave)", category: "franzoesisch" },
+  { char: "û", code: "00FB", name: "u mit Zirkumflex klein (latin small letter u with circumflex)", category: "franzoesisch" },
+  { char: "Û", code: "00DB", name: "U mit Zirkumflex groß (latin capital letter u with circumflex)", category: "franzoesisch" },
+  { char: "ÿ", code: "00FF", name: "y mit Trema klein (latin small letter y with diaeresis)", category: "franzoesisch" },
+  { char: "Ÿ", code: "0178", name: "Y mit Trema groß (latin capital letter y with diaeresis)", category: "franzoesisch" },
+
+  // Tschechisch
+  { char: "č", code: "010D", name: "c mit Hatschek klein / Tschechisch (latin small letter c with caron)", category: "tschechisch" },
+  { char: "Č", code: "010C", name: "C mit Hatschek groß / Tschechisch (latin capital letter c with caron)", category: "tschechisch" },
+  { char: "ď", code: "010F", name: "d mit Hatschek klein / Tschechisch (latin small letter d with caron)", category: "tschechisch" },
+  { char: "Ď", code: "010E", name: "D mit Hatschek groß / Tschechisch (latin capital letter d with caron)", category: "tschechisch" },
+  { char: "ě", code: "011B", name: "e mit Hatschek klein / Tschechisch (latin small letter e with caron)", category: "tschechisch" },
+  { char: "Ě", code: "011A", name: "E mit Hatschek groß / Tschechisch (latin capital letter e with caron)", category: "tschechisch" },
+  { char: "ň", code: "0148", name: "n mit Hatschek klein / Tschechisch (latin small letter n with caron)", category: "tschechisch" },
+  { char: "Ň", code: "0147", name: "N mit Hatschek groß / Tschechisch (latin capital letter n with caron)", category: "tschechisch" },
+  { char: "ř", code: "0159", name: "r mit Hatschek klein / Tschechisch, Dvořák (latin small letter r with caron)", category: "tschechisch" },
+  { char: "Ř", code: "0158", name: "R mit Hatschek groß / Tschechisch (latin capital letter r with caron)", category: "tschechisch" },
+  { char: "š", code: "0161", name: "s mit Hatschek klein / Tschechisch (latin small letter s with caron)", category: "tschechisch" },
+  { char: "Š", code: "0160", name: "S mit Hatschek groß / Tschechisch (latin capital letter s with caron)", category: "tschechisch" },
+  { char: "ť", code: "0165", name: "t mit Hatschek klein / Tschechisch (latin small letter t with caron)", category: "tschechisch" },
+  { char: "Ť", code: "0164", name: "T mit Hatschek groß / Tschechisch (latin capital letter t with caron)", category: "tschechisch" },
+  { char: "ž", code: "017E", name: "z mit Hatschek klein / Tschechisch (latin small letter z with caron)", category: "tschechisch" },
+  { char: "Ž", code: "017D", name: "Z mit Hatschek groß / Tschechisch (latin capital letter z with caron)", category: "tschechisch" },
+  { char: "ů", code: "016F", name: "u mit Ring klein / Tschechisch (latin small letter u with ring above)", category: "tschechisch" },
+  { char: "Ů", code: "016E", name: "U mit Ring groß / Tschechisch (latin capital letter u with ring above)", category: "tschechisch" },
 
   // Pfeile, Einheiten & Brüche
   { char: "→", code: "2192", name: "Pfeil rechts (rightwards arrow)", category: "symbole" },
@@ -60,6 +128,9 @@ const CATEGORIES = [
   { id: "typografie", label: "Typografie" },
   { id: "historisch", label: "Historisch" },
   { id: "symbole", label: "Pfeile & Brüche" },
+  { id: "nordisch", label: "Nordisch" },
+  { id: "franzoesisch", label: "Französisch" },
+  { id: "tschechisch", label: "Tschechisch" },
   { id: "custom", label: "Eigene" },
 ];
 
@@ -79,6 +150,12 @@ function normalizeCustomGlyphs(raw) {
       name: typeof item.name === "string" ? item.name : item.char,
       category: "custom",
     }));
+}
+
+function inCategory(glyph, catId) {
+  if (catId === "alle") return true;
+  if (glyph.category === catId) return true;
+  return Array.isArray(glyph.alsoCategories) && glyph.alsoCategories.includes(catId);
 }
 
 function matchesQuery(glyph, query) {
@@ -196,7 +273,7 @@ export async function register(ctx) {
     }
 
     const filtered = allGlyphs().filter((g) => {
-      if (activeCategory !== "alle" && g.category !== activeCategory) return false;
+      if (!inCategory(g, activeCategory)) return false;
       return matchesQuery(g, query);
     });
 

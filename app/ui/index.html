@@ -302,6 +302,7 @@
           <option value="flow">Fließend</option>
           <option value="any">Neue Seite</option>
           <option value="right">Rechte Seite (ungerade)</option>
+          <option value="left">Linke Seite (gerade)</option>
         </select>
 
         <label class="field-label" for="opt-header-mode">Kopfzeile</label>
@@ -334,6 +335,20 @@
           <input id="opt-two-sided" type="checkbox" />
           <span>Doppelseitiger Satz</span>
         </label>
+
+        <div class="sm-hours-row" style="margin-top: 4px;">
+          <label class="field-row" for="opt-columns">
+            <span>Spalten</span>
+            <select id="opt-columns" class="field-control sm-select-compact">
+              <option value="1">1 Spalte</option>
+              <option value="2">2 Spalten</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-column-gutter">
+            <span>Abstand</span>
+            <input id="opt-column-gutter" class="field-control field-number" type="text" value="5mm" />
+          </label>
+        </div>
 
         <div class="section-label" style="margin-top: 6px;">Seitenformat &amp; Ränder</div>
         <label class="field-row" for="opt-paper">
@@ -495,6 +510,9 @@
           <input id="opt-open-after-export" type="checkbox" checked />
           <span>PDF nach Export öffnen</span>
         </label>
+        <button id="btn-open-preview" class="btn btn-full" type="button" style="margin-bottom: 6px;">
+          Vorschau &amp; Leuchttisch (F5)
+        </button>
         <button id="btn-export-pdf" class="btn btn-primary btn-full" type="button">
           Als PDF exportieren…
         </button>
@@ -557,6 +575,7 @@
         <button id="ws-tab-diagrams" class="ws-tab is-active" type="button" role="tab" aria-selected="true" data-ws-tab="diagrams">Diagramme</button>
         <button id="ws-tab-tables" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="tables">Tabellen</button>
         <button id="ws-tab-formulas" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="formulas">Formeln</button>
+        <button id="ws-tab-images" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="images">Bilder</button>
       </div>
 
       <!-- Unter-Tab: Diagramme -->
@@ -629,6 +648,91 @@
         <div class="section-label" style="margin-top: 6px;">Symbol-Palette</div>
         <div id="ws-symbol-groups" class="ws-symbol-groups"></div>
         <div id="ws-symbol-grid" class="ws-symbol-grid"></div>
+      </section>
+
+      <!-- Unter-Tab: Bilder & Buch-Layout (Spec 016) -->
+      <section id="ws-pane-images" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <div class="ws-template-list">
+          <button id="ws-btn-insert-image" class="btn btn-primary" type="button">Bild einfügen…</button>
+          <button id="ws-btn-insert-image-row" class="btn" type="button">Bild-Reihe einfügen…</button>
+          <button id="ws-btn-insert-ausbruch-aussen" class="btn" type="button">Ausbruch außen…</button>
+          <button id="ws-btn-insert-ausbruch-rand" class="btn" type="button">Ausbruch Rand (vollbreit)…</button>
+        </div>
+
+        <div class="section-label" style="margin-top: 10px;">Vollbild (#vollbild)</div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="ws-vb-height">
+            <span>Höhe</span>
+            <select id="ws-vb-height" class="field-control sm-select-compact">
+              <option value="100%">Ganzseitig (100%)</option>
+              <option value="45%">Halbseitig (45%)</option>
+              <option value="35%">Drittel (35%)</option>
+            </select>
+          </label>
+          <label class="field-row" for="ws-vb-pos">
+            <span>Lage</span>
+            <select id="ws-vb-pos" class="field-control sm-select-compact">
+              <option value="oben">Oben</option>
+              <option value="unten">Unten</option>
+            </select>
+          </label>
+        </div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="ws-vb-side">
+            <span>Seite</span>
+            <select id="ws-vb-side" class="field-control sm-select-compact">
+              <option value="auto">Auto</option>
+              <option value="links">Links (gerade)</option>
+              <option value="rechts">Rechts (ungerade)</option>
+            </select>
+          </label>
+          <label class="field-row" for="ws-vb-after">
+            <span>Danach</span>
+            <select id="ws-vb-after" class="field-control sm-select-compact">
+              <option value="auto">Auto</option>
+              <option value="vakat">Vakat-Rückseite</option>
+            </select>
+          </label>
+        </div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="ws-vb-box-pos">
+            <span>Box</span>
+            <select id="ws-vb-box-pos" class="field-control sm-select-compact">
+              <option value="unten-links">Unten links</option>
+              <option value="unten-rechts">Unten rechts</option>
+              <option value="oben-links">Oben links</option>
+              <option value="oben-rechts">Oben rechts</option>
+              <option value="mitte">Mitte</option>
+              <option value="unten-band">Band unten</option>
+            </select>
+          </label>
+          <label class="field-row" for="ws-vb-box-style">
+            <span>Stil</span>
+            <select id="ws-vb-box-style" class="field-control sm-select-compact">
+              <option value="hell">Hell</option>
+              <option value="dunkel">Dunkel</option>
+              <option value="rahmen">Rahmen</option>
+            </select>
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="ws-vb-overlay" type="checkbox" />
+          <span>Mit Overlay-Textbox</span>
+        </label>
+        <button id="ws-btn-insert-vollbild" class="btn btn-full" type="button" style="margin-top: 4px;">
+          Vollbild einfügen…
+        </button>
+
+        <div class="section-label" style="margin-top: 10px;">Layout-Bausteine</div>
+        <div class="ws-template-list">
+          <button id="ws-btn-insert-vakat" class="btn" type="button">Vakatseite (#vakat)</button>
+          <button id="ws-btn-insert-twocol" class="btn" type="button">Zweispaltiger Abschnitt</button>
+          <label class="check-row" style="margin-left: 2px;">
+            <input id="ws-twocol-line" type="checkbox" />
+            <span>Trennlinie zwischen Spalten</span>
+          </label>
+          <button id="ws-btn-insert-colbreak" class="btn" type="button">Spaltenumbruch (#spaltenumbruch)</button>
+        </div>
       </section>
     </aside>
 
@@ -1566,6 +1670,49 @@
           <button id="bib-ass-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
         </div>
       </div>
+    </div>
+
+    <!-- Einheitliches F5-Lesevorschau-Overlay & Buch-Leuchttisch (Spec 016) -->
+    <div id="preview-overlay" class="preview-overlay" aria-label="Papier-Lesevorschau & Buch-Leuchttisch" aria-hidden="true" hidden>
+      <div class="preview-toolbar" role="toolbar" aria-label="Vorschau-Steuerung">
+        <div class="preview-toolbar-group" role="group" aria-label="Ansichtsmodus">
+          <button type="button" class="preview-tb-btn is-active" data-preview-mode="single" aria-pressed="true" title="Einzelseite">Einzel</button>
+          <button type="button" class="preview-tb-btn" data-preview-mode="spread" aria-pressed="false" title="Doppelseiten-Aufschlag">Doppelseite</button>
+          <button type="button" class="preview-tb-btn" data-preview-mode="lighttable" aria-pressed="false" title="Buch-Leuchttisch (Raster)">Leuchttisch</button>
+        </div>
+
+        <span class="preview-tb-sep"></span>
+
+        <div class="preview-toolbar-group">
+          <button id="preview-btn-prev" type="button" class="preview-tb-btn" title="Vorherige Seite (←)">‹</button>
+          <span id="preview-page-info" class="preview-tb-info">—</span>
+          <button id="preview-btn-next" type="button" class="preview-tb-btn" title="Nächste Seite (→)">›</button>
+        </div>
+
+        <span class="preview-tb-sep"></span>
+
+        <div class="preview-toolbar-group">
+          <button id="preview-btn-zoom-out" type="button" class="preview-tb-btn" title="Verkleinern (Strg+-)">−</button>
+          <span id="preview-zoom-info" class="preview-tb-info preview-zoom-info">Fit</span>
+          <button id="preview-btn-zoom-in" type="button" class="preview-tb-btn" title="Vergrößern (Strg++)">+</button>
+          <button id="preview-btn-zoom-fit" type="button" class="preview-tb-btn is-active" title="An Fenster anpassen">Fit</button>
+          <button id="preview-btn-zoom-100" type="button" class="preview-tb-btn" title="100 % Originalgröße">100%</button>
+        </div>
+
+        <span class="preview-tb-sep"></span>
+
+        <div class="preview-toolbar-group">
+          <button id="preview-btn-proof" type="button" class="preview-tb-btn" aria-pressed="false" title="Zwischen Reinschrift und Korrekturfahne wechseln">Reinschrift</button>
+          <button id="preview-btn-scope" type="button" class="preview-tb-btn" title="Zwischen aktuellem Kapitel und Gesamtbuch wechseln">Kapitel</button>
+          <button id="preview-btn-refresh" type="button" class="preview-tb-btn" title="Neu rendern">↻</button>
+        </div>
+
+        <button id="preview-btn-close" type="button" class="preview-tb-btn preview-tb-close" title="Schließen (F5 / Esc)">×</button>
+      </div>
+
+      <div id="preview-status" class="preview-status" hidden>Rendere Vorschau…</div>
+      <div id="preview-error" class="preview-error" hidden></div>
+      <div id="preview-stage" class="preview-stage" data-mode="single"></div>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

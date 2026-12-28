@@ -202,9 +202,35 @@ class BildCardWidget extends WidgetType {
 
     for (const w of ["35%", "60%", "100%"]) {
       toolbar.append(
-        makeToolbarBtn(w, (data.width || "60%") === w, () => update({ width: w })),
+        makeToolbarBtn(w, !data.ausbruch && (data.width || "60%") === w, () =>
+          update({ width: w, ausbruch: "" }),
+        ),
       );
     }
+
+    const sep2 = document.createElement("span");
+    sep2.className = "sm-card-sep";
+    toolbar.append(
+      sep2,
+      makeToolbarBtn(
+        "Außen",
+        data.ausbruch === "aussen",
+        () => update({ ausbruch: data.ausbruch === "aussen" ? "" : "aussen" }),
+        "In den Außenrand ausbrechen",
+      ),
+      makeToolbarBtn(
+        "Rand",
+        data.ausbruch === "rand",
+        () => update({ ausbruch: data.ausbruch === "rand" ? "" : "rand" }),
+        "Über volle Papierbreite ausbrechen",
+      ),
+      makeToolbarBtn(
+        "2-Sp.",
+        data.spalten === "alle",
+        () => update({ spalten: data.spalten === "alle" ? "" : "alle" }),
+        "Im Zweispaltensatz über beide Spalten setzen",
+      ),
+    );
 
     toolbar.append(
       makeNotizBtn(from, this.attachedNotiz, view),
@@ -577,6 +603,21 @@ class CsvCardWidget extends WidgetType {
       makeToolbarBtn("Tabelle bearbeiten", false, () => {
         this.cardCtx.openCsvEditor(data.path);
       }),
+      makeToolbarBtn(
+        "2-Sp.",
+        data.spalten === "alle",
+        () =>
+          replaceRangeInView(
+            view,
+            from,
+            to,
+            serializeCsvTabelle({
+              ...data,
+              spalten: data.spalten === "alle" ? "" : "alle",
+            }),
+          ),
+        "Im Zweispaltensatz über beide Spalten setzen",
+      ),
       makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );

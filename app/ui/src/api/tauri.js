@@ -369,6 +369,10 @@ export async function exportPdf(request) {
   return invoke("export_pdf", { request });
 }
 
+export async function renderPreviewSvgs(request) {
+  return invoke("render_preview_svgs", { request });
+}
+
 export async function openExportedPdf(path) {
   return invoke("open_exported_pdf", { path });
 }

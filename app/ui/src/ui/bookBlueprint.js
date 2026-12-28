@@ -70,6 +70,8 @@ function sanitizeBlockForApi(blk) {
       : [],
     show_portrait: Boolean(blk.show_portrait),
     sort: blk.sort || null,
+    columns: blk.columns === 1 || blk.columns === 2 ? blk.columns : null,
+    column_gutter: blk.column_gutter || null,
   };
 }
 
@@ -159,6 +161,15 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
       ],
       working.orientation || "",
     );
+    const colsSel = mkSelect(
+      [
+        ["", "Projektstandard"],
+        ["1", "1 Spalte"],
+        ["2", "2 Spalten"],
+      ],
+      working.columns ? String(working.columns) : "",
+    );
+    const gutterInp = mkInput(working.column_gutter || "", "z. B. 5mm");
     const hstyleSel = mkSelect(
       [
         ["simple", "Einfache Überschrift"],
@@ -268,6 +279,8 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
       mkField("Seitenumbruch davor", breakSel),
       mkField("Seitenzahlen", numSel),
       mkField("Ausrichtung", orientSel),
+      mkField("Spalten", colsSel),
+      mkField("Spaltenabstand", gutterInp),
     );
     formEl.append(gridTop, resetRow, includeRow);
     if (working.type === "taxo_verzeichnis") {
@@ -371,6 +384,8 @@ export function openBookBlockEditor(block, { isNew = false } = {}) {
               : working.fields,
           show_portrait: working.type === "taxo_verzeichnis" ? portraitChk.checked : working.show_portrait,
           sort: working.type === "taxo_verzeichnis" ? taxoSortSel.value : working.sort,
+          columns: colsSel.value ? parseInt(colsSel.value, 10) : null,
+          column_gutter: gutterInp.value.trim() || null,
         }),
       );
     };
@@ -470,6 +485,7 @@ export function renderBookBlueprintList(
     if (blk.id) parts.push(`#${blk.id}`);
     const brk = BREAK_LABELS[blk.break];
     if (brk) parts.push(`↳ ${brk}`);
+    if (blk.columns === 2) parts.push("2 Sp.");
     if (blk.reset_page) parts.push("S. 1");
     if (typeof blk.word_count === "number") parts.push(`${blk.word_count} W.`);
     if (Array.isArray(blk.authors) && blk.authors.length > 0) {

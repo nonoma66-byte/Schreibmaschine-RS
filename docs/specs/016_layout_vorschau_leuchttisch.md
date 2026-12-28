@@ -1,6 +1,6 @@
 # Spec 016: Moderne Bildformate, Zweispaltigkeit & Einheitliche `F5`-Vorschau + Leuchttisch
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 001–015 (`sm-core`, `sm-typst`, Buch-Bauplan Spec 013, Korrekturfahne Spec 011)  
 **Ziel:** Zwei eng verzahnte Bausteine in einem Guss: (1) modernes Buch-Layout in `universal.typ` (`#vollbild`, Vakat-Steuerung, Satzspiegel-Ausbruch, linker Kapitelbeginn, Zweispaltigkeit) und (2) **eine einzige SVG-Render-Pipeline** (`crates/sm-typst/src/preview.rs`) für die schnelle `F5`-Papier-Lesevorschau inklusive **Buch-Leuchttisch** als Doppelseiten-Miniaturübersicht.
 
@@ -105,10 +105,10 @@ Statt zweier getrennter Render-Pipelines nutzt die Lesevorschau **und** der Buch
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **`#vollbild` & Vakat:** Ganzseitige (inkl. Overlay-Textbox & Safe Zone) und halbseitige Vollbilder funktionieren mit `seite: "links" | "rechts"`, `danach: "vakat"` sowie zwei direkt aufeinanderfolgenden Vollseiten ohne überflüssige Leerseiten.
-- [ ] **Satzspiegel-Ausbruch & linker Beginn:** `ausbruch: "aussen" | "rand"` reagiert korrekt auf gerade/ungerade Seiten; `chapter_start = "left"` / `break = "left"` arbeitet sauber mit Vakat-Ausgleich.
-- [ ] **Zweispaltigkeit:** `columns = 2` (global & pro Baustein), `#zweispaltig[...]` inkl. `#spaltenumbruch` sowie `spalten: "alle"` an Bildern/Tabellen rendern sauber in Typst und fallen im Pandoc-Export (Spec 017) sauber zurück.
-- [ ] **`F5`-Lesevorschau & Buch-Leuchttisch:** Eine einzige `preview.rs`-Pipeline rendert Kapitel und Gesamtbuch als scharfe SVGs; Einzelseite, Doppelseiten-Aufschlag, Leuchttisch (inkl. `Vakat`-Diagonalen, Badges & Doppelklick-Sprung), Zoom und Live-Wechsel *Reinschrift ↔ Korrekturfahne* funktionieren flüssig.
+- [x] **`#vollbild` & Vakat:** Ganzseitige (inkl. Overlay-Textbox & Safe Zone) und halbseitige Vollbilder funktionieren mit `seite: "links" | "rechts"`, `danach: "vakat"` sowie zwei direkt aufeinanderfolgenden Vollseiten ohne überflüssige Leerseiten.
+- [x] **Satzspiegel-Ausbruch & linker Beginn:** `ausbruch: "aussen" | "rand"` reagiert korrekt auf gerade/ungerade Seiten; `chapter_start = "left"` / `break = "left"` arbeitet sauber mit Vakat-Ausgleich.
+- [x] **Zweispaltigkeit:** `columns = 2` (global & pro Baustein), `#zweispaltig[...]` inkl. `#spaltenumbruch` sowie `spalten: "alle"` an Bildern/Tabellen rendern sauber in Typst und fallen im Pandoc-Export (Spec 017) sauber zurück.
+- [x] **`F5`-Lesevorschau & Buch-Leuchttisch:** Eine einzige `preview.rs`-Pipeline rendert Kapitel und Gesamtbuch als scharfe SVGs; Einzelseite, Doppelseiten-Aufschlag, Leuchttisch (inkl. `Vakat`-Diagonalen, Badges & Doppelklick-Sprung), Zoom und Live-Wechsel *Reinschrift ↔ Korrekturfahne* funktionieren flüssig.
 
 ---
 

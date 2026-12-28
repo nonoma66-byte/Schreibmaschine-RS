@@ -39,6 +39,9 @@
 #let margin_outside = _page.at("margin_outside_mm", default: 25.0) * 1mm
 #let margin_top = _page.at("margin_top_mm", default: 25.0) * 1mm
 #let margin_bottom = _page.at("margin_bottom_mm", default: 25.0) * 1mm
+#let page_columns = calc.max(1, calc.min(2, int(_page.at("columns", default: 1))))
+#let page_column_gutter_raw = _page.at("column_gutter", default: "5mm")
+#let page_bleed = _page.at("bleed_mm", default: 0.0) * 1mm
 
 // --- 2. Typografie & Absatzstil ---
 #let font_family = _typo.at("font_family", default: "serif")
@@ -122,10 +125,60 @@
 }
 
 #let fn_hanging_len = _parse_len(fn_hanging_raw, 1.5em)
+#let page_column_gutter = _parse_len(page_column_gutter_raw, 5mm)
 
-// Zustände für Vakatseiten, Kapitelstarts, Seitennummerierung & laufende Kolumnentitel
+// Zustände für Vakatseiten, Kapitelstarts, Spaltenzahl, Seitennummerierung & Kolumnentitel
 #let _sm_num_fmt = state("sm-num-fmt", "1")
 #let _sm_cur_chapter = state("sm-cur-chapter", (title: "", authors: ""))
+#let _sm_active_cols = state("sm-active-cols", page_columns)
+
+#let _sm_page_margins_at(p) = {
+  if two_sided {
+    if calc.even(p) {
+      (left: margin_outside, right: margin_inside + binding_correction)
+    } else {
+      (left: margin_inside + binding_correction, right: margin_outside)
+    }
+  } else {
+    (left: margin_inside, right: margin_outside)
+  }
+}
+
+#let _sm_content_to_plain(el) = {
+  if type(el) == str {
+    el
+  } else if type(el) == content {
+    if el.has("text") {
+      el.text
+    } else if el.has("children") {
+      el.children.map(ch => _sm_content_to_plain(ch)).join("")
+    } else if el.has("body") {
+      _sm_content_to_plain(el.body)
+    } else {
+      ""
+    }
+  } else {
+    str(el)
+  }
+}
+
+// Seitenumbruch mit nativer Rechts-/Links-Steuerung (konvergenzfrei, Spec 013 / Spec 016)
+#let _sm_break(kind) = {
+  if kind == "page" or kind == "any" {
+    pagebreak(weak: true)
+  } else if kind == "right" {
+    pagebreak(weak: true, to: "odd")
+  } else if kind == "left" {
+    pagebreak(weak: true, to: "even")
+  }
+}
+
+// Eigenständige Vakatseite (ohne Kopf-/Fußzeile)
+#let vakat = {
+  pagebreak(weak: true)
+  [#metadata(true) <sm-vakat-page>]
+  pagebreak()
+}
 
 #let _sm_is_vakat_page(p) = {
   query(<sm-vakat-page>).any(m => m.location().page() == p)
@@ -233,6 +286,7 @@
   ..page_setup,
   flipped: page_orientation == "landscape",
   margin: page_margin,
+  columns: page_columns,
   background: page_bg,
   header-ascent: 35%,
   footer-descent: 35%,
@@ -289,6 +343,8 @@
   },
 )
 
+#set columns(gutter: page_column_gutter)
+
 // --- 5. Grundtypografie & Mikrotypografie ---
 #set text(
   font: body_fonts,
@@ -338,17 +394,22 @@
 #show heading.where(level: 1): set block(above: 1.6em, below: 0.8em)
 #show heading.where(level: 1): it => {
   if not _has_book_plan {
-    if chapter_start == "right" {
-      pagebreak(weak: true, to: "odd")
-    } else if chapter_start == "any" {
-      pagebreak(weak: true)
+    if chapter_start == "right" or chapter_start == "left" or chapter_start == "any" or chapter_start == "page" {
+      _sm_break(chapter_start)
     }
     if fn_numbering == "chapter" {
       counter(footnote).update(0)
     }
     [#metadata(true) <sm-no-header-page>]
+    [#metadata((file: "", title: _sm_content_to_plain(it.body))) <sm-chapter-page>]
+    if page_columns >= 2 {
+      place(top, scope: "parent", float: true, clearance: 1.0em, block(width: 100%, it))
+    } else {
+      it
+    }
+  } else {
+    it
   }
-  it
 }
 
 #show heading.where(level: 2): set text(size: 1.2em)
@@ -675,22 +736,219 @@
   }
 })
 
-#let bild(pfad, breite: 60%, ausrichtung: "mitte", text: none) = {
-  let fig = figure(
-    image(_resolve_asset(pfad), width: breite),
-    caption: text,
-  )
-  context {
+#let _sm_vollbild_overlay(body, box_position, box_stil) = {
+  let safe = 14mm
+  let is_band = box_position == "unten-band"
+  let box_align = if box_position == "oben-links" {
+    top + left
+  } else if box_position == "oben-rechts" {
+    top + right
+  } else if box_position == "mitte" {
+    center + horizon
+  } else if box_position == "unten-rechts" {
+    bottom + right
+  } else if is_band {
+    bottom + left
+  } else {
+    bottom + left
+  }
+
+  let fg = if box_stil == "dunkel" { luma(248) } else { luma(22) }
+  let bg = if box_stil == "dunkel" {
+    rgb(20, 20, 24, 212)
+  } else if box_stil == "rahmen" {
+    rgb(255, 255, 255, 202)
+  } else {
+    rgb(255, 255, 255, 224)
+  }
+  let stroke_val = if box_stil == "rahmen" { 1.2pt + luma(35) } else { none }
+
+  let styled_body = block(
+    width: if is_band { 100% } else { auto },
+    inset: if is_band { (x: safe, y: 8mm) } else { (x: 11pt, y: 9pt) },
+    radius: if is_band { 0pt } else { 2pt },
+    fill: bg,
+    stroke: stroke_val,
+  )[
+    #set text(fill: fg)
+    #set par(first-line-indent: 0pt, justify: false)
+    #show heading: set text(fill: fg)
+    #body
+  ]
+
+  if is_band {
+    place(bottom + left, block(width: 100%, styled_body))
+  } else {
+    let dx_val = if box_position == "oben-links" or box_position == "unten-links" {
+      safe
+    } else if box_position == "oben-rechts" or box_position == "unten-rechts" {
+      -safe
+    } else {
+      0pt
+    }
+    let dy_val = if box_position == "oben-links" or box_position == "oben-rechts" {
+      safe
+    } else if box_position == "unten-links" or box_position == "unten-rechts" {
+      -safe
+    } else {
+      0pt
+    }
+    place(
+      box_align,
+      dx: dx_val,
+      dy: dy_val,
+      block(width: if box_position == "mitte" { 72% } else { 58% }, styled_body),
+    )
+  }
+}
+
+// Ganz- & halbseitiges Vollbild mit Vakat-Steuerung & Overlay-Textbox (Spec 016)
+#let vollbild(
+  pfad,
+  seite: "auto",
+  hoehe: 100%,
+  position: "oben",
+  beschnitt: true,
+  danach: "auto",
+  box_position: "unten-links",
+  box_stil: "hell",
+  ..body_args
+) = {
+  let body = if body_args.pos().len() > 0 { body_args.pos().at(0) } else { none }
+  let is_full = type(hoehe) == ratio and hoehe >= 100%
+
+  if is_full {
+    if seite == "links" {
+      _sm_break("left")
+    } else if seite == "rechts" {
+      _sm_break("right")
+    } else {
+      pagebreak(weak: true)
+    }
+    let b = if beschnitt { page_bleed } else { 0pt }
+    page(margin: 0pt, header: none, footer: none, columns: 1, background: none)[
+      #box(width: 100%, height: 100%)[
+        #metadata((path: pfad, mode: "full")) <sm-fullscreen-page>
+        #place(
+          top + left,
+          dx: -b,
+          dy: -b,
+          image(
+            _resolve_asset(pfad),
+            width: 100% + 2 * b,
+            height: 100% + 2 * b,
+            fit: "cover",
+          ),
+        )
+        #if body != none {
+          _sm_vollbild_overlay(body, box_position, box_stil)
+        }
+      ]
+    ]
+    if danach == "vakat" {
+      page(margin: 0pt, header: none, footer: none, columns: 1, background: none)[
+        #box(width: 100%, height: 100%)[#metadata(true) <sm-vakat-page>]
+      ]
+    }
+  } else {
+    let float_pos = if position == "unten" { bottom } else { top }
+    place(
+      float_pos,
+      scope: "parent",
+      float: true,
+      clearance: 1.2em,
+      context {
+        let is_html = if "target" in std { target() == "html" } else { false }
+        if is_html {
+          figure(image(_resolve_asset(pfad), width: 100%))
+          if body != none { body }
+        } else {
+          [#metadata((path: pfad, mode: "half")) <sm-fullscreen-page>]
+          if position == "oben" {
+            [#metadata(true) <sm-no-header-page>]
+          }
+          let m = _sm_page_margins_at(here().page())
+          let b = if beschnitt { page_bleed } else { 0pt }
+          let h_len = if type(hoehe) == ratio {
+            page.height * hoehe
+          } else if type(hoehe) == length {
+            hoehe
+          } else {
+            page.height * 0.45
+          }
+          pad(
+            left: -(m.left + b),
+            right: -(m.right + b),
+            top: if position == "oben" { -(margin_top + b) } else { 0pt },
+            bottom: if position == "unten" { -(margin_bottom + b) } else { 0pt },
+            block(width: 100%, height: h_len + b, clip: true)[
+              #image(_resolve_asset(pfad), width: 100%, height: 100%, fit: "cover")
+              #if body != none {
+                _sm_vollbild_overlay(body, box_position, box_stil)
+              }
+            ],
+          )
+        }
+      },
+    )
+  }
+}
+
+#let bild(
+  pfad,
+  breite: 60%,
+  hoehe: auto,
+  ausrichtung: "mitte",
+  text: none,
+  unterschrift: none,
+  ausbruch: none,
+  beschnitt: true,
+  spalten: "auto",
+) = {
+  let cap = if unterschrift != none { unterschrift } else { text }
+  let img_fit = if hoehe != auto { "cover" } else { "contain" }
+  let render_fig() = context {
     let is_html = if "target" in std { target() == "html" } else { false }
     if is_html {
-      fig
-    } else if ausrichtung == "links" {
-      align(left, fig)
-    } else if ausrichtung == "rechts" {
-      align(right, fig)
+      figure(image(_resolve_asset(pfad), width: 100%), caption: cap)
+    } else if ausbruch == "aussen" {
+      let p = here().page()
+      let ext = calc.max(0pt, margin_outside - 5mm)
+      let is_left_page = two_sided and calc.even(p)
+      let img_el = pad(
+        left: if is_left_page { -ext } else { 0pt },
+        right: if is_left_page { 0pt } else { -ext },
+        image(_resolve_asset(pfad), width: 100%, height: hoehe, fit: img_fit),
+      )
+      figure(img_el, kind: image, supplement: [Abbildung], caption: cap)
+    } else if ausbruch == "rand" {
+      let m = _sm_page_margins_at(here().page())
+      let b = if beschnitt { page_bleed } else { 0pt }
+      let img_el = pad(
+        left: -(m.left + b),
+        right: -(m.right + b),
+        image(_resolve_asset(pfad), width: 100%, height: hoehe, fit: img_fit),
+      )
+      figure(img_el, kind: image, supplement: [Abbildung], caption: cap)
     } else {
-      align(center, fig)
+      let fig = figure(
+        image(_resolve_asset(pfad), width: breite, height: hoehe, fit: img_fit),
+        caption: cap,
+      )
+      if ausrichtung == "links" {
+        align(left, fig)
+      } else if ausrichtung == "rechts" {
+        align(right, fig)
+      } else {
+        align(center, fig)
+      }
     }
+  }
+
+  if spalten == "alle" {
+    place(top, scope: "parent", float: true, clearance: 1.2em, block(width: 100%, render_fig()))
+  } else {
+    render_fig()
   }
 }
 
@@ -731,8 +989,9 @@
 #let umfluss(pfad, seite: "links", breite: 35%, text: none, body) = {
   context {
     let is_html = if "target" in std { target() == "html" } else { false }
-    if is_html {
-      figure(image(_resolve_asset(pfad)), caption: text)
+    let in_two_cols = _sm_active_cols.get() >= 2
+    if is_html or in_two_cols {
+      figure(image(_resolve_asset(pfad), width: 100%), caption: text)
       body
     } else {
       let fig = block(
@@ -751,7 +1010,41 @@
   }
 }
 
-#let csv-tabelle(pfad, titel: none, trenner: ";") = {
+#let spaltenumbruch = colbreak()
+
+#let zweispaltig(abstand: 5mm, linie: false, body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    body
+  } else {
+    let g = _parse_len(abstand, 5mm)
+    let cols_body = {
+      _sm_active_cols.update(2)
+      columns(2, gutter: g, body)
+      _sm_active_cols.update(page_columns)
+    }
+    if linie {
+      layout(sz => {
+        let measured = measure(block(width: sz.width, cols_body))
+        if measured.height <= sz.height {
+          block(width: 100%)[
+            #place(
+              top + center,
+              line(start: (0pt, 0pt), end: (0pt, measured.height), stroke: 0.4pt + luma(175)),
+            )
+            #cols_body
+          ]
+        } else {
+          cols_body
+        }
+      })
+    } else {
+      cols_body
+    }
+  }
+}
+
+#let csv-tabelle(pfad, titel: none, trenner: ";", spalten: "auto") = {
   let rows = csv(_resolve_asset(pfad), delimiter: trenner)
   if rows.len() == 0 {
     none
@@ -766,7 +1059,7 @@
     } else {
       ()
     }
-    figure(
+    let fig = figure(
       caption: titel,
       table(
         columns: col_count,
@@ -774,6 +1067,11 @@
         ..body_cells,
       ),
     )
+    if spalten == "alle" {
+      place(top, scope: "parent", float: true, clearance: 1.2em, block(width: 100%, fig))
+    } else {
+      fig
+    }
   }
 }
 
@@ -934,24 +1232,6 @@
   out
 }
 
-#let _sm_content_to_plain(el) = {
-  if type(el) == str {
-    el
-  } else if type(el) == content {
-    if el.has("text") {
-      el.text
-    } else if el.has("children") {
-      el.children.map(ch => _sm_content_to_plain(ch)).join("")
-    } else if el.has("body") {
-      _sm_content_to_plain(el.body)
-    } else {
-      ""
-    }
-  } else {
-    str(el)
-  }
-}
-
 // Register-Makro (Spec 013): #reg("Dessau", art: "orte"), #reg("Dessau", unter: "Schloss", art: "orte"), #reg[Dessau]
 #let reg(begriff, unter: none, art: "stichwort", anzeigen: auto, ..rest) = {
   let key = _sm_content_to_plain(begriff).trim()
@@ -1078,29 +1358,6 @@
         block(above: 0pt, below: 0.35em, e)
       }
     ]
-  }
-}
-
-// Seitenumbruch mit wirklich leeren Vakatseiten (Spec 013)
-#let _sm_break(kind) = {
-  if kind == "page" {
-    pagebreak(weak: true)
-  } else if kind == "right" {
-    pagebreak(weak: true)
-    context {
-      if calc.even(here().page()) {
-        [#metadata(true) <sm-vakat-page>]
-        pagebreak()
-      }
-    }
-  } else if kind == "left" {
-    pagebreak(weak: true)
-    context {
-      if calc.odd(here().page()) {
-        [#metadata(true) <sm-vakat-page>]
-        pagebreak()
-      }
-    }
   }
 }
 
@@ -1274,6 +1531,10 @@
   bild: bild,
   bildreihe: bildreihe,
   umfluss: umfluss,
+  vollbild: vollbild,
+  vakat: vakat,
+  zweispaltig: zweispaltig,
+  spaltenumbruch: spaltenumbruch,
   "csv-tabelle": csv-tabelle,
   tiny: tiny,
   scriptsize: scriptsize,
@@ -1322,180 +1583,210 @@
     let _authors = _b.at("authors", default: ())
     let _id = _b.at("id", default: "")
     let _anchor = _b.at("anchor", default: none)
+    let _blk_cols_raw = _b.at("columns", default: none)
+    let _blk_cols = if _blk_cols_raw != none { calc.max(1, calc.min(2, int(_blk_cols_raw))) } else { page_columns }
+    let _blk_gutter = _parse_len(_b.at("column_gutter", default: none), page_column_gutter)
+    let _source_file = _b.at("source_file", default: none)
+    let _src_str = if _source_file != none { str(_source_file) } else { "" }
 
     _sm_break(_brk)
     if _num != none { _sm_num_fmt.update(_num) }
     if _rst { counter(page).update(1) }
 
-    if _t == "schmutztitel" {
-      [#metadata(true) <sm-no-header-page>]
-      block(width: 100%, above: 25%, below: 2em)[
-        #set par(first-line-indent: 0pt, justify: false)
-        #align(center, text(size: 1.5em, weight: "medium", tracking: 0.04em, doc_title))
-      ]
-    } else if _t == "titel" {
-      [#metadata(true) <sm-no-header-page>]
-      block(width: 100%, above: 20%, below: 2em)[
-        #set par(first-line-indent: 0pt, justify: false)
-        #align(center)[
-          #if doc_editor != "" [
-            #text(size: 0.95em, fill: luma(70), doc_editor)
-            #v(0.8em)
-          ] else if doc_author != "" [
-            #text(size: 1.05em, tracking: 0.08em, fill: luma(70), upper(doc_author))
-            #v(1.0em)
-          ]
-          #text(size: 2.1em, weight: "bold", doc_title)
-          #if doc_subtitle != "" [
-            #v(0.65em)
-            #text(size: 1.18em, style: "italic", fill: luma(60), doc_subtitle)
-          ]
-          #if doc_volume != "" [
-            #v(1.4em)
-            #text(size: 1.0em, fill: luma(80), doc_volume)
-          ]
-        ]
-      ]
-    } else if _t == "impressum" {
-      [#metadata(true) <sm-no-header-page>]
-      block(width: 100%, above: 1em, below: 1em)[
-        #set text(size: 0.88em)
-        #set par(first-line-indent: 0pt, justify: false, leading: 0.55em)
-        #if _path != none {
-          eval(read(_path), mode: "markup", scope: _prosa_scope)
-        } else [
-          *#doc_title*\
-          #if doc_subtitle != "" [#doc_subtitle\ ]
-          #if doc_author != "" [Autor: #doc_author\ ]
-          #if doc_editor != "" [Herausgabe: #doc_editor\ ]
-          #if doc_volume != "" [Band / Ausgabe: #doc_volume\ ]
-          #if doc_isbn != "" [ISBN: #doc_isbn\ ]
-        ]
-      ]
-    } else if _t == "inhalt" {
-      let _toc_t = if _title != "" { _title } else { "Inhalt" }
-      outline(title: _toc_t, indent: 1.4em, depth: 2)
-    } else if _t == "infobox" {
-      if _path != none {
-        block(
-          width: 100%,
-          above: 1.0em,
-          below: 1.0em,
-          inset: (x: 0.9em, y: 0.7em),
-          fill: luma(246),
-          stroke: 0.5pt + luma(200),
-          radius: 2pt,
-        )[
-          #set par(first-line-indent: 0pt)
-          #set text(size: 0.92em)
-          #eval(read(_path), mode: "markup", scope: _prosa_scope)
-        ]
-      }
-    } else if _t == "autoren" {
-      let _aut_t = if _title != "" { _title } else { "Verzeichnis der Autorinnen und Autoren" }
-      [#heading(level: 1, numbering: none, _aut_t)]
-      set par(first-line-indent: 0pt, justify: false, leading: 0.5em)
-      for _a in _authors_idx {
-        let _aname = _a.at("name", default: "")
-        let _aorte = _a.at("orte", default: ()).join(", ")
-        let _aanchors = _a.at("anchors", default: ())
-        block(above: 0pt, below: 0.45em)[
-          *#_aname*#if _aorte != "" [, #_aorte]
-          #if _aanchors.len() > 0 {
-            context {
-              let pgs = ()
-              for _anc in _aanchors {
-                let hits = query(label(_anc))
-                if hits.len() > 0 {
-                  pgs.push(counter(page).at(hits.first().location()).first())
-                }
-              }
-              if pgs.len() > 0 [ — S. #_sm_format_pages(pgs)]
-            }
-          }
-        ]
-      }
-    } else if _t == "chapter" {
-      if fn_numbering == "chapter" {
-        counter(footnote).update(0)
-      }
-      [#metadata(true) <sm-no-header-page>]
-      if _anchor != none {
-        [#metadata(true) #label(_anchor)]
-      }
-      _sm_cur_chapter.update((title: _title, authors: _sm_format_authors_short(_authors)))
-
-      if _hstyle == "block" {
-        block(width: 100%, above: 0pt, below: 1.4em)[
+    let _render_block_body = () => {
+      if _t == "schmutztitel" {
+        [#metadata(true) <sm-no-header-page>]
+        block(width: 100%, above: 25%, below: 2em)[
           #set par(first-line-indent: 0pt, justify: false)
-          #if _section != "" [
-            #text(size: 0.8em, tracking: 0.1em, fill: luma(95), upper(_section))
-            #v(0.25em)
-          ]
-          #heading(level: 1, numbering: if heading_numbering == "none" { none } else { heading_numbering }, _title)
-          #if _subtitle != "" [
-            #v(-0.4em)
-            #text(size: 1.08em, style: "italic", fill: luma(55), _subtitle)
-            #v(0.3em)
-          ]
-          #if _authors.len() > 0 [
-            #text(size: 0.92em, fill: luma(70), _sm_format_authors_inline(_authors))
-          ]
-          #v(0.55em)
-          #line(length: 100%, stroke: 0.45pt + luma(160))
+          #align(center, text(size: 1.5em, weight: "medium", tracking: 0.04em, doc_title))
         ]
-      } else if _hstyle == "cover" {
-        block(width: 100%, above: 24%, below: 2em)[
+      } else if _t == "titel" {
+        [#metadata(true) <sm-no-header-page>]
+        block(width: 100%, above: 20%, below: 2em)[
           #set par(first-line-indent: 0pt, justify: false)
           #align(center)[
+            #if doc_editor != "" [
+              #text(size: 0.95em, fill: luma(70), doc_editor)
+              #v(0.8em)
+            ] else if doc_author != "" [
+              #text(size: 1.05em, tracking: 0.08em, fill: luma(70), upper(doc_author))
+              #v(1.0em)
+            ]
+            #text(size: 2.1em, weight: "bold", doc_title)
+            #if doc_subtitle != "" [
+              #v(0.65em)
+              #text(size: 1.18em, style: "italic", fill: luma(60), doc_subtitle)
+            ]
+            #if doc_volume != "" [
+              #v(1.4em)
+              #text(size: 1.0em, fill: luma(80), doc_volume)
+            ]
+          ]
+        ]
+      } else if _t == "impressum" {
+        [#metadata(true) <sm-no-header-page>]
+        block(width: 100%, above: 1em, below: 1em)[
+          #set text(size: 0.88em)
+          #set par(first-line-indent: 0pt, justify: false, leading: 0.55em)
+          #if _path != none {
+            eval(read(_path), mode: "markup", scope: _prosa_scope)
+          } else [
+            *#doc_title*\
+            #if doc_subtitle != "" [#doc_subtitle\ ]
+            #if doc_author != "" [Autor: #doc_author\ ]
+            #if doc_editor != "" [Herausgabe: #doc_editor\ ]
+            #if doc_volume != "" [Band / Ausgabe: #doc_volume\ ]
+            #if doc_isbn != "" [ISBN: #doc_isbn\ ]
+          ]
+        ]
+      } else if _t == "inhalt" {
+        let _toc_t = if _title != "" { _title } else { "Inhalt" }
+        outline(title: _toc_t, indent: 1.4em, depth: 2)
+      } else if _t == "infobox" {
+        if _path != none {
+          block(
+            width: 100%,
+            above: 1.0em,
+            below: 1.0em,
+            inset: (x: 0.9em, y: 0.7em),
+            fill: luma(246),
+            stroke: 0.5pt + luma(200),
+            radius: 2pt,
+          )[
+            #set par(first-line-indent: 0pt)
+            #set text(size: 0.92em)
+            #eval(read(_path), mode: "markup", scope: _prosa_scope)
+          ]
+        }
+      } else if _t == "autoren" {
+        let _aut_t = if _title != "" { _title } else { "Verzeichnis der Autorinnen und Autoren" }
+        [#heading(level: 1, numbering: none, _aut_t)]
+        set par(first-line-indent: 0pt, justify: false, leading: 0.5em)
+        for _a in _authors_idx {
+          let _aname = _a.at("name", default: "")
+          let _aorte = _a.at("orte", default: ()).join(", ")
+          let _aanchors = _a.at("anchors", default: ())
+          block(above: 0pt, below: 0.45em)[
+            *#_aname*#if _aorte != "" [, #_aorte]
+            #if _aanchors.len() > 0 {
+              context {
+                let pgs = ()
+                for _anc in _aanchors {
+                  let hits = query(label(_anc))
+                  if hits.len() > 0 {
+                    pgs.push(counter(page).at(hits.first().location()).first())
+                  }
+                }
+                if pgs.len() > 0 [ — S. #_sm_format_pages(pgs)]
+              }
+            }
+          ]
+        }
+      } else if _t == "chapter" {
+        if fn_numbering == "chapter" {
+          counter(footnote).update(0)
+        }
+        [#metadata(true) <sm-no-header-page>]
+        [#metadata((file: _src_str, title: _title)) <sm-chapter-page>]
+        if _anchor != none {
+          [#metadata(true) #label(_anchor)]
+        }
+        _sm_cur_chapter.update((title: _title, authors: _sm_format_authors_short(_authors)))
+
+        if _hstyle == "block" {
+          let _hdr_box = block(width: 100%, above: 0pt, below: 1.4em)[
+            #set par(first-line-indent: 0pt, justify: false)
             #if _section != "" [
-              #text(size: 0.85em, tracking: 0.1em, fill: luma(95), upper(_section))
-              #v(0.6em)
+              #text(size: 0.8em, tracking: 0.1em, fill: luma(95), upper(_section))
+              #v(0.25em)
             ]
             #heading(level: 1, numbering: if heading_numbering == "none" { none } else { heading_numbering }, _title)
             #if _subtitle != "" [
-              #v(0.4em)
-              #text(size: 1.1em, style: "italic", fill: luma(55), _subtitle)
+              #v(-0.4em)
+              #text(size: 1.08em, style: "italic", fill: luma(55), _subtitle)
+              #v(0.3em)
             ]
             #if _authors.len() > 0 [
-              #v(1.0em)
-              #text(size: 0.95em, fill: luma(70), _sm_format_authors_inline(_authors))
+              #text(size: 0.92em, fill: luma(70), _sm_format_authors_inline(_authors))
+            ]
+            #v(0.55em)
+            #line(length: 100%, stroke: 0.45pt + luma(160))
+          ]
+          if _blk_cols >= 2 {
+            place(top, scope: "parent", float: true, clearance: 1.0em, _hdr_box)
+          } else {
+            _hdr_box
+          }
+        } else if _hstyle == "cover" {
+          block(width: 100%, above: 24%, below: 2em)[
+            #set par(first-line-indent: 0pt, justify: false)
+            #align(center)[
+              #if _section != "" [
+                #text(size: 0.85em, tracking: 0.1em, fill: luma(95), upper(_section))
+                #v(0.6em)
+              ]
+              #heading(level: 1, numbering: if heading_numbering == "none" { none } else { heading_numbering }, _title)
+              #if _subtitle != "" [
+                #v(0.4em)
+                #text(size: 1.1em, style: "italic", fill: luma(55), _subtitle)
+              ]
+              #if _authors.len() > 0 [
+                #v(1.0em)
+                #text(size: 0.95em, fill: luma(70), _sm_format_authors_inline(_authors))
+              ]
             ]
           ]
-        ]
-        pagebreak()
-      }
-
-      if _path != none {
-        eval(read(_path), mode: "markup", scope: _prosa_scope)
-      }
-      if _bib_path != none {
-        eval(read(_bib_path), mode: "markup", scope: _prosa_scope)
-      }
-    } else if _t == "abbildungen" {
-      let _ft = if _title != "" { _title } else { "Abbildungsverzeichnis" }
-      outline(title: _ft, target: figure.where(kind: image))
-    } else if _t == "tabellen" {
-      let _tt = if _title != "" { _title } else { "Tabellenverzeichnis" }
-      outline(title: _tt, target: figure.where(kind: table))
-    } else if _t == "literatur" {
-      if _bib_file != "" {
-        let _lt = if _title != "" { _title } else { "Literaturverzeichnis" }
-        if _bib_csl != "" {
-          bibliography(_bib_file, title: _lt, style: _bib_csl)
-        } else {
-          bibliography(_bib_file, title: _lt)
+          pagebreak()
         }
+
+        if _path != none {
+          if _blk_cols >= 2 and _hstyle == "simple" {
+            show heading.where(level: 1): it => {
+              place(top, scope: "parent", float: true, clearance: 1.0em, block(width: 100%, it))
+            }
+            eval(read(_path), mode: "markup", scope: _prosa_scope)
+          } else {
+            eval(read(_path), mode: "markup", scope: _prosa_scope)
+          }
+        }
+        if _bib_path != none {
+          eval(read(_bib_path), mode: "markup", scope: _prosa_scope)
+        }
+      } else if _t == "abbildungen" {
+        let _ft = if _title != "" { _title } else { "Abbildungsverzeichnis" }
+        outline(title: _ft, target: figure.where(kind: image))
+      } else if _t == "tabellen" {
+        let _tt = if _title != "" { _title } else { "Tabellenverzeichnis" }
+        outline(title: _tt, target: figure.where(kind: table))
+      } else if _t == "literatur" {
+        if _bib_file != "" {
+          let _lt = if _title != "" { _title } else { "Literaturverzeichnis" }
+          if _bib_csl != "" {
+            bibliography(_bib_file, title: _lt, style: _bib_csl)
+          } else {
+            bibliography(_bib_file, title: _lt)
+          }
+        }
+      } else if _t == "register" {
+        _sm_render_register(_id, _title)
+      } else if _t == "taxo_verzeichnis" {
+        _sm_render_taxo_verzeichnis(_b)
+      } else if _t == "pagebreak" {
+        pagebreak(weak: true)
+      } else if _t == "vakat" {
+        vakat
       }
-    } else if _t == "register" {
-      _sm_render_register(_id, _title)
-    } else if _t == "taxo_verzeichnis" {
-      _sm_render_taxo_verzeichnis(_b)
-    } else if _t == "pagebreak" {
-      pagebreak(weak: true)
-    } else if _t == "vakat" {
-      [#metadata(true) <sm-vakat-page>]
-      pagebreak()
+    }
+
+    if _blk_cols != page_columns and _t != "vakat" and _t != "pagebreak" {
+      page(columns: _blk_cols)[
+        #set columns(gutter: _blk_gutter)
+        #_sm_active_cols.update(_blk_cols)
+        #_render_block_body()
+        #_sm_active_cols.update(page_columns)
+      ]
+    } else {
+      _render_block_body()
     }
   }
 

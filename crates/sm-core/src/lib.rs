@@ -53,9 +53,9 @@ pub use bib_hygiene::{
 pub use book_export::{
     apply_hyphenation_exceptions, build_authors_index, derive_author_sort_key, extract_cited_keys,
     german_sort_key, list_available_csl_styles, load_bib_library, load_hyphenation_exceptions,
-    prepare_book_export, render_chapter_bibliography_typst, resolve_csl_file_and_style,
-    AuthorIndexEntry, BookPlanBibliography, BookPlanBlock, BookPlanPayload, PreparedBookExport,
-    HYPHENATION_FILE_NAME, STAGED_BIB_DIR,
+    prepare_book_export, prepare_chapter_preview, render_chapter_bibliography_typst,
+    resolve_csl_file_and_style, AuthorIndexEntry, BookPlanBibliography, BookPlanBlock,
+    BookPlanPayload, PreparedBookExport, HYPHENATION_FILE_NAME, STAGED_BIB_DIR,
 };
 pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{

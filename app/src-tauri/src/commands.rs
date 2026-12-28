@@ -41,7 +41,7 @@ use sm_core::{
     load_project, load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
     maybe_create_auto_snapshot, migrate_legacy_yaml as core_migrate_legacy_yaml,
     move_book_block as core_move_book_block, move_project_chapter, prepare_book_export,
-    preview_project_quote_conversion, push_recent_item, read_csv_full as core_read_csv_full,
+    prepare_chapter_preview, preview_project_quote_conversion, push_recent_item, read_csv_full as core_read_csv_full,
     read_csv_preview as core_read_csv_preview, read_manuscript, read_note as core_read_note,
     read_plugin_config as core_read_plugin_config, remove_book_block as core_remove_book_block,
     remove_project_chapter, remove_resource as core_remove_resource, remove_word_from_file,
@@ -114,6 +114,8 @@ pub struct BookBlockDto {
     pub fields: Vec<String>,
     pub show_portrait: bool,
     pub sort: Option<String>,
+    pub columns: Option<u8>,
+    pub column_gutter: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -347,6 +349,8 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
             fields: blk.fields,
             show_portrait: blk.show_portrait,
             sort: blk.sort,
+            columns: blk.columns,
+            column_gutter: blk.column_gutter,
         });
     }
     Ok(ProjectDto {
@@ -1806,6 +1810,208 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, loaded: &LoadedP
     {
         overrides.footnote_hanging_indent = Some(fn_cfg.hanging_indent.clone());
     }
+    let layout_ov = &loaded.manifest.layout.overrides;
+    if overrides
+        .chapter_start
+        .as_deref()
+        .unwrap_or("")
+        .is_empty()
+    {
+        if let Some(ref cs) = layout_ov.chapter_start {
+            overrides.chapter_start = Some(cs.clone());
+        }
+    }
+    if overrides.columns.is_none() {
+        overrides.columns = layout_ov.columns;
+    }
+    if overrides
+        .column_gutter
+        .as_deref()
+        .unwrap_or("")
+        .is_empty()
+    {
+        if let Some(ref g) = layout_ov.column_gutter {
+            overrides.column_gutter = Some(g.clone());
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RenderPreviewRequest {
+    pub preset_id: String,
+    pub scope: String,
+    #[serde(default)]
+    pub correction_mode: bool,
+    #[serde(default)]
+    pub project_path: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub content: Option<String>,
+    #[serde(default)]
+    pub cursor_ratio: Option<f64>,
+    #[serde(default)]
+    pub staged_chapters: Option<Vec<StagedChapterInput>>,
+    #[serde(default)]
+    pub generated_assets: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub overrides: ExportOverrides,
+}
+
+#[tauri::command]
+pub fn render_preview_svgs(
+    app: tauri::AppHandle,
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    request: RenderPreviewRequest,
+) -> Result<sm_typst::PreviewDocumentResult, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let template_path = assets_dir.join("templates").join("universal.typ");
+    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let preset = presets
+        .into_iter()
+        .find(|p| p.id == request.preset_id)
+        .ok_or_else(|| format!("Preset '{}' nicht gefunden.", request.preset_id))?;
+
+    let mut overrides = request.overrides;
+    overrides.proof_mode = Some(if request.correction_mode {
+        "proof".to_string()
+    } else {
+        "clean".to_string()
+    });
+    let compiler = compiler.inner();
+
+    let mut generated_assets: HashMap<String, Vec<u8>> = request
+        .generated_assets
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(k, v)| (k, v.into_bytes()))
+        .collect();
+
+    if request.scope == "book" {
+        let proj_path = request
+            .project_path
+            .as_deref()
+            .ok_or_else(|| "Kein Projektpfad für die Gesamtbuch-Vorschau angegeben.".to_string())?;
+        let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
+        fill_project_meta_overrides(&mut overrides, &loaded);
+        let config = preset.to_effective_config(&overrides);
+        let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+
+        let mut preprocessed: HashMap<String, String> = request
+            .staged_chapters
+            .unwrap_or_default()
+            .into_iter()
+            .map(|ch| (ch.file.trim().replace('\\', "/"), ch.content))
+            .collect();
+
+        // Live-Änderungen der aktuell geöffneten Datei direkt einfließen lassen
+        if let (Some(fp), Some(live)) = (request.file_path.as_deref(), request.content.as_deref()) {
+            if let Ok(rel) = to_typst_root_relative(&loaded.root_dir, Path::new(fp)) {
+                let rel_clean = rel.trim_start_matches('/').replace('\\', "/");
+                preprocessed.insert(rel_clean, live.to_string());
+            }
+        }
+
+        let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+        let resolver = build_resolver(&app, Some(&proj_dir_str))?;
+        let prepared = prepare_book_export(&loaded, &resolver, &preprocessed, &config.typography.lang)
+            .map_err(|e| e.to_string())?;
+        generated_assets.extend(prepared.extra_assets);
+
+        let mut res = compiler
+            .render_staged_preview(&sm_typst::StagedPreviewRequest {
+                template_path,
+                source_root: Some(loaded.root_dir),
+                chapters: prepared.staged_files,
+                generated_assets,
+                config_json,
+                book_plan_json: Some(prepared.book_plan_json),
+                cursor_ratio: request.cursor_ratio,
+            })
+            .map_err(|e| e.to_string())?;
+        res.warnings.extend(prepared.warnings);
+        return Ok(res);
+    }
+
+    // Kapitel-Vorschau (schnell) — nutzt Buch-Bauplan-Metadaten, wenn die Datei zum Projekt gehört
+    let live_content = request
+        .staged_chapters
+        .as_ref()
+        .and_then(|l| l.first())
+        .map(|c| c.content.clone())
+        .or_else(|| request.content.clone())
+        .unwrap_or_default();
+
+    if let (Some(proj_path), Some(fp)) = (
+        request.project_path.as_deref(),
+        request.file_path.as_deref(),
+    ) {
+        if let Ok(loaded) = load_project(PathBuf::from(proj_path).as_path()) {
+            fill_project_meta_overrides(&mut overrides, &loaded);
+            let config = preset.to_effective_config(&overrides);
+            let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+            if let Ok(rel) = to_typst_root_relative(&loaded.root_dir, Path::new(fp)) {
+                let rel_clean = rel.trim_start_matches('/').replace('\\', "/");
+                let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
+                if let Ok(resolver) = build_resolver(&app, Some(&proj_dir_str)) {
+                    if let Ok(prepared) = prepare_chapter_preview(
+                        &loaded,
+                        &resolver,
+                        &rel_clean,
+                        &live_content,
+                        &config.typography.lang,
+                    ) {
+                        generated_assets.extend(prepared.extra_assets);
+                        let mut res = compiler
+                            .render_staged_preview(&sm_typst::StagedPreviewRequest {
+                                template_path,
+                                source_root: Some(loaded.root_dir),
+                                chapters: prepared.staged_files,
+                                generated_assets,
+                                config_json,
+                                book_plan_json: Some(prepared.book_plan_json),
+                                cursor_ratio: request.cursor_ratio,
+                            })
+                            .map_err(|e| e.to_string())?;
+                        res.warnings.extend(prepared.warnings);
+                        return Ok(res);
+                    }
+                }
+            }
+        }
+    }
+
+    let source_root: Option<PathBuf> = request
+        .project_path
+        .as_deref()
+        .and_then(|p| PathBuf::from(p).parent().map(PathBuf::from))
+        .or_else(|| {
+            request
+                .file_path
+                .as_deref()
+                .and_then(|p| PathBuf::from(p).parent().map(PathBuf::from))
+        });
+
+    let mut final_content = live_content;
+    if let Some(ref root) = source_root {
+        if let Ok(ex) = load_hyphenation_exceptions(root) {
+            final_content = apply_hyphenation_exceptions(&final_content, &ex);
+        }
+    }
+    let config = preset.to_effective_config(&overrides);
+    let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+
+    compiler
+        .render_staged_preview(&sm_typst::StagedPreviewRequest {
+            template_path,
+            source_root,
+            chapters: vec![("manuscript.typ".to_string(), final_content)],
+            generated_assets,
+            config_json,
+            book_plan_json: None,
+            cursor_ratio: request.cursor_ratio,
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

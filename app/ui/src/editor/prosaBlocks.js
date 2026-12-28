@@ -120,11 +120,16 @@ function escapeBracketText(str) {
 function parseBild(argsText) {
   const { positional, named } = parseArgsMap(splitTopLevelArgs(argsText));
   if (positional.length === 0) return null;
+  const rawCap = named.unterschrift || named.text;
   return {
     path: unquoteString(positional[0]),
     width: (named.breite || "60%").trim(),
+    height: named.hoehe ? named.hoehe.trim() : "",
     align: unquoteString(named.ausrichtung || "mitte"),
-    caption: named.text ? unwrapBrackets(named.text) : "",
+    caption: rawCap ? unwrapBrackets(rawCap) : "",
+    ausbruch: named.ausbruch ? unquoteString(named.ausbruch) : "",
+    spalten: named.spalten ? unquoteString(named.spalten) : "",
+    beschnitt: named.beschnitt ? named.beschnitt.trim() !== "false" : true,
   };
 }
 
@@ -391,6 +396,7 @@ function parseCsvTabelle(argsText) {
     path: unquoteString(positional[0]),
     title: named.titel ? unwrapBrackets(named.titel) : "",
     delimiter: unquoteString(named.trenner || ";"),
+    spalten: named.spalten ? unquoteString(named.spalten) : "",
   };
 }
 
@@ -467,8 +473,32 @@ export function scanProsaBlocks(text) {
   return blocks;
 }
 
-export function serializeBild({ path, width = "60%", align = "mitte", caption = "" }) {
-  const parts = [quoteTypst(path), `breite: ${width || "60%"}`, `ausrichtung: ${quoteTypst(align || "mitte")}`];
+export function serializeBild({
+  path,
+  width = "60%",
+  height = "",
+  align = "mitte",
+  caption = "",
+  ausbruch = "",
+  spalten = "",
+  beschnitt = true,
+}) {
+  const parts = [quoteTypst(path)];
+  if (!ausbruch) {
+    parts.push(`breite: ${width || "60%"}`);
+    parts.push(`ausrichtung: ${quoteTypst(align || "mitte")}`);
+  } else {
+    parts.push(`ausbruch: ${quoteTypst(ausbruch)}`);
+  }
+  if (height) {
+    parts.push(`hoehe: ${height}`);
+  }
+  if (spalten === "alle") {
+    parts.push(`spalten: "alle"`);
+  }
+  if (beschnitt === false) {
+    parts.push("beschnitt: false");
+  }
   const cap = String(caption ?? "").trim();
   if (cap) {
     parts.push(`text: [${escapeBracketText(cap)}]`);
@@ -551,13 +581,16 @@ export function serializeTable({ columns, rows, grid }, indent = "") {
   return lines.join("\n");
 }
 
-export function serializeCsvTabelle({ path, title = "", delimiter = ";" }) {
+export function serializeCsvTabelle({ path, title = "", delimiter = ";", spalten = "" }) {
   const parts = [quoteTypst(path)];
   const t = String(title ?? "").trim();
   if (t) {
     parts.push(`titel: [${escapeBracketText(t)}]`);
   }
   parts.push(`trenner: ${quoteTypst(delimiter || ";")}`);
+  if (spalten === "alle") {
+    parts.push(`spalten: "alle"`);
+  }
   return `#csv-tabelle(${parts.join(", ")})`;
 }
 

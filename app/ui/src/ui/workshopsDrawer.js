@@ -123,6 +123,13 @@ export function setupWorkshopsDrawer({
   linkCsv,
   insertDiagramCode,
   insertFormula,
+  insertImage,
+  insertImageRow,
+  insertAusbruch,
+  insertVollbild,
+  insertVakat,
+  insertTwoColumns,
+  insertColumnBreak,
   renderMathSvg,
   getMathColor,
   notify,
@@ -132,6 +139,7 @@ export function setupWorkshopsDrawer({
     diagrams: document.getElementById("ws-pane-diagrams"),
     tables: document.getElementById("ws-pane-tables"),
     formulas: document.getElementById("ws-pane-formulas"),
+    images: document.getElementById("ws-pane-images"),
   };
 
   const formulaInput = document.getElementById("ws-formula-input");
@@ -344,6 +352,30 @@ export function setupWorkshopsDrawer({
     scheduleFormulaPreview();
     formulaInput.focus();
   });
+
+  // Bilder & Buch-Layout (Spec 016)
+  document.getElementById("ws-btn-insert-image")?.addEventListener("click", () => insertImage?.());
+  document.getElementById("ws-btn-insert-image-row")?.addEventListener("click", () => insertImageRow?.());
+  document.getElementById("ws-btn-insert-ausbruch-aussen")?.addEventListener("click", () => insertAusbruch?.("aussen"));
+  document.getElementById("ws-btn-insert-ausbruch-rand")?.addEventListener("click", () => insertAusbruch?.("rand"));
+  document.getElementById("ws-btn-insert-vollbild")?.addEventListener("click", () => {
+    insertVollbild?.({
+      height: document.getElementById("ws-vb-height")?.value || "100%",
+      position: document.getElementById("ws-vb-pos")?.value || "oben",
+      side: document.getElementById("ws-vb-side")?.value || "auto",
+      after: document.getElementById("ws-vb-after")?.value || "auto",
+      boxPosition: document.getElementById("ws-vb-box-pos")?.value || "unten-links",
+      boxStyle: document.getElementById("ws-vb-box-style")?.value || "hell",
+      withOverlay: Boolean(document.getElementById("ws-vb-overlay")?.checked),
+    });
+  });
+  document.getElementById("ws-btn-insert-vakat")?.addEventListener("click", () => insertVakat?.());
+  document.getElementById("ws-btn-insert-twocol")?.addEventListener("click", () => {
+    insertTwoColumns?.({
+      withLine: Boolean(document.getElementById("ws-twocol-line")?.checked),
+    });
+  });
+  document.getElementById("ws-btn-insert-colbreak")?.addEventListener("click", () => insertColumnBreak?.());
 
   renderSymbolPalette();
   formulaNumWrap.hidden = !getFormulaDisplay();

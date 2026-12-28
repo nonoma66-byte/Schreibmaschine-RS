@@ -84,6 +84,7 @@ import {
   renameChapter,
   renameNote,
   renderMathSvg,
+  renderPreviewSvgs,
   saveAtmosphereSettings,
   saveEditorSettings,
   saveLektoratSettings,
@@ -160,6 +161,7 @@ import {
   renderStatsBar,
 } from "./ui/outlineAndStats.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
+import { setupPreviewOverlay } from "./ui/previewOverlay.js";
 import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
 import { setupPromptModal } from "./ui/promptModal.js";
 import { setupResourcesModal } from "./ui/resourcesModal.js";
@@ -291,6 +293,7 @@ let bibAssistantModal = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
+let previewOverlay = null;
 let titlebar = null;
 let lockKeys = null;
 let autoTheme = null;
@@ -1247,6 +1250,8 @@ function collectLayoutOverridesFromForm() {
     footnote_numbering: document.getElementById("opt-fn-numbering")?.value || "project",
     footnote_style: document.getElementById("opt-fn-style")?.value || "hanging",
     footnote_hanging_indent: document.getElementById("opt-fn-indent")?.value?.trim() || "1.5em",
+    columns: parseInt(document.getElementById("opt-columns")?.value || "1", 10) || 1,
+    column_gutter: document.getElementById("opt-column-gutter")?.value?.trim() || "5mm",
   };
 }
 
@@ -1279,6 +1284,9 @@ function applyProjectOverridesToForm(ov) {
   setCheck("opt-din-fold-marks", ov.din5008_fold_marks);
   setCheck("opt-din-unlock", ov.din5008_unlock_margins);
   if (ov.din5008_footer) setVal("opt-din-footer", parseMm(ov.din5008_footer, 20));
+  if (ov.chapter_start) setVal("opt-chapter-start", ov.chapter_start);
+  if (ov.columns === 1 || ov.columns === 2) setVal("opt-columns", String(ov.columns));
+  if (ov.column_gutter) setVal("opt-column-gutter", ov.column_gutter);
   updateLayoutFormVisibility(getSelectedPreset());
 }
 
@@ -1351,6 +1359,10 @@ function applyPresetDefaultsToForm(preset) {
   document.getElementById("opt-din-fold-marks").checked = preset.page.din5008_fold_marks !== false;
   document.getElementById("opt-din-footer").value = String(preset.page.din5008_footer_mm ?? 20);
   document.getElementById("opt-din-unlock").checked = false;
+  const colsEl = document.getElementById("opt-columns");
+  if (colsEl) colsEl.value = String(preset.page.columns === 2 ? 2 : 1);
+  const gutterEl = document.getElementById("opt-column-gutter");
+  if (gutterEl) gutterEl.value = preset.page.column_gutter || "5mm";
   if (preset.footnotes) {
     const fnNum = document.getElementById("opt-fn-numbering");
     if (fnNum && preset.footnotes.numbering) fnNum.value = preset.footnotes.numbering;
@@ -1417,6 +1429,57 @@ async function handleInsertImageRow() {
       : serializeBildreihe(rels.map((p) => ({ path: p, caption: "" })));
   insertBlockSnippet(snippet);
   showToast(`${rels.length} Bild(er) eingefügt.`);
+}
+
+async function handleInsertAusbruch(mode = "aussen") {
+  const rels = await pickAndImportImages(false);
+  if (rels.length === 0) return;
+  const snippet =
+    mode === "rand"
+      ? serializeBild({ path: rels[0], ausbruch: "rand", height: "6cm", caption: "" })
+      : serializeBild({ path: rels[0], ausbruch: "aussen", caption: "" });
+  insertBlockSnippet(snippet);
+  showToast(`Bild (Ausbruch ${mode}) eingefügt: ${rels[0]}`);
+}
+
+async function handleInsertVollbild(opts = {}) {
+  const rels = await pickAndImportImages(false);
+  if (rels.length === 0) return;
+  const height = opts.height || "100%";
+  const isFull = height === "100%";
+  const args = [`"${rels[0]}"`];
+  if (opts.side && opts.side !== "auto") args.push(`seite: "${opts.side}"`);
+  if (!isFull) {
+    args.push(`hoehe: ${height}`);
+    if (opts.position && opts.position !== "oben") args.push(`position: "${opts.position}"`);
+  }
+  if (opts.after === "vakat" && isFull) args.push(`danach: "vakat"`);
+  if (opts.withOverlay) {
+    if (opts.boxPosition && opts.boxPosition !== "unten-links") {
+      args.push(`box_position: "${opts.boxPosition}"`);
+    }
+    if (opts.boxStyle && opts.boxStyle !== "hell") {
+      args.push(`box_stil: "${opts.boxStyle}"`);
+    }
+  }
+  const snippet = opts.withOverlay
+    ? `#vollbild(${args.join(", ")})[\n  == Titel\n  Kurze Bildbeschreibung.\n]`
+    : `#vollbild(${args.join(", ")})`;
+  insertBlockSnippet(snippet);
+  showToast(`Vollbild eingefügt: ${rels[0]}`);
+}
+
+function handleInsertVakat() {
+  insertBlockSnippet("#vakat");
+}
+
+function handleInsertTwoColumns({ withLine = false } = {}) {
+  const opts = withLine ? "abstand: 5mm, linie: true" : "abstand: 5mm";
+  insertBlockSnippet(`#zweispaltig(${opts})[\n  Linke Spalte …\n\n  #spaltenumbruch\n\n  Rechte Spalte …\n]`);
+}
+
+function handleInsertColumnBreak() {
+  insertBlockSnippet("#spaltenumbruch");
 }
 
 function handleInsertTable() {
@@ -2109,6 +2172,9 @@ async function handlePersistLayoutSettings() {
           din5008_fold_marks: ov.din5008_fold_marks,
           din5008_unlock_margins: ov.din5008_unlock_margins,
           din5008_footer: `${ov.din5008_footer_mm}mm`,
+          chapter_start: ov.chapter_start || undefined,
+          columns: ov.columns === 1 || ov.columns === 2 ? ov.columns : undefined,
+          column_gutter: ov.column_gutter || undefined,
         },
       };
       const footnotes = {
@@ -2150,6 +2216,80 @@ async function handlePersistLayoutSettings() {
     changes: { from: 0, to: editorView.state.doc.length, insert: nextText },
   });
   showToast("Layout als // @sm-Kopfzeile im Dokument gespeichert.");
+}
+
+async function fetchPreviewData({ scope, correctionMode }) {
+  if (!isTauriRuntime()) {
+    throw new Error("Die F5-Vorschau ist nur in der Desktop-App (Tauri) verfügbar.");
+  }
+  const preset = getSelectedPreset();
+  if (!preset) {
+    throw new Error("Kein Layout-Preset ausgewählt.");
+  }
+
+  const effectiveScope = scope === "book" && state.project ? "book" : "chapter";
+  const docContent = editorView ? editorView.state.doc.toString() : "";
+  const docLen = docContent.length;
+  const cursorHead = editorView ? editorView.state.selection.main.head : 0;
+  const cursorRatio = docLen > 0 ? Math.max(0, Math.min(1, cursorHead / docLen)) : 0;
+
+  const overrides = {
+    ...collectLayoutOverridesFromForm(),
+    proof_mode: correctionMode ? "proof" : "clean",
+    title:
+      effectiveScope === "book" && state.project?.meta.title
+        ? state.project.meta.title
+        : state.fileName.replace(/\.typ$/i, ""),
+  };
+
+  let jobChapters = [];
+  if (effectiveScope === "book" && state.project?.manifest_path) {
+    const loadedChapters = await readProjectChapters(state.project.manifest_path);
+    const activeNorm = state.filePath ? state.filePath.replace(/\\/g, "/").toLowerCase() : "";
+    jobChapters = loadedChapters.map((ch) => {
+      const chAbsNorm = ch.abs_path ? ch.abs_path.replace(/\\/g, "/").toLowerCase() : "";
+      const isMatch = activeNorm && (chAbsNorm === activeNorm || activeNorm.endsWith(`/${ch.file.replace(/\\/g, "/").toLowerCase()}`));
+      return {
+        title: ch.title,
+        file: ch.file,
+        content: isMatch ? docContent : ch.content,
+      };
+    });
+  } else {
+    jobChapters = [
+      {
+        title: state.fileName.replace(/\.typ$/i, ""),
+        file: "manuscript.typ",
+        content: docContent,
+      },
+    ];
+  }
+
+  const job = await pluginHost.runBeforeCompile({
+    scope: effectiveScope === "book" ? "project" : "current",
+    presetId: preset.id,
+    chapters: jobChapters,
+    assets: {},
+    overrides,
+  });
+
+  const hasAssets = job.assets && Object.keys(job.assets).length > 0;
+  return renderPreviewSvgs({
+    preset_id: preset.id,
+    scope: effectiveScope,
+    correction_mode: Boolean(correctionMode),
+    project_path: state.project?.manifest_path || null,
+    file_path: state.filePath || null,
+    content: effectiveScope === "chapter" ? (job.chapters[0]?.content ?? docContent) : docContent,
+    cursor_ratio: effectiveScope === "chapter" ? cursorRatio : null,
+    staged_chapters: hasAssets
+      ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
+      : effectiveScope === "book"
+        ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
+        : null,
+    generated_assets: hasAssets ? job.assets : null,
+    overrides: job.overrides || overrides,
+  });
 }
 
 async function handleExportPdf() {
@@ -2346,6 +2486,12 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.openFormulaWorkshop", title: "Formel-Werkstatt öffnen", run: () => workshopsDrawer?.openFormulaEditor(null, null) });
   pluginHost.registerCoreCommand({ id: "core.insertImage", title: "Bild einfügen…", shortcut: "Mod-Alt-B", run: handleInsertImage });
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
+  pluginHost.registerCoreCommand({ id: "core.insertVollbild", title: "Vollbild einfügen (#vollbild)…", run: () => handleInsertVollbild({}) });
+  pluginHost.registerCoreCommand({ id: "core.insertVakat", title: "Vakatseite einfügen (#vakat)", run: handleInsertVakat });
+  pluginHost.registerCoreCommand({ id: "core.insertTwoColumns", title: "Zweispaltigen Abschnitt einfügen", run: () => handleInsertTwoColumns({ withLine: false }) });
+  pluginHost.registerCoreCommand({ id: "core.insertColumnBreak", title: "Spaltenumbruch einfügen (#spaltenumbruch)", run: handleInsertColumnBreak });
+  pluginHost.registerCoreCommand({ id: "core.togglePreview", title: "Papier-Lesevorschau (F5)", shortcut: "F5", run: () => previewOverlay?.toggle() });
+  pluginHost.registerCoreCommand({ id: "core.openLighttable", title: "Buch-Leuchttisch öffnen (F5)", run: () => previewOverlay?.open({ mode: "lighttable", scope: state.project ? "book" : "chapter" }) });
   pluginHost.registerCoreCommand({ id: "core.insertTable", title: "Tabelle einfügen…", run: handleInsertTable });
   pluginHost.registerCoreCommand({ id: "core.linkCsv", title: "CSV/TSV-Tabelle verknüpfen…", run: handleLinkCsv });
   pluginHost.registerCoreCommand({ id: "core.insertFootnote", title: "Fußnote einfügen (#footnote[...])", run: handleInsertFootnote });
@@ -2679,8 +2825,40 @@ async function init() {
       if (isBlock) insertBlockSnippet(typst);
       else insertAtCursor(editorView, typst);
     },
+    insertImage: handleInsertImage,
+    insertImageRow: handleInsertImageRow,
+    insertAusbruch: handleInsertAusbruch,
+    insertVollbild: handleInsertVollbild,
+    insertVakat: handleInsertVakat,
+    insertTwoColumns: handleInsertTwoColumns,
+    insertColumnBreak: handleInsertColumnBreak,
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,
+    notify: showToast,
+  });
+
+  previewOverlay = setupPreviewOverlay({
+    fetchPreview: fetchPreviewData,
+    hasProject: () => Boolean(state.project?.manifest_path),
+    onJumpToChapter: async ({ chapterFile, pageNumber, totalPages }) => {
+      if (chapterFile && state.project?.root_dir) {
+        const cleanRel = String(chapterFile).replace(/^[/\\]+/, "").replace(/\\/g, "/");
+        const sep = state.project.root_dir.includes("\\") ? "\\" : "/";
+        const targetPath = `${state.project.root_dir}${sep}${cleanRel.replace(/\//g, sep)}`;
+        if (targetPath.toLowerCase() !== (state.filePath || "").toLowerCase()) {
+          await handleOpenSpecificFile(targetPath, { checkDirty: true });
+        }
+        editorView?.focus();
+        return;
+      }
+      if (editorView && totalPages > 1) {
+        const ratio = Math.max(0, Math.min(1, (pageNumber - 1) / (totalPages - 1)));
+        const pos = Math.round(ratio * editorView.state.doc.length);
+        editorView.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+      }
+      editorView?.focus();
+    },
+    onRestoreEditorFocus: () => editorView?.focus(),
     notify: showToast,
   });
 
@@ -3076,6 +3254,10 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         findBar?.open({ withReplace: true });
+      } else if (event.key === "F5") {
+        event.preventDefault();
+        event.stopPropagation();
+        previewOverlay?.toggle();
       } else if (event.key === "F8") {
         event.preventDefault();
         event.stopPropagation();
@@ -3178,6 +3360,9 @@ async function init() {
   document.getElementById("opt-open-after-export").addEventListener("change", (e) => {
     state.editorSettings.open_pdf_after_export = e.target.checked;
     persistEditorSettings();
+  });
+  document.getElementById("btn-open-preview")?.addEventListener("click", () => {
+    previewOverlay?.open({ mode: "single", scope: "chapter" });
   });
   document.getElementById("btn-export-pdf").addEventListener("click", handleExportPdf);
   document.getElementById("btn-open-palette").addEventListener("click", () => palette.open());
