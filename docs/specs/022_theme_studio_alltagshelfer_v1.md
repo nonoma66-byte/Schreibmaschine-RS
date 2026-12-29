@@ -50,6 +50,11 @@ Der Ghostwriter schlägt beim Tippen passende Wörter aus dem eigenen Projekt vo
   * **Einzelrezepte ohne Projekt & Einzelseiten-Export:** Lose `.cook`-Dateien lassen sich direkt öffnen/bearbeiten, und einzelne Rezepte (lose oder aus einem Projekt) können als eigenständiges, je nach Umfang sauber gesetztes Einzelrezept-PDF weitergegeben werden.
   * **Rezepte-Tab mit Format-Feintuning:** Eigener Sub-Tab für Rezepte zum Anpassen des Layouts statt fester Vorlage (Layout-Variante: Randspalte links/rechts, klassisch untereinander, Kompakt-Karte; Spaltenbreite; Farbakzent/Schwarz-Weiß; Bildplatzierung; Ein-/Ausblenden von Zeiten, Kochgeschirr, Tags und Inline-Hervorhebungen — Plaintext-First in Preset / `projekt.toml` / `#rezept(...)`).
 * **Hinweisblöcke / Infoboxen 2.0 (Flexibles Layout):** Analog zur Tabellen-Werkstatt lassen sich Hinweisblöcke statt über eine starre Vorlage flexibel anpassen (Rahmen-/Karten-Stil: linke Akzentlinie, voller Rahmen, getönte Karte, minimalistisch; Akzent-/Hintergrundfarbe & Druck-S/W; Eckenradius; optionales Icon/Titelzeile; Varianten wie *Hinweis / Tipp / Achtung / Exkurs / Zitat*) — sauber abgebildet in Prosa-Typst (`#infobox(...)`), `universal.typ` und optional als Projekt-Standard in `projekt.toml`.
+* **Darstellung & Splashscreen-Feinschliff (v1.0-Polish):**
+  * **Verzerrungsfreie Darstellung & Vollbildmodus-Fix:** Seitenverhältnis und Skalierung (insb. bei Schreibtisch-/Theme-Hintergründen, Deko bzw. Fenstergrößenwechseln) prüfen und Verzerrungen auch beim Wechsel in den und aus dem Vollbildmodus sauber beheben.
+  * **Themenspezifischer Splashscreen:** `get_splash_info` / `find_splash_image` wieder sauber an das aktive Theme koppeln (inkl. Prüfung von `settings.theme`, Theme-Ordner-Assets und themenspezifischen Splash-Bildern).
+  * **Konsistentes `Strg+S` in allen Unter-Editoren & Modals:** Kontextsensitives `Strg+S` auch in Notizkasten, TaxoLang-Zettel-Editor, Quellen-Editor (BibTeX), Briefprofil-Editor und Projekteinstellungen (Manuskript-`Strg+S` greift bereits global).
+  * **Sachliche Hardware-Bezeichnungen (EU AI Act):** Durchgängig neutrale Kennzeichnungen wie *„Hardwarekompatibel“* / *„geeignet“* statt „Empfohlen“ in Ressourcen-Manager, Diktat und `text_core`-UI.
 * **Typenrad-Renderer (`daisy_wheel`):** Schlankes Built-in-Plugin über den bestehenden Mechanik-Hook (`ctx.mechanics.registerRenderer("daisy-wheel", ...)`) — drehendes Typenrad als Alternative zu den Typenhebeln.
 * **Einheitliches `F1`-Hilfe-Overlay (3 Reiter, 100 % offline):**
   1. **Tastenkürzel:** Automatisch gespeist aus allen registrierten Kern- und Plugin-Befehlen (`ctx.commands`), live durchsuchbar.
@@ -74,5 +79,7 @@ Der Ghostwriter schlägt beim Tippen passende Wörter aus dem eigenen Projekt vo
 - [ ] Tabellen-Werkstatt 2.1 unterstützt konfigurierbare Spaltenbreiten, Ausrichtung und Rahmen-/Stil-Optionen (Booktabs, Gitter, Außenrahmen, Zebra-Streifen) in Prosa-Typst und `universal.typ`.
 - [ ] Kochbuch-Werkstatt 1.1 unterstützt lose `.cook`-Einzelrezepte inkl. Einzelseiten-PDF-Export sowie den Rezepte-Tab mit Plaintext-First-Formatoptionen.
 - [ ] Hinweisblöcke / Infoboxen 2.0 ermöglichen konfigurierbare Rahmen-/Karten-Stile, Farben, Eckenradius und Varianten in `#infobox(...)`, `universal.typ` und `projekt.toml`.
+- [ ] Darstellung & Splashscreen: keine Verzerrungen bei Fenstergrößenwechseln oder im/aus dem Vollbildmodus; der Splashscreen zeigt zuverlässig das themenspezifische Bild des aktiven Themes.
+- [ ] Tastenkürzel & EU-AI-Act-Wording: `Strg+S` speichert konsistent im Haupteditor sowie in allen Unter-Editoren/Modals; Hardware-Hinweise nutzen durchgängig neutrale Begriffe (*„Hardwarekompatibel“* / *„geeignet“*).
 - [ ] PDF-, PDF/X-, DOCX-Export und `Verpacken`-ZIP sowie sauberes Beenden von Diktat-Engine (`SpeechEngine`) und `text_core` erfolgreich getestet.
 - [ ] NSIS-Dateiverknüpfungen (`.smproj`, `.typ`), Single-Instance, Portable-ZIP, `LICENSES.txt` und „Über“-Dialog verifiziert.

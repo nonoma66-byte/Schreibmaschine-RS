@@ -184,6 +184,7 @@ import {
 } from "./ui/outlineAndStats.js";
 import { setupPageGuides } from "./ui/pageGuides.js";
 import { setupDiffModal } from "./ui/diffModal.js";
+import { setupDictationDrawer } from "./ui/dictationDrawer.js";
 import { setupImportAssistantModal } from "./ui/importAssistantModal.js";
 import { setupLetterPane } from "./ui/letterPane.js";
 import { setupLetterProfileModal } from "./ui/letterProfileModal.js";
@@ -328,6 +329,7 @@ let diffModal = null;
 let letterPane = null;
 let letterProfileModal = null;
 let recipeEditorModal = null;
+let dictationDrawer = null;
 let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
 let titlebar = null;
 let lockKeys = null;
@@ -468,6 +470,7 @@ function syncAtmosphereToUiAndEngines() {
   const active = Boolean(a.master_enabled);
 
   document.body.classList.toggle("is-focus-mode", Boolean(a.focus_mode));
+  dictationDrawer?.onFocusModeChange();
   document.body.classList.toggle("is-typewriter-mode", Boolean(a.typewriter_mode));
   const dimMode = a.focus_mode
     ? "focus"
@@ -2927,6 +2930,9 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.extractWordTemplate", title: "Word-Briefvorlage (.dotx/.docx) extrahieren…", run: () => letterPane?.runWordExtract() });
   pluginHost.registerCoreCommand({ id: "core.openLetterBlindtextPreview", title: "Brief-Sichtprobe mit Blindtext (F5)", run: () => letterPane?.openBlindtextForPreset() });
   pluginHost.registerCoreCommand({ id: "core.newRecipe", title: "Neues Rezept anlegen (.cook)…", run: () => handleCreateRecipe() });
+  pluginHost.registerCoreCommand({ id: "core.toggleDictation", title: "Diktat starten / stoppen", shortcut: "Mod-Shift-D", run: () => dictationDrawer?.toggle() });
+  pluginHost.registerCoreCommand({ id: "core.openDictation", title: "Diktat-Werkbank öffnen", run: () => drawers.open("dictation") });
+  pluginHost.registerCoreCommand({ id: "core.transcribeAudio", title: "Audio-Datei offline transkribieren…", run: () => { drawers.open("dictation"); dictationDrawer?.pickAndTranscribe(); } });
   pluginHost.registerCoreCommand({ id: "core.runPreflight", title: "Druck-Preflight starten", run: () => { drawers.open("export"); setExportDrawerTab("preflight"); preflightPane?.run(); } });
   pluginHost.registerCoreCommand({ id: "core.createPrintPackage", title: "Druckpaket verpacken (.zip)…", run: () => preflightPane?.packageProject() });
   pluginHost.registerCoreCommand({ id: "core.openEditorialDiff", title: "Redaktions-Diff öffnen…", run: () => diffModal?.open() });
@@ -3368,6 +3374,50 @@ async function init() {
   });
   document.getElementById("btn-add-recipe")?.addEventListener("click", () => handleCreateRecipe());
 
+  // Spec 020: Offline-Diktat (CPU-First Parakeet TDT v3 & SpeechEngine)
+  dictationDrawer = setupDictationDrawer({
+    getProjectDir: () => state.project?.root_dir || null,
+    getQuoteStyle: () => {
+      const sel = document.getElementById("lek-quote-style")?.value;
+      if (sel && sel !== "auto") return sel;
+      return state.project?.typography?.quotes || "de-standard";
+    },
+    insertChunkAtCursor: (text) => {
+      if (!editorView || !text) return;
+      const sel = editorView.state.selection.main;
+      const prevChar = sel.from > 0 ? editorView.state.doc.sliceString(sel.from - 1, sel.from) : "";
+      const needsSpace = prevChar && !/[\s\n([„»«“‘]/.test(prevChar) && !text.startsWith("\n");
+      const insert = needsSpace ? ` ${text}` : text;
+      editorView.dispatch({
+        changes: { from: sel.from, to: sel.to, insert },
+        selection: { anchor: sel.from + insert.length },
+        scrollIntoView: true,
+        userEvent: "input.dictation",
+      });
+    },
+    insertChapterWithText: async (title, text) => {
+      if (!state.project?.manifest_path || !isTauriRuntime()) {
+        insertBlockSnippet(`\n\n= ${title}\n\n${text}\n`);
+        return;
+      }
+      try {
+        const updated = await addChapter(state.project.manifest_path, title);
+        state.project = updated;
+        renderChapterList();
+        const ch = updated.chapters[updated.chapters.length - 1];
+        if (ch?.path) {
+          await saveFile(ch.path, `= ${title}\n\n${text}\n`);
+          await handleOpenSpecificFile(ch.path, { checkDirty: false });
+        }
+      } catch (err) {
+        showToast(`Kapitel konnte nicht erstellt werden: ${err}`, true);
+      }
+    },
+    openResourcesAi: () => resourcesModal?.open("ai"),
+    notify: showToast,
+  });
+  dictationDrawer.init();
+
   document.getElementById("editor-host")?.addEventListener("sm-open-doc-header", () => {
     drawers.open("export");
     setExportDrawerTab("export");
@@ -3756,7 +3806,20 @@ async function init() {
       if (event.repeat) return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      if (mod && !event.altKey && key === "p") {
+      if (mod && !event.altKey && !event.shiftKey && key === "s") {
+        if (recipeEditorModal?.isOpen()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        handleSaveFile();
+      } else if (mod && !event.altKey && !event.shiftKey && key === "o") {
+        event.preventDefault();
+        event.stopPropagation();
+        handleOpenFile();
+      } else if (mod && !event.altKey && event.shiftKey && key === "d") {
+        event.preventDefault();
+        event.stopPropagation();
+        dictationDrawer?.toggle();
+      } else if (mod && !event.altKey && key === "p") {
         event.preventDefault();
         event.stopPropagation();
         palette.toggle();

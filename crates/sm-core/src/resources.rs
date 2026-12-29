@@ -7,7 +7,6 @@ use sha2::{Digest, Sha256};
 
 use crate::archive::extract_zip_safe;
 use crate::error::CoreError;
-use crate::settings::validate_id;
 
 pub const RESOURCES_MANIFEST_NAME: &str = "resources.toml";
 const RECEIPTS_DIR_NAME: &str = ".installed";
@@ -19,6 +18,15 @@ pub struct ResourceManifest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResourceFileSpec {
+    pub filename: String,
+    pub url: String,
+    pub sha256: String,
+    #[serde(default)]
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResourceEntry {
     pub id: String,
     pub category: String,
@@ -27,13 +35,17 @@ pub struct ResourceEntry {
     pub version: String,
     #[serde(default)]
     pub license: String,
+    #[serde(default)]
     pub url: String,
+    #[serde(default)]
     pub sha256: String,
     pub target_subdir: String,
     #[serde(default = "default_archive_mode")]
     pub archive: String,
     #[serde(default)]
     pub size_bytes: u64,
+    #[serde(default)]
+    pub files: Vec<ResourceFileSpec>,
 }
 
 fn default_archive_mode() -> String {
@@ -46,6 +58,9 @@ pub struct ResourceStatusDto {
     pub entry: ResourceEntry,
     pub installed: bool,
     pub local_path: Option<String>,
+    pub recommended: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recommendation_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,8 +97,95 @@ fn validate_subdir(subdir: &str) -> Result<PathBuf, CoreError> {
     Ok(clean)
 }
 
+fn validate_safe_filename(name: &str) -> Result<String, CoreError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('\0')
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed == "."
+        || trimmed == ".."
+    {
+        return Err(CoreError::InvalidPath(format!(
+            "Unsicherer Dateiname im Ressourcen-Manifest: '{name}'"
+        )));
+    }
+    let mut comps = Path::new(trimmed).components();
+    match (comps.next(), comps.next()) {
+        (Some(Component::Normal(_)), None) => Ok(trimmed.to_string()),
+        _ => Err(CoreError::InvalidPath(format!(
+            "Unsicherer Dateiname im Ressourcen-Manifest: '{name}'"
+        ))),
+    }
+}
+
+fn validate_single_hash(entry_name: &str, url: &str, sha256: &str) -> Result<(), CoreError> {
+    if url.trim().is_empty() {
+        return Err(CoreError::InvalidPath(format!(
+            "Für '{entry_name}' fehlt in assets/resources.toml eine gültige Download-URL."
+        )));
+    }
+    let clean = sha256.trim();
+    if clean.is_empty() || clean.chars().all(|c| c == '0') {
+        return Err(CoreError::InvalidPath(format!(
+            "Für '{entry_name}' ist in assets/resources.toml noch kein verifizierter SHA-256-Hash hinterlegt. Download aus Sicherheitsgründen gestoppt."
+        )));
+    }
+    if clean.len() != 64 || !clean.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültiger erwarteter SHA-256-Hash für '{entry_name}' (64 Hex-Zeichen erforderlich)."
+        )));
+    }
+    Ok(())
+}
+
+/// Prüft, ob eine Ressourcen-ID ausschließlich sichere ASCII-Zeichen enthält.
+/// Einzelne Punkte (z. B. `parakeet-tdt-0.6b-v3-int8`) sind erlaubt; führende/abschließende
+/// Punkte sowie `..` werden zum Schutz vor Pfad-Traversal abgelehnt.
+pub fn validate_resource_id(id: &str) -> Result<(), CoreError> {
+    if id.is_empty()
+        || id.starts_with('.')
+        || id.ends_with('.')
+        || id.contains("..")
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err(CoreError::InvalidPath(format!(
+            "Ungültige Ressourcen-ID '{id}': erlaubt sind nur ASCII-Buchstaben, Ziffern, '-', '_' und einzelne '.'."
+        )));
+    }
+    Ok(())
+}
+
+/// Prüft URLs, Dateinamen und SHA-256-Hashes eines Ressourcen-Eintrags vor dem Download.
+pub fn validate_resource_entry_hashes(entry: &ResourceEntry) -> Result<(), CoreError> {
+    validate_resource_id(&entry.id)?;
+    if entry.files.is_empty() {
+        return validate_single_hash(&entry.name, &entry.url, &entry.sha256);
+    }
+    for spec in &entry.files {
+        let safe_name = validate_safe_filename(&spec.filename)?;
+        let label = format!("{} ({safe_name})", entry.name);
+        validate_single_hash(&label, &spec.url, &spec.sha256)?;
+    }
+    Ok(())
+}
+
+fn move_file_with_fallback(src: &Path, dst: &Path) -> Result<(), CoreError> {
+    if fs::rename(src, dst).is_ok() {
+        return Ok(());
+    }
+    fs::copy(src, dst).map_err(|source| CoreError::Io {
+        path: dst.to_path_buf(),
+        source,
+    })?;
+    let _ = fs::remove_file(src);
+    Ok(())
+}
+
 fn receipt_path(data_dir: &Path, entry: &ResourceEntry) -> Result<PathBuf, CoreError> {
-    validate_id(&entry.id)?;
+    validate_resource_id(&entry.id)?;
     let subdir = validate_subdir(&entry.target_subdir)?;
     Ok(data_dir
         .join(subdir)
@@ -115,6 +217,8 @@ pub fn list_resources_with_status(
     data_dir: &Path,
 ) -> Result<Vec<ResourceStatusDto>, CoreError> {
     let entries = load_resource_manifest(assets_dir)?;
+    let hw = crate::hardware::detect_hardware_profile();
+    let rec = crate::hardware::recommend_for_hardware(&hw);
     let mut out = Vec::with_capacity(entries.len());
 
     for entry in entries {
@@ -126,11 +230,12 @@ pub fn list_resources_with_status(
                     if let Ok(receipt) = toml::from_str::<InstallReceipt>(&raw) {
                         if let Ok(subdir) = validate_subdir(&entry.target_subdir) {
                             let target_root = data_dir.join(subdir);
-                            let any_exists = receipt
-                                .files
-                                .iter()
-                                .any(|f| target_root.join(f).exists());
-                            if any_exists {
+                            let all_exist = !receipt.files.is_empty()
+                                && receipt
+                                    .files
+                                    .iter()
+                                    .all(|f| target_root.join(f).exists());
+                            if all_exist {
                                 installed = true;
                                 local_path = Some(target_root.to_string_lossy().into_owned());
                             }
@@ -139,10 +244,25 @@ pub fn list_resources_with_status(
                 }
             }
         }
+        let is_speech_rec = rec.recommended_speech_ids.iter().any(|id| id == &entry.id);
+        let is_llm_rec = rec.recommended_text_core_ids.iter().any(|id| id == &entry.id);
+        let recommended = is_speech_rec || is_llm_rec;
+        let recommendation_reason = if is_speech_rec {
+            Some(rec.speech_note.clone())
+        } else if is_llm_rec {
+            Some(format!(
+                "{} (Backend: {})",
+                rec.text_core_note, rec.recommended_text_core_backend
+            ))
+        } else {
+            None
+        };
         out.push(ResourceStatusDto {
             entry,
             installed,
             local_path,
+            recommended,
+            recommendation_reason,
         });
     }
 
@@ -205,7 +325,7 @@ pub fn install_verified_resource_from_file(
     tmp_file: &Path,
     data_dir: &Path,
 ) -> Result<PathBuf, CoreError> {
-    validate_id(&entry.id)?;
+    validate_resource_id(&entry.id)?;
     let subdir = validate_subdir(&entry.target_subdir)?;
 
     if let Err(err) = verify_sha256_file(tmp_file, &entry.sha256) {
@@ -288,9 +408,115 @@ pub fn install_verified_resource_from_file(
     Ok(canon_target)
 }
 
+/// Verifiziert mehrere heruntergeladene Einzeldateien per SHA-256 und installiert sie
+/// gemeinsam in `<data_dir>/<target_subdir>/` inkl. Receipt.
+pub fn install_verified_resource_files(
+    entry: &ResourceEntry,
+    downloaded_files: &[(ResourceFileSpec, PathBuf)],
+    data_dir: &Path,
+) -> Result<PathBuf, CoreError> {
+    let cleanup_all = || {
+        for (_, tmp) in downloaded_files {
+            let _ = fs::remove_file(tmp);
+        }
+    };
+
+    if let Err(err) = validate_resource_id(&entry.id) {
+        cleanup_all();
+        return Err(err);
+    }
+    let subdir = match validate_subdir(&entry.target_subdir) {
+        Ok(s) => s,
+        Err(err) => {
+            cleanup_all();
+            return Err(err);
+        }
+    };
+    if entry.files.is_empty() || downloaded_files.len() != entry.files.len() {
+        cleanup_all();
+        return Err(CoreError::InvalidPath(format!(
+            "Unvollständiger Multi-File-Download für '{}'.",
+            entry.name
+        )));
+    }
+
+    let mut verified: Vec<(String, String, &Path)> = Vec::with_capacity(downloaded_files.len());
+    for (spec, tmp_file) in downloaded_files {
+        let safe_name = match validate_safe_filename(&spec.filename) {
+            Ok(n) => n,
+            Err(err) => {
+                cleanup_all();
+                return Err(err);
+            }
+        };
+        let actual_hash = match verify_sha256_file(tmp_file, &spec.sha256) {
+            Ok(h) => h,
+            Err(err) => {
+                cleanup_all();
+                return Err(err);
+            }
+        };
+        verified.push((safe_name, actual_hash, tmp_file.as_path()));
+    }
+
+    let target_dir = data_dir.join(&subdir);
+    fs::create_dir_all(&target_dir).map_err(|source| CoreError::Io {
+        path: target_dir.clone(),
+        source,
+    })?;
+    let canon_target = target_dir.canonicalize().map_err(|source| CoreError::Io {
+        path: target_dir.clone(),
+        source,
+    })?;
+
+    let mut installed_files = Vec::with_capacity(verified.len());
+    let mut hash_entries = Vec::with_capacity(verified.len());
+    for (safe_name, actual_hash, tmp_file) in verified {
+        let dst = canon_target.join(&safe_name);
+        if dst.exists() {
+            let _ = fs::remove_file(&dst);
+        }
+        move_file_with_fallback(tmp_file, &dst)?;
+        installed_files.push(safe_name.clone());
+        hash_entries.push((safe_name, actual_hash));
+    }
+
+    hash_entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut combined = Sha256::new();
+    for (name, h) in &hash_entries {
+        combined.update(name.as_bytes());
+        combined.update(b":");
+        combined.update(h.as_bytes());
+        combined.update(b"\n");
+    }
+    let combined_hex = combined
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+
+    let rp = receipt_path(data_dir, entry)?;
+    if let Some(parent) = rp.parent() {
+        fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    let receipt = InstallReceipt {
+        id: entry.id.clone(),
+        version: entry.version.clone(),
+        sha256: combined_hex,
+        files: installed_files,
+    };
+    let content = toml::to_string_pretty(&receipt)?;
+    fs::write(&rp, content.as_bytes()).map_err(|source| CoreError::Io { path: rp, source })?;
+
+    Ok(canon_target)
+}
+
 /// Entfernt eine installierte Ressource anhand ihres Receipts sicher aus `<data_dir>/`.
 pub fn remove_resource(assets_dir: &Path, data_dir: &Path, id: &str) -> Result<(), CoreError> {
-    validate_id(id)?;
+    validate_resource_id(id)?;
     let entries = load_resource_manifest(assets_dir)?;
     let entry = entries
         .iter()
@@ -361,6 +587,7 @@ mod tests {
             target_subdir: "csl".to_string(),
             archive: "none".to_string(),
             size_bytes: 5,
+            files: Vec::new(),
         };
         assert!(install_verified_resource_from_file(&entry, &tmp, &root.join("data")).is_err());
         assert!(!tmp.exists());
@@ -396,6 +623,7 @@ mod tests {
             target_subdir: "dicts".to_string(),
             archive: "zip".to_string(),
             size_bytes: zip_bytes.len() as u64,
+            files: Vec::new(),
         };
         let manifest_toml = toml::to_string_pretty(&ResourceManifest {
             resource: vec![entry.clone()],
@@ -415,5 +643,81 @@ mod tests {
         assert!(!list_after[0].installed);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn multi_file_resource_install_status_and_remove_roundtrip() {
+        let root = tmp_dir("multifile");
+        let assets = root.join("assets");
+        let data = root.join("data");
+        fs::create_dir_all(&assets).unwrap();
+
+        let tmp1 = root.join("a.part");
+        let tmp2 = root.join("b.part");
+        fs::write(&tmp1, b"model-weights").unwrap();
+        fs::write(&tmp2, b"vocab-tokens").unwrap();
+
+        let spec1 = ResourceFileSpec {
+            filename: "encoder.onnx".to_string(),
+            url: "https://example.com/encoder.onnx".to_string(),
+            sha256: sha256_hex(b"model-weights"),
+            size_bytes: 13,
+        };
+        let spec2 = ResourceFileSpec {
+            filename: "vocab.txt".to_string(),
+            url: "https://example.com/vocab.txt".to_string(),
+            sha256: sha256_hex(b"vocab-tokens"),
+            size_bytes: 12,
+        };
+
+        let entry = ResourceEntry {
+            id: "demo-multi".to_string(),
+            category: "speech".to_string(),
+            name: "Demo Multi".to_string(),
+            version: "1.0".to_string(),
+            license: "MIT".to_string(),
+            url: String::new(),
+            sha256: String::new(),
+            target_subdir: "models/speech/demo-multi".to_string(),
+            archive: "none".to_string(),
+            size_bytes: 25,
+            files: vec![spec1.clone(), spec2.clone()],
+        };
+        validate_resource_entry_hashes(&entry).unwrap();
+
+        let manifest_toml = toml::to_string_pretty(&ResourceManifest {
+            resource: vec![entry.clone()],
+        })
+        .unwrap();
+        fs::write(assets.join(RESOURCES_MANIFEST_NAME), manifest_toml).unwrap();
+
+        let downloaded = vec![(spec1, tmp1), (spec2, tmp2)];
+        install_verified_resource_files(&entry, &downloaded, &data).unwrap();
+        assert!(data.join("models/speech/demo-multi/encoder.onnx").is_file());
+        assert!(data.join("models/speech/demo-multi/vocab.txt").is_file());
+
+        let list = list_resources_with_status(&assets, &data).unwrap();
+        assert!(list[0].installed);
+
+        // Unvollständige Installation darf nicht als installiert gelten
+        fs::remove_file(data.join("models/speech/demo-multi/vocab.txt")).unwrap();
+        let list_partial = list_resources_with_status(&assets, &data).unwrap();
+        assert!(!list_partial[0].installed);
+
+        remove_resource(&assets, &data, "demo-multi").unwrap();
+        assert!(!data.join("models/speech/demo-multi/encoder.onnx").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn validate_resource_id_allows_single_dots_and_blocks_traversal() {
+        assert!(validate_resource_id("parakeet-tdt-0.6b-v3-int8").is_ok());
+        assert!(validate_resource_id("onnxruntime-win-x64").is_ok());
+        assert!(validate_resource_id("../evil").is_err());
+        assert!(validate_resource_id(".hidden").is_err());
+        assert!(validate_resource_id("trailing.").is_err());
+        assert!(validate_resource_id("a..b").is_err());
+        assert!(validate_resource_id("").is_err());
     }
 }

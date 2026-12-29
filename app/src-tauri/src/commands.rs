@@ -33,7 +33,8 @@ use sm_core::{
     import_csv as core_import_csv, import_image as core_import_image,
     import_project_zip as core_import_project_zip,
     import_taxo_from_external as core_import_taxo_from_external,
-    init_taxo_profile as core_init_taxo_profile, install_verified_resource_from_file,
+    init_taxo_profile as core_init_taxo_profile, install_verified_resource_files,
+    install_verified_resource_from_file, validate_resource_entry_hashes,
     list_available_csl_styles, list_available_dictionaries, list_notes as core_list_notes,
     list_resources_with_status, list_snapshot_files as core_list_snapshot_files,
     list_snapshots as core_list_snapshots, list_taxo_cards as core_list_taxo_cards,
@@ -140,6 +141,8 @@ struct ResourceProgressPayload {
     total_bytes: u64,
     percent: f32,
     stage: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1129,70 +1132,174 @@ pub async fn download_resource(app: tauri::AppHandle, id: String) -> Result<Stri
         .find(|e| e.id == id)
         .ok_or_else(|| format!("Unbekannte Ressource: '{id}'"))?;
 
-    if entry.sha256.chars().all(|c| c == '0') {
-        return Err(format!(
-            "Für '{}' ist in assets/resources.toml noch kein verifizierter SHA-256-Hash hinterlegt. Download aus Sicherheitsgründen gestoppt.",
-            entry.name
-        ));
-    }
+    validate_resource_entry_hashes(&entry).map_err(|e| e.to_string())?;
 
     let tmp_dir = data_dir.path.join(".downloads");
     std::fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
-    let tmp_file = tmp_dir.join(format!("{}.part", entry.id));
 
     let client = reqwest::Client::builder()
+        .user_agent("SchreibmaschineRS/0.5")
         .build()
         .map_err(|e| format!("HTTP-Client-Fehler: {e}"))?;
-    let mut resp = client
-        .get(&entry.url)
-        .send()
-        .await
-        .map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("Server meldete HTTP {}.", resp.status()));
-    }
-    let total_bytes = resp.content_length().unwrap_or(entry.size_bytes);
-    let mut file = std::fs::File::create(&tmp_file).map_err(|e| e.to_string())?;
-    let mut downloaded = 0u64;
 
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| format!("Download unterbrochen: {e}"))?
-    {
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
-        downloaded += chunk.len() as u64;
-        let pct = if total_bytes > 0 {
-            ((downloaded as f32) / (total_bytes as f32)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+    let (installed_dir, total_downloaded, total_expected) = if !entry.files.is_empty() {
+        let total_expected: u64 = entry.files.iter().map(|f| f.size_bytes).sum();
+        let mut downloaded = 0u64;
+        let mut parts: Vec<(sm_core::ResourceFileSpec, PathBuf)> =
+            Vec::with_capacity(entry.files.len());
+        let file_count = entry.files.len();
+
+        for (idx, spec) in entry.files.iter().enumerate() {
+            let detail = Some(format!("{}/{}", idx + 1, file_count));
+            let tmp_file = tmp_dir.join(format!("{}_{}.part", entry.id, idx));
+            let mut resp = match client.get(&spec.url).send().await {
+                Ok(r) => r,
+                Err(e) => {
+                    for (_, p) in &parts {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    return Err(format!("Download fehlgeschlagen ({}): {e}", spec.filename));
+                }
+            };
+            if !resp.status().is_success() {
+                for (_, p) in &parts {
+                    let _ = std::fs::remove_file(p);
+                }
+                return Err(format!(
+                    "Server meldete HTTP {} für {}.",
+                    resp.status(),
+                    spec.filename
+                ));
+            }
+            let mut file = match std::fs::File::create(&tmp_file) {
+                Ok(f) => f,
+                Err(e) => {
+                    for (_, p) in &parts {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    return Err(e.to_string());
+                }
+            };
+            parts.push((spec.clone(), tmp_file.clone()));
+
+            loop {
+                let chunk = match resp.chunk().await {
+                    Ok(Some(c)) => c,
+                    Ok(None) => break,
+                    Err(e) => {
+                        for (_, p) in &parts {
+                            let _ = std::fs::remove_file(p);
+                        }
+                        return Err(format!("Download unterbrochen ({}): {e}", spec.filename));
+                    }
+                };
+                if let Err(e) = file.write_all(&chunk) {
+                    for (_, p) in &parts {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    return Err(e.to_string());
+                }
+                downloaded += chunk.len() as u64;
+                let pct = if total_expected > 0 {
+                    ((downloaded as f32) / (total_expected as f32)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let _ = app.emit(
+                    "sm://resource-progress",
+                    ResourceProgressPayload {
+                        id: entry.id.clone(),
+                        downloaded_bytes: downloaded,
+                        total_bytes: total_expected,
+                        percent: pct,
+                        stage: "downloading".to_string(),
+                        detail: detail.clone(),
+                    },
+                );
+            }
+            drop(file);
+        }
+
+        let _ = app.emit(
+            "sm://resource-progress",
+            ResourceProgressPayload {
+                id: entry.id.clone(),
+                downloaded_bytes: downloaded,
+                total_bytes: total_expected,
+                percent: 1.0,
+                stage: "verifying".to_string(),
+                detail: None,
+            },
+        );
+
+        let installed = install_verified_resource_files(&entry, &parts, &data_dir.path)
+            .map_err(|e| e.to_string())?;
+        (installed, downloaded, total_expected)
+    } else {
+        let tmp_file = tmp_dir.join(format!("{}.part", entry.id));
+        let mut resp = client
+            .get(&entry.url)
+            .send()
+            .await
+            .map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("Server meldete HTTP {}.", resp.status()));
+        }
+        let total_bytes = resp.content_length().unwrap_or(entry.size_bytes);
+        let mut file = std::fs::File::create(&tmp_file).map_err(|e| e.to_string())?;
+        let mut downloaded = 0u64;
+
+        loop {
+            let chunk = match resp.chunk().await {
+                Ok(Some(c)) => c,
+                Ok(None) => break,
+                Err(e) => {
+                    drop(file);
+                    let _ = std::fs::remove_file(&tmp_file);
+                    return Err(format!("Download unterbrochen: {e}"));
+                }
+            };
+            if let Err(e) = file.write_all(&chunk) {
+                drop(file);
+                let _ = std::fs::remove_file(&tmp_file);
+                return Err(e.to_string());
+            }
+            downloaded += chunk.len() as u64;
+            let pct = if total_bytes > 0 {
+                ((downloaded as f32) / (total_bytes as f32)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let _ = app.emit(
+                "sm://resource-progress",
+                ResourceProgressPayload {
+                    id: entry.id.clone(),
+                    downloaded_bytes: downloaded,
+                    total_bytes,
+                    percent: pct,
+                    stage: "downloading".to_string(),
+                    detail: None,
+                },
+            );
+        }
+        drop(file);
+
         let _ = app.emit(
             "sm://resource-progress",
             ResourceProgressPayload {
                 id: entry.id.clone(),
                 downloaded_bytes: downloaded,
                 total_bytes,
-                percent: pct,
-                stage: "downloading".to_string(),
+                percent: 1.0,
+                stage: "verifying".to_string(),
+                detail: None,
             },
         );
-    }
-    drop(file);
 
-    let _ = app.emit(
-        "sm://resource-progress",
-        ResourceProgressPayload {
-            id: entry.id.clone(),
-            downloaded_bytes: downloaded,
-            total_bytes,
-            percent: 1.0,
-            stage: "verifying".to_string(),
-        },
-    );
-
-    let installed_dir = install_verified_resource_from_file(&entry, &tmp_file, &data_dir.path)
-        .map_err(|e| e.to_string())?;
+        let installed = install_verified_resource_from_file(&entry, &tmp_file, &data_dir.path)
+            .map_err(|e| e.to_string())?;
+        (installed, downloaded, total_bytes)
+    };
 
     if let Some(lektorat) = app.try_state::<LektoratState>() {
         lektorat.invalidate();
@@ -1202,10 +1309,11 @@ pub async fn download_resource(app: tauri::AppHandle, id: String) -> Result<Stri
         "sm://resource-progress",
         ResourceProgressPayload {
             id: entry.id.clone(),
-            downloaded_bytes: downloaded,
-            total_bytes,
+            downloaded_bytes: total_downloaded,
+            total_bytes: total_expected,
             percent: 1.0,
             stage: "done".to_string(),
+            detail: None,
         },
     );
 
@@ -3898,4 +4006,162 @@ pub fn parse_recipe_preview(
         target_servings,
     )
     .map_err(|e| e.to_string())
+}
+
+// --- Spec 020: Hardware-Erkennung & CPU-First-Offline-Diktat (Parakeet TDT v3 & SpeechEngine) ---
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HardwareReportDto {
+    pub profile: sm_core::HardwareProfile,
+    pub recommendations: sm_core::HardwareRecommendations,
+}
+
+#[tauri::command]
+pub fn get_hardware_profile() -> HardwareReportDto {
+    let profile = sm_core::detect_hardware_profile();
+    let recommendations = sm_core::recommend_for_hardware(&profile);
+    HardwareReportDto {
+        profile,
+        recommendations,
+    }
+}
+
+#[tauri::command]
+pub fn get_dictation_settings(app: tauri::AppHandle) -> Result<sm_core::DictationSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.diktat)
+}
+
+#[tauri::command]
+pub fn save_dictation_settings(
+    app: tauri::AppHandle,
+    diktat: sm_core::DictationSettings,
+) -> Result<sm_core::DictationSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut settings = load_settings(&data_dir.path).unwrap_or_default();
+    settings.diktat = diktat.clone();
+    save_settings(&data_dir.path, &settings).map_err(|e| e.to_string())?;
+    Ok(diktat)
+}
+
+#[tauri::command]
+pub fn dictation_list_devices() -> Vec<sm_speech::InputDeviceInfo> {
+    sm_speech::list_input_devices()
+}
+
+#[tauri::command]
+pub fn dictation_status(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+) -> Result<crate::dictation_state::DictationStatusDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).unwrap_or_default();
+    Ok(speech.status(&data_dir.path, &settings.diktat.model))
+}
+
+fn collect_hotwords(data_dir: &Path, project_dir: Option<&Path>) -> Vec<String> {
+    let mut vocab = ProjectVocabulary::load(project_dir, data_dir).unwrap_or_default();
+    if let Some(proj) = project_dir {
+        let taxo_terms = sm_core::collect_taxo_vocabulary_terms(proj);
+        vocab.extend_extra_terms(taxo_terms);
+    }
+    vocab.all_words()
+}
+
+#[tauri::command]
+pub fn dictation_start(
+    app: tauri::AppHandle,
+    audio: tauri::State<'_, AudioEngine>,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    request: crate::dictation_state::DictationStartRequest,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let diktat = request.settings.unwrap_or_else(|| app_settings.diktat.clone());
+    app_settings.diktat = diktat.clone();
+    let _ = save_settings(&data_dir.path, &app_settings);
+
+    let proj_path = request
+        .project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let hotwords = if diktat.use_project_hotwords {
+        collect_hotwords(&data_dir.path, proj_path.as_deref())
+    } else {
+        Vec::new()
+    };
+    let quote_style = request
+        .quote_style
+        .unwrap_or_else(|| "de-standard".to_string());
+
+    speech.start_live(
+        app,
+        audio.inner().clone(),
+        data_dir.path,
+        diktat,
+        hotwords,
+        proj_path,
+        quote_style,
+    )
+}
+
+#[tauri::command]
+pub fn dictation_stop(
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+) {
+    speech.stop_live();
+}
+
+#[tauri::command]
+pub fn dictation_calibrate_noise(
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    device_name: Option<String>,
+) -> Result<f32, String> {
+    speech.calibrate_noise(device_name.as_deref())
+}
+
+#[tauri::command]
+pub fn dictation_unload_model(
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+) {
+    speech.unload_engine();
+}
+
+#[tauri::command]
+pub async fn dictation_transcribe_file(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    request: crate::dictation_state::DictationFileRequest,
+) -> Result<crate::dictation_state::DictationFileResult, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let diktat = request.settings.clone().unwrap_or(app_settings.diktat);
+    let proj_path = request
+        .project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let hotwords = if diktat.use_project_hotwords {
+        collect_hotwords(&data_dir.path, proj_path.as_deref())
+    } else {
+        Vec::new()
+    };
+    let coord = speech.inner().clone();
+    let data_path = data_dir.path;
+    tauri::async_runtime::spawn_blocking(move || {
+        coord.transcribe_file_blocking(&app, &data_path, request, diktat, hotwords)
+    })
+    .await
+    .map_err(|e| format!("Transkriptions-Task abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub fn dictation_cancel_file(
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+) {
+    speech.cancel_file();
 }

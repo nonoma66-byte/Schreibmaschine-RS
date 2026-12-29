@@ -60,6 +60,31 @@ Zweck:   Offline-Parsing, Einheitenumrechnung und Portionsskalierung von .cook-R
          (Copyright (c) 2025 Ruben Nitsche and Cooklang contributors, MIT License)
 Quelle:  https://github.com/cooklang/cooklang-rs
 
+parakeet-rs (v0.5.0) — MIT OR Apache-2.0
+Zweck:   CPU-First-Offline-Diktat (NVIDIA Parakeet TDT 0.6B v3 INT8 ONNX + TurboBias)
+         in crates/sm-speech; Modell Parakeet TDT 0.6B v3: CC-BY-4.0 (Opt-in-Download)
+Quelle:  https://github.com/altunenes/parakeet-rs
+
+ONNX Runtime / ort — MIT / Apache-2.0
+Zweck:   Dynamisch geladene ONNX-Inferenzlaufzeit (load-dynamic, Opt-in-Download)
+Quelle:  https://github.com/pykeio/ort
+
+Silero VAD v5 — MIT License
+Zweck:   Sprechpausen-Erkennung (Opt-in-Download)
+Quelle:  https://github.com/snakers4/silero-vad
+
+nnnoiseless (v0.5.2) — BSD-3-Clause
+Zweck:   Reines Rust-Sprach-Entrauschen (48 kHz / 480er Frames) in crates/audio-core
+Quelle:  https://github.com/jneem/nnnoiseless
+
+symphonia (v0.5.5) — MPL-2.0
+Zweck:   Lizenzsauberes Audio-Decoding (.wav, .ogg, .flac, .mp3; ohne AAC/.m4a)
+Quelle:  https://github.com/pdeljanov/Symphonia
+
+sysinfo (v0.33) — MIT License
+Zweck:   Offline-RAM- und Systemerkennung in crates/sm-core::hardware
+Quelle:  https://github.com/GuillaumeGomez/sysinfo
+
 rodio — MIT OR Apache-2.0
 Zweck:   Latenzarme Echtzeit-Audio-Wiedergabe in crates/audio-core
 Quelle:  https://github.com/RustAudio/rodio

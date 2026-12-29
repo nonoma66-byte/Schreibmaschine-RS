@@ -11,6 +11,7 @@ pub mod doc_header;
 pub mod document;
 pub mod error;
 pub mod ghostscript;
+pub mod hardware;
 pub mod import;
 pub mod letter;
 pub mod media;
@@ -153,20 +154,25 @@ pub use quotes::{
 };
 pub use resolver::{ResolvedResource, ResourceLayer, ResourceResolver};
 pub use resources::{
-    install_verified_resource_from_file, list_resources_with_status, load_resource_manifest,
-    remove_resource, verify_sha256_file, ResourceEntry, ResourceManifest, ResourceStatusDto,
-    RESOURCES_MANIFEST_NAME,
+    install_verified_resource_files, install_verified_resource_from_file,
+    list_resources_with_status, load_resource_manifest, remove_resource,
+    validate_resource_entry_hashes, verify_sha256_file, ResourceEntry, ResourceFileSpec,
+    ResourceManifest, ResourceStatusDto, RESOURCES_MANIFEST_NAME,
 };
 pub use search::{
     replace_in_project, search_project, ProjectFileMatches, ProjectReplaceResult,
     ProjectSearchMatch, ProjectSearchOptions,
 };
+pub use hardware::{
+    detect_hardware_profile, recommend_for_hardware, GpuVendor, HardwareProfile,
+    HardwareRecommendations,
+};
 pub use settings::{
     build_lookup_url, load_settings, push_recent_item, read_plugin_config, save_settings,
-    validate_id, write_plugin_config, AppSettings, AtmosphereSettings, EditorSettings,
-    LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot, RulerButtonsSettings,
-    RulerSettings, ThemeSettings, ToolsSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME,
-    SETTINGS_FILE_NAME,
+    validate_id, write_plugin_config, AppSettings, AtmosphereSettings, DictationSettings,
+    EditorSettings, LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot,
+    RulerButtonsSettings, RulerSettings, ThemeSettings, ToolsSettings, UiSettings,
+    PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,

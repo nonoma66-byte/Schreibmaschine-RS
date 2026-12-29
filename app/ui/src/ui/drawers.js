@@ -227,6 +227,15 @@ export function setupDrawers({ onCloseFocus, onDrawerToggle } = {}) {
     drawer: document.getElementById("drawer-plugins"),
     pin: document.getElementById("pin-plugins"),
   });
+  if (document.getElementById("tab-dictation") && document.getElementById("drawer-dictation")) {
+    bindPanel({
+      id: "dictation",
+      side: "right",
+      tab: document.getElementById("tab-dictation"),
+      drawer: document.getElementById("drawer-dictation"),
+      pin: document.getElementById("pin-dictation"),
+    });
+  }
 
   const desk = document.getElementById("desk");
   desk.addEventListener("mousedown", (event) => {

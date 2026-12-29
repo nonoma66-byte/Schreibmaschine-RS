@@ -801,3 +801,62 @@ export async function createRecipeFile(projectDir, title) {
 export async function parseRecipePreview({ projectDir = null, relPath = null, rawSource = null, targetServings = null } = {}) {
   return invoke("parse_recipe_preview", { projectDir, relPath, rawSource, targetServings });
 }
+
+// =============================================================================
+// Spec 020: Hardware-Erkennung & CPU-First-Offline-Diktat (Parakeet TDT v3)
+// =============================================================================
+
+export async function getHardwareProfile() {
+  return invoke("get_hardware_profile");
+}
+
+export async function getDictationSettings() {
+  return invoke("get_dictation_settings");
+}
+
+export async function saveDictationSettings(diktat) {
+  return invoke("save_dictation_settings", { diktat });
+}
+
+export async function dictationListDevices() {
+  return invoke("dictation_list_devices");
+}
+
+export async function dictationStatus() {
+  return invoke("dictation_status");
+}
+
+export async function dictationStart(request = {}) {
+  return invoke("dictation_start", { request });
+}
+
+export async function dictationStop() {
+  return invoke("dictation_stop");
+}
+
+export async function dictationCalibrateNoise(deviceName = null) {
+  return invoke("dictation_calibrate_noise", { deviceName });
+}
+
+export async function dictationUnloadModel() {
+  return invoke("dictation_unload_model");
+}
+
+export async function dictationTranscribeFile(request) {
+  return invoke("dictation_transcribe_file", { request });
+}
+
+export async function dictationCancelFile() {
+  return invoke("dictation_cancel_file");
+}
+
+export async function pickAudioTranscribeFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Audio-Datei für Offline-Transkription wählen",
+    filters: [{ name: "Lizenzfreie Audio-Dateien (.wav, .ogg, .flac, .mp3)", extensions: ["wav", "ogg", "flac", "mp3"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}

@@ -51,6 +51,7 @@ impl Default for AudioConfig {
 enum AudioCmd {
     TriggerKey(KeySoundKind),
     TriggerUiClick(UiClickStyle),
+    SetAmbienceDuck(bool),
     SetConfig {
         config: AudioConfig,
         builtin_dir: PathBuf,
@@ -60,6 +61,7 @@ enum AudioCmd {
 
 /// Thread-sichere, nicht-blockierende Audio-Engine auf eigenem OS-Thread.
 /// Fällt bei fehlendem Ausgabegerät still zurück (kein Absturz).
+#[derive(Clone)]
 pub struct AudioEngine {
     tx: Sender<AudioCmd>,
 }
@@ -96,6 +98,11 @@ impl AudioEngine {
             user_dir,
         });
     }
+
+    /// Blendet laufende Ambience-Kulissen während des Diktats sanft ab bzw. wieder ein (Spec 020).
+    pub fn set_ambience_duck(&self, ducked: bool) {
+        let _ = self.tx.send(AudioCmd::SetAmbienceDuck(ducked));
+    }
 }
 
 fn ensure_output(
@@ -115,6 +122,7 @@ fn run_audio_thread(rx: mpsc::Receiver<AudioCmd>) {
     let mut bank = LoadedSoundBank::load(&config.profile, None);
     let mut bank_loaded_from_disk = false;
     let mut ambience_sink: Option<Sink> = None;
+    let mut ambience_ducked = false;
     let mut ambience_cache: HashMap<String, Vec<f32>> = HashMap::new();
     let mut active_ambience_preset: Option<String> = None;
     let seed = SystemTime::now()
@@ -126,6 +134,17 @@ fn run_audio_thread(rx: mpsc::Receiver<AudioCmd>) {
 
     while let Ok(cmd) = rx.recv() {
         match cmd {
+            AudioCmd::SetAmbienceDuck(ducked) => {
+                ambience_ducked = ducked;
+                if let Some(sink) = ambience_sink.as_ref() {
+                    let target = if ambience_ducked {
+                        (config.ambience_volume * 0.08).clamp(0.0, 1.0)
+                    } else {
+                        config.ambience_volume
+                    };
+                    sink.set_volume(target);
+                }
+            }
             AudioCmd::SetConfig {
                 config: next_cfg,
                 builtin_dir,
@@ -166,7 +185,12 @@ fn run_audio_thread(rx: mpsc::Receiver<AudioCmd>) {
                                 })
                                 .clone();
                             if let Ok(sink) = Sink::try_new(handle) {
-                                sink.set_volume(config.ambience_volume);
+                                let vol = if ambience_ducked {
+                                    (config.ambience_volume * 0.08).clamp(0.0, 1.0)
+                                } else {
+                                    config.ambience_volume
+                                };
+                                sink.set_volume(vol);
                                 sink.append(
                                     SamplesBuffer::new(2, 44_100, samples).repeat_infinite(),
                                 );
@@ -175,7 +199,12 @@ fn run_audio_thread(rx: mpsc::Receiver<AudioCmd>) {
                             }
                         }
                     } else if let Some(sink) = ambience_sink.as_ref() {
-                        sink.set_volume(config.ambience_volume);
+                        let vol = if ambience_ducked {
+                            (config.ambience_volume * 0.08).clamp(0.0, 1.0)
+                        } else {
+                            config.ambience_volume
+                        };
+                        sink.set_volume(vol);
                     }
                 } else {
                     if let Some(sink) = ambience_sink.take() {

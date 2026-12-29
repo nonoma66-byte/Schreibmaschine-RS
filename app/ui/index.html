@@ -165,6 +165,16 @@
         Atmosphäre
       </button>
       <button
+        id="tab-dictation"
+        class="edge-tab edge-tab-right"
+        type="button"
+        aria-controls="drawer-dictation"
+        aria-expanded="false"
+        title="Diktat (CPU-First Parakeet TDT v3 & Audio-Import)"
+      >
+        Diktat
+      </button>
+      <button
         id="tab-plugins"
         class="edge-tab edge-tab-right"
         type="button"
@@ -1326,6 +1336,128 @@
         </label>
       </section>
     </aside>
+
+    <!-- Rechter Overlay-Drawer: Offline-Diktat (Spec 020: Parakeet TDT v3 & SpeechEngine) -->
+    <aside
+      id="drawer-dictation"
+      class="drawer sm-drawer drawer-right"
+      aria-label="Offline-Diktat"
+      aria-hidden="true"
+    >
+      <div class="drawer-header">
+        <h2 class="drawer-title">Diktat</h2>
+        <button
+          id="pin-dictation"
+          class="pin-btn"
+          type="button"
+          aria-pressed="false"
+          title="Panel anpinnen"
+        >
+          Pin
+        </button>
+      </div>
+
+      <section class="drawer-section">
+        <div class="dik-status-row">
+          <span id="dik-status" class="dik-status-badge">Bereit</span>
+          <button id="dik-btn-unload" class="sm-card-btn" type="button" disabled title="Modell entladen & Arbeitsspeicher freigeben">RAM frei</button>
+        </div>
+        <div id="dik-setup-notice" class="dik-setup-notice" hidden>
+          <p class="field-hint" style="margin: 0 0 6px;">ONNX Runtime oder Parakeet-Modell (INT8, ~640 MB) fehlt noch.</p>
+          <button id="dik-btn-open-resources" class="btn sm-btn btn-full" type="button">Im Ressourcen-Manager laden…</button>
+        </div>
+        <canvas id="dik-level-canvas" class="dik-level-canvas" width="280" height="54" aria-label="Mikrofonpegel"></canvas>
+        <button id="dik-btn-toggle" class="btn btn-primary btn-full" type="button" style="margin-top: 6px;">
+          Diktat starten
+        </button>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Aufnahme &amp; Engine</div>
+        <label class="field-label" for="dik-mic">Mikrofon</label>
+        <div style="display: flex; gap: 4px;">
+          <select id="dik-mic" class="field-control" style="flex: 1;"></select>
+          <button id="dik-btn-refresh-mics" class="btn sm-btn" type="button" title="Mikrofone neu einlesen">↻</button>
+        </div>
+        <div class="sm-hours-row" style="margin-top: 6px;">
+          <label class="field-row" for="dik-model" style="flex-direction: column; align-items: stretch; gap: 2px;">
+            <span>Modell</span>
+            <select id="dik-model" class="field-control">
+              <option value="parakeet-tdt-0.6b-v3-int8">Parakeet TDT v3 (INT8 CPU)</option>
+            </select>
+          </label>
+          <label class="field-row" for="dik-lang" style="flex-direction: column; align-items: stretch; gap: 2px;">
+            <span>Sprache</span>
+            <select id="dik-lang" class="field-control">
+              <option value="de">Deutsch (de)</option>
+              <option value="en">Englisch (en)</option>
+              <option value="auto">Auto</option>
+            </select>
+          </label>
+        </div>
+        <label class="field-row" for="dik-silence" style="margin-top: 6px;">
+          <span>Pause (<span id="dik-silence-val">600 ms</span>)</span>
+          <input id="dik-silence" type="range" min="300" max="2000" step="50" value="600" />
+        </label>
+        <label class="field-row" for="dik-threshold">
+          <span>Schwelle (<span id="dik-threshold-val">0.45</span>)</span>
+          <input id="dik-threshold" type="range" min="0.10" max="0.90" step="0.05" value="0.45" />
+        </label>
+        <button id="dik-btn-calibrate" class="btn sm-btn btn-full" type="button" style="margin-top: 4px;">
+          Grundrauschen kalibrieren (1 s)
+        </button>
+        <label class="check-row" style="margin-top: 6px;">
+          <input id="dik-ptt" type="checkbox" />
+          <span>Push-to-Talk (Knopf gedrückt halten)</span>
+        </label>
+        <label class="check-row">
+          <input id="dik-hotwords" type="checkbox" checked />
+          <span>Projekt-Hotwords (TurboBias)</span>
+        </label>
+        <label class="check-row">
+          <input id="dik-commands" type="checkbox" checked />
+          <span>Diktier-Kommandos (Absatz, Zitat…)</span>
+        </label>
+      </section>
+
+      <section class="drawer-section">
+        <div class="section-label">Audio-Datei transkribieren</div>
+        <div id="dik-dropzone" class="dik-dropzone">
+          <span>.wav, .ogg, .flac oder .mp3 hierher ziehen</span>
+          <button id="dik-btn-pick-file" class="btn sm-btn" type="button" style="margin-top: 6px;">Audio-Datei wählen…</button>
+        </div>
+        <p class="field-hint" style="margin: 4px 0 6px;">Lizenzbedingt ohne .m4a / AAC.</p>
+        <label class="check-row">
+          <input id="dik-import-denoise" type="checkbox" checked />
+          <span>Sprach-Optimierung (Entrauschen &amp; Pegeln)</span>
+        </label>
+        <label class="check-row">
+          <input id="dik-import-timestamps" type="checkbox" />
+          <span>Zeitstempel als <code>#notiz[MM:SS]</code></span>
+        </label>
+        <label class="field-row" for="dik-import-target">
+          <span>Ausgabe</span>
+          <select id="dik-import-target" class="field-control sm-select-compact">
+            <option value="cursor">Am Cursor einfügen</option>
+            <option value="chapter">Als neues Kapitel</option>
+          </select>
+        </label>
+        <div id="dik-file-progress-wrap" class="dik-file-progress" hidden>
+          <div class="res-progress"><div id="dik-file-progress-fill" class="res-progress-fill"></div></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px;">
+            <span id="dik-file-progress-label" class="field-hint" style="margin: 0;"></span>
+            <button id="dik-btn-cancel-file" class="sm-card-btn" type="button">Abbrechen</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Schwebende Mini-Kapsel im Fokus-Modus (F8) bei laufendem Diktat (Spec 020) -->
+    <div id="dictation-mini-capsule" class="dik-mini-capsule" hidden role="status" aria-live="polite">
+      <span class="dik-mini-dot"></span>
+      <span id="dik-mini-status">Lauscht</span>
+      <button id="dik-mini-stop" class="sm-card-btn" type="button">Stopp</button>
+    </div>
 
     <!-- Linker Overlay-Drawer: TaxoLang-Notizkasten & freie Klartext-Notizen (Spec 014) -->
     <aside

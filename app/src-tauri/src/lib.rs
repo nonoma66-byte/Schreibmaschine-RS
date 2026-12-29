@@ -1,4 +1,5 @@
 mod commands;
+mod dictation_state;
 mod paths;
 mod protocol;
 
@@ -13,6 +14,7 @@ pub fn run() {
         .manage(typst_compiler)
         .manage(commands::SplashState::default())
         .manage(commands::LektoratState::default())
+        .manage(dictation_state::SpeechCoordinator::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -174,6 +176,17 @@ pub fn run() {
             commands::save_recipe_file,
             commands::create_recipe_file,
             commands::parse_recipe_preview,
+            commands::get_hardware_profile,
+            commands::get_dictation_settings,
+            commands::save_dictation_settings,
+            commands::dictation_list_devices,
+            commands::dictation_status,
+            commands::dictation_start,
+            commands::dictation_stop,
+            commands::dictation_calibrate_noise,
+            commands::dictation_unload_model,
+            commands::dictation_transcribe_file,
+            commands::dictation_cancel_file,
             commands::render_preview_svgs,
             commands::open_exported_pdf,
             commands::render_math_svg,

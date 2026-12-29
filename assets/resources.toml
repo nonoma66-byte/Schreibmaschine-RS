@@ -1,6 +1,6 @@
 # Kuratiertes Ressourcen-Manifest für Schreibmaschine RS (Opt-in & SHA-256-geprüft)
 # Netzwerkzugriffe erfolgen ausschließlich auf ausdrücklichen Klick im Ressourcen-Manager.
-# Hinweise: URLs und SHA-256-Hashes sind vor produktivem Versand gegen das jeweilige Release zu verifizieren.
+# Gepinnte URLs und SHA-256-Prüfsummen werden vor der Installation strikt verifiziert.
 
 [[resource]]
 id = "hunspell-de-de"
@@ -8,11 +8,21 @@ category = "dictionary"
 name = "Deutsch (Deutschland, de_DE)"
 version = "2024.06"
 license = "GPL-2.0 / GPL-3.0"
-url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_DE_frami.dic"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 target_subdir = "dicts"
 archive = "none"
-size_bytes = 2400000
+size_bytes = 4375970
+
+[[resource.files]]
+filename = "de_DE_frami.dic"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_DE_frami.dic"
+sha256 = "4ca3c958b0e5545910999bc246f668840bf8ede3df8e5e6790d05edd5a586c38"
+size_bytes = 4356903
+
+[[resource.files]]
+filename = "de_DE_frami.aff"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_DE_frami.aff"
+sha256 = "646bf3333ac69c23e9d794533ee5241d6f755c359e8fe10a648f87613743d594"
+size_bytes = 19067
 
 [[resource]]
 id = "hunspell-de-at"
@@ -20,11 +30,21 @@ category = "dictionary"
 name = "Deutsch (Österreich, de_AT)"
 version = "2024.06"
 license = "GPL-2.0 / GPL-3.0"
-url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_AT_frami.dic"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 target_subdir = "dicts"
 archive = "none"
-size_bytes = 2400000
+size_bytes = 4378377
+
+[[resource.files]]
+filename = "de_AT_frami.dic"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_AT_frami.dic"
+sha256 = "d821e0a5a029b66df696c982a4cd55eb792139c33716ccbde364941db2448cbb"
+size_bytes = 4359309
+
+[[resource.files]]
+filename = "de_AT_frami.aff"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_AT_frami.aff"
+sha256 = "8b428f6215e36e145626e3d150cd0ffe273e1ad9a9ec0a1bbd31ee468ee39edc"
+size_bytes = 19068
 
 [[resource]]
 id = "hunspell-de-ch"
@@ -32,11 +52,21 @@ category = "dictionary"
 name = "Deutsch (Schweiz, de_CH)"
 version = "2024.06"
 license = "GPL-2.0 / GPL-3.0"
-url = "https://github.com/LibreOffice/dictionaries/raw/master/de/de_CH_frami.dic"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 target_subdir = "dicts"
 archive = "none"
-size_bytes = 2350000
+size_bytes = 4377376
+
+[[resource.files]]
+filename = "de_CH_frami.dic"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_CH_frami.dic"
+sha256 = "80a4df38cdc3e16d2f042f8eba4a99668ab9c075662e4262c62f8bba66c7bd16"
+size_bytes = 4358308
+
+[[resource.files]]
+filename = "de_CH_frami.aff"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/de/de_CH_frami.aff"
+sha256 = "d86884be4c3f07e5e08057884856feabf2872b4e2f90a587a11376082bc4126b"
+size_bytes = 19068
 
 [[resource]]
 id = "hunspell-en-gb"
@@ -44,11 +74,21 @@ category = "dictionary"
 name = "Englisch (UK, en_GB)"
 version = "2024.06"
 license = "LGPL-3.0 / MPL-2.0"
-url = "https://github.com/LibreOffice/dictionaries/raw/master/en/en_GB.dic"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 target_subdir = "dicts"
 archive = "none"
-size_bytes = 550000
+size_bytes = 1274729
+
+[[resource.files]]
+filename = "en_GB.dic"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_GB.dic"
+sha256 = "04e90f34f5263bf26780e9c4a442e9ad16584e227af49ddd1b3b21b01df5b29c"
+size_bytes = 1230571
+
+[[resource.files]]
+filename = "en_GB.aff"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_GB.aff"
+sha256 = "0fd6ed120ef28957847d98ba5149b117e27116cf81b5aa36208453f6755a36fd"
+size_bytes = 44158
 
 [[resource]]
 id = "hunspell-en-us"
@@ -56,11 +96,21 @@ category = "dictionary"
 name = "Englisch (US, en_US)"
 version = "2024.06"
 license = "BSD / MIT"
-url = "https://github.com/LibreOffice/dictionaries/raw/master/en/en_US.dic"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 target_subdir = "dicts"
 archive = "none"
-size_bytes = 520000
+size_bytes = 554967
+
+[[resource.files]]
+filename = "en_US.dic"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_US.dic"
+sha256 = "f0b1a234bd178bdd01875b2a392a9647f888b8fe879f79c52aae62c2759b3647"
+size_bytes = 551762
+
+[[resource.files]]
+filename = "en_US.aff"
+url = "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_US.aff"
+sha256 = "e746c882dd6f303c2c46e7452804b9201115a6942cfeb15f18f8edf774d2e24e"
+size_bytes = 3205
 
 [[resource]]
 id = "hunspell-fr-fr"
@@ -92,11 +142,11 @@ category = "csl"
 name = "DIN 1505-2 (Deutsch)"
 version = "1.0"
 license = "CC BY-SA 3.0"
-url = "https://raw.githubusercontent.com/citation-style-language/styles/master/din-1505-2.csl"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/2a39500167b12145dd8855872ddaabea2c710623/din-1505-2.csl"
+sha256 = "d662f562ef397cc2eee8e8f61edf0ecf90b1bdeb52551d08db34356d41a2b61d"
 target_subdir = "csl"
 archive = "none"
-size_bytes = 18000
+size_bytes = 18230
 
 [[resource]]
 id = "csl-apa"
@@ -104,11 +154,11 @@ category = "csl"
 name = "APA 7th Edition"
 version = "7.0"
 license = "CC BY-SA 3.0"
-url = "https://raw.githubusercontent.com/citation-style-language/styles/master/apa.csl"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/2a39500167b12145dd8855872ddaabea2c710623/apa.csl"
+sha256 = "3917def5fc951b104d64216c3373096042368b9704ba269ca83c14ebaba889fc"
 target_subdir = "csl"
 archive = "none"
-size_bytes = 85000
+size_bytes = 85817
 
 [[resource]]
 id = "csl-chicago"
@@ -116,11 +166,11 @@ category = "csl"
 name = "Chicago Manual of Style (Author-Date)"
 version = "17"
 license = "CC BY-SA 3.0"
-url = "https://raw.githubusercontent.com/citation-style-language/styles/master/chicago-author-date.csl"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+url = "https://raw.githubusercontent.com/citation-style-language/styles/2a39500167b12145dd8855872ddaabea2c710623/chicago-author-date.csl"
+sha256 = "002fade78d7e4fe9d42936a16b43a8066b097013f6255df40b1bfba6631eff9b"
 target_subdir = "csl"
 archive = "none"
-size_bytes = 64000
+size_bytes = 167761
 
 [[resource]]
 id = "csl-historische-zeitschrift"
@@ -159,16 +209,68 @@ archive = "zip"
 size_bytes = 1800000
 
 [[resource]]
+id = "onnxruntime-win-x64"
+category = "speech"
+name = "ONNX Runtime (Windows x64, CPU)"
+version = "1.24.4"
+license = "MIT"
+url = "https://github.com/microsoft/onnxruntime/releases/download/v1.24.4/onnxruntime-win-x64-1.24.4.zip"
+sha256 = "d2319fddfb6ea4db99ccc4b60c85c517bcd855721f5daa6a06d40d7cb2ee2357"
+target_subdir = "bin"
+archive = "zip"
+size_bytes = 74442783
+
+[[resource]]
+id = "parakeet-tdt-0.6b-v3-int8"
+category = "speech"
+name = "Parakeet TDT 0.6B v3 (INT8 ONNX, Deutsch/EU)"
+version = "v3"
+license = "CC-BY-4.0"
+target_subdir = "models/speech/parakeet-tdt-0.6b-v3-int8"
+archive = "none"
+size_bytes = 660024212
+
+[[resource.files]]
+filename = "encoder-model.int8.onnx"
+url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx"
+sha256 = "9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441"
+size_bytes = 636386400
+
+[[resource.files]]
+filename = "decoder_joint-model.int8.onnx"
+url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/decoder_joint-model.int8.onnx"
+sha256 = "4a4a463225c6fb65618ce2d26b4a38e825a372a170b7dcbc1cd23a3e6d6dc5b0"
+size_bytes = 23543873
+
+[[resource.files]]
+filename = "vocab.txt"
+url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/vocab.txt"
+sha256 = "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+size_bytes = 93939
+
+[[resource]]
+id = "silero-vad-v5"
+category = "speech"
+name = "Silero VAD v5 (Sprechpausen-Erkennung)"
+version = "5.1.2"
+license = "MIT"
+url = "https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/src/silero_vad/data/silero_vad.onnx"
+sha256 = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+target_subdir = "models/speech"
+archive = "none"
+size_bytes = 2327524
+
+[[resource]]
 id = "whisper-base-q5"
 category = "whisper"
 name = "Whisper Base (Multilingual, Q5_1)"
 version = "v1"
 license = "MIT"
 url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+sha256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
 target_subdir = "models/whisper"
 archive = "none"
-size_bytes = 59700000
+size_bytes = 59707625
 
 [[resource]]
 id = "qwen25-3b-instruct-q4"
@@ -177,7 +279,7 @@ name = "Qwen 2.5 3B Instruct (Q4_K_M)"
 version = "2.5"
 license = "Apache-2.0"
 url = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+sha256 = "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
 target_subdir = "models/llm"
 archive = "none"
-size_bytes = 1929000000
+size_bytes = 2104932768

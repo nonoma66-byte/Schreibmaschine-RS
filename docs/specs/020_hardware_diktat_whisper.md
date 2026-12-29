@@ -1,6 +1,6 @@
 # Spec 020: Hardware-Erkennung & CPU-First-Offline-Diktat (Parakeet TDT v3 & `SpeechEngine`)
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 004 (`audio-core` / `cpal`), Spec 010 (SHA-256-Ressourcen-Downloader), Spec 011 (`ProjectVocabulary`), Spec 012 (Anführungszeichen-Kaskade), Spec 014 (TaxoLang-Notizkasten)  
 **Ziel:** Gemeinsame offline Hardware-/GPU-Erkennung (`crates/sm-core/src/hardware.rs`) für Ressourcen-Downloader (Spec 010) und `text_core` (Spec 021), plus schnelles, zu 100 % offline und **CPU-first** laufendes Diktat für **v1.0** über **NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX)** (`altunenes/parakeet-rs` v0.5) hinter einem engine-agnostischen **`SpeechEngine`**-Trait — mit nativer Rust-Mikrofonaufnahme, `audio-core::speech_prep`, Pre-Roll-Ringpuffer, Silero VAD, 60-FPS-Pegelkurve, automatischem Ambience-Ducking, TurboBias-Hotwords aus dem Projektkontext sowie lizenzsauberer Audio-Datei-Transkription. **`whisper.cpp`** bleibt als optionales Sekundär-Backend für **Post-v1.0** sauber vorgesehen.
 
@@ -35,7 +35,7 @@ pub struct HardwareProfile {
 
 ### 1.1 Automatische Empfehlungen im Ressourcen-Downloader (Spec 010)
 * **Für das Offline-Diktat (v1.0):**
-  * Markiert standardmäßig **`parakeet-tdt-0.6b-v3-int8`** (~640 MB) + die passende **ONNX Runtime (`ort`)** für CPU als **★ Empfohlen** — auch auf normalen Laptops ohne dedizierte GPU und ohne Halluzinations-Schleifen („Pf … Pf … Pf …“).
+  * Markiert standardmäßig **`parakeet-tdt-0.6b-v3-int8`** (~640 MB) + die passende **ONNX Runtime (`ort`)** für CPU als **✓ Hardwarekompatibel** — auch auf normalen Laptops ohne dedizierte GPU und ohne Halluzinations-Schleifen („Pf … Pf … Pf …“).
   * Zeigt bei fehlendem **AVX2** einen klaren Hinweis auf ggf. höhere CPU-Latenz.
 * **Für `text_core` (Spec 021):**
   * Empfiehlt passend zu GPU/VRAM/RAM das optimale Backend (`CUDA` / `Vulkan` / `CPU`) sowie eine realistische Modellgröße & Quantisierung.
@@ -171,10 +171,10 @@ auto_unload_secs = 300               # Entlädt Modell nach 5 Min. Inaktivität 
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **Lizenz-Guardrail:** Keine GPL-3.0-Bibliotheken/-Modelle (z. B. `tinyasr`) und keine unlizenzierten Repos im Workspace; nur zulässige MIT/Apache-2.0/BSD-3-Clause/CC-BY-4.0-Komponenten.
-- [ ] **Hardware-Erkennung:** `sm-core::hardware` erkennt GPU, VRAM, CUDA/Vulkan, RAM und AVX2 und markiert im Ressourcen-Downloader (Spec 010) für Diktat v1.0 `parakeet-tdt-0.6b-v3-int8` + ONNX Runtime (CPU) sowie passende `text_core`-Pakete als **★ Empfohlen**.
-- [ ] **`sm-speech` & `ParakeetEngine`:** Engine-agnostisches `SpeechEngine`-Trait (mit `&mut self` auf `transcribe_pcm`), `crates/sm-speech` frei von `sm-core`-ONNX-Kopplung, `ort` mit `load-dynamic` (`<data_dir>/bin/onnxruntime.dll`), einmalige gemeinsame `ort`-Umgebung für Silero VAD + `ParakeetTDT` (INT8 ONNX) sowie `TurboBias`-Hotwords aus `ProjectVocabulary` (Spec 011 + Spec 014).
-- [ ] **Audio-Pipeline & VAD:** `audio-core::speech_prep` (80-Hz-Hochpass, RMS-Normalisierung; optionales `nnnoiseless` strikt bei **48 kHz / 480-Sample-Frames** vor Downsampling auf 16 kHz), ~400 ms Pre-Roll-Ringpuffer, Silero VAD (~600 ms Stille, 25 s Max-Chunk), 60-FPS-Pegelkurve (`dictation://level`) und automatisches `audio-core`-Ambience-Ducking laufen stabil.
-- [ ] **Post-Processor & Kommandos:** Wiederholungs-Schutz (< 1 ms), optionale `diktat_ersetzungen.toml` im Projektordner und abschaltbare Diktier-Kommandos (inkl. Zitat-Stil aus Spec 012) funktionieren zuverlässig.
-- [ ] **Datei-Transkription:** `.wav`, `.ogg`, `.flac` und `.mp3` werden offline mit Fortschrittsbalken und optionaler 48-kHz-Sprach-Optimierung transkribiert; AAC/`.m4a` ist in `symphonia` explizit deaktiviert.
-- [ ] **RAM-Schutz & Editor-Integration:** `auto_unload_secs` und Koordination mit `text_core` (Spec 021) geben den Speicher sauber frei; diktierter Text landet per `dictation://chunk` am Cursor und lässt sich satzweise per `Strg+Z` rückgängig machen.
+- [x] **Lizenz-Guardrail:** Keine GPL-3.0-Bibliotheken/-Modelle (z. B. `tinyasr`) und keine unlizenzierten Repos im Workspace; nur zulässige MIT/Apache-2.0/BSD-3-Clause/CC-BY-4.0-Komponenten.
+- [x] **Hardware-Erkennung:** `sm-core::hardware` erkennt GPU, VRAM, CUDA/Vulkan, RAM und AVX2 und markiert im Ressourcen-Downloader (Spec 010) für Diktat v1.0 `parakeet-tdt-0.6b-v3-int8` + ONNX Runtime (CPU) sowie passende `text_core`-Pakete als **✓ Hardwarekompatibel**.
+- [x] **`sm-speech` & `ParakeetEngine`:** Engine-agnostisches `SpeechEngine`-Trait (mit `&mut self` auf `transcribe_pcm`), `crates/sm-speech` frei von `sm-core`-ONNX-Kopplung, `ort` mit `load-dynamic` (`<data_dir>/bin/onnxruntime.dll`), einmalige gemeinsame `ort`-Umgebung für Silero VAD + `ParakeetTDT` (INT8 ONNX) sowie `TurboBias`-Hotwords aus `ProjectVocabulary` (Spec 011 + Spec 014).
+- [x] **Audio-Pipeline & VAD:** `audio-core::speech_prep` (80-Hz-Hochpass, RMS-Normalisierung; optionales `nnnoiseless` strikt bei **48 kHz / 480-Sample-Frames** vor Downsampling auf 16 kHz), ~400 ms Pre-Roll-Ringpuffer, Silero VAD (~600 ms Stille, 25 s Max-Chunk), 60-FPS-Pegelkurve (`dictation://level`) und automatisches `audio-core`-Ambience-Ducking laufen stabil.
+- [x] **Post-Processor & Kommandos:** Wiederholungs-Schutz (< 1 ms), optionale `diktat_ersetzungen.toml` im Projektordner und abschaltbare Diktier-Kommandos (inkl. Zitat-Stil aus Spec 012) funktionieren zuverlässig.
+- [x] **Datei-Transkription:** `.wav`, `.ogg`, `.flac` und `.mp3` werden offline mit Fortschrittsbalken und optionaler 48-kHz-Sprach-Optimierung transkribiert; AAC/`.m4a` ist in `symphonia` explizit deaktiviert.
+- [x] **RAM-Schutz & Editor-Integration:** `auto_unload_secs` und Koordination mit `text_core` (Spec 021) geben den Speicher sauber frei; diktierter Text landet per `dictation://chunk` am Cursor und lässt sich satzweise per `Strg+Z` rückgängig machen.

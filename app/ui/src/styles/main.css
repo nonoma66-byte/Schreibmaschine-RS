@@ -569,7 +569,7 @@ body {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 80;
+  z-index: 1500;
   max-width: min(560px, calc(100vw - 48px));
   padding: 10px 18px;
   border-radius: 8px;
@@ -2768,6 +2768,151 @@ body.is-focus-mode .stats-bar {
   .re-preview {
     min-height: 220px;
   }
+}
+
+/* Spec 020: Hardware-Empfehlungen & Diktat-Werkbank */
+.res-error-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+  border: 1px solid color-mix(in srgb, #dc2626 45%, transparent);
+  color: var(--text-main);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.res-error-close {
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+
+.res-error-close:hover {
+  opacity: 1;
+}
+
+.res-hw-banner {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--paper-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--paper-accent) 8%, transparent);
+  margin-bottom: 6px;
+}
+
+.res-hw-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.res-badge.is-recommended {
+  background: color-mix(in srgb, #d97706 16%, transparent);
+  color: #b45309;
+  border: 1px solid color-mix(in srgb, #d97706 40%, transparent);
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.dik-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.dik-status-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-accent) 10%, transparent);
+}
+
+.dik-status-badge.is-active {
+  background: color-mix(in srgb, #dc2626 16%, transparent);
+  color: #b91c1c;
+}
+
+.dik-setup-notice {
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #d97706 38%, transparent);
+  background: color-mix(in srgb, #d97706 10%, transparent);
+  margin-bottom: 6px;
+}
+
+.dik-level-canvas {
+  width: 100%;
+  height: 54px;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
+  background: color-mix(in srgb, var(--paper-bg, #fff) 60%, transparent);
+}
+
+.btn.is-recording {
+  background: #b91c1c;
+  border-color: #991b1b;
+  color: #fff;
+}
+
+.dik-dropzone {
+  border: 1px dashed color-mix(in srgb, var(--paper-accent) 45%, transparent);
+  border-radius: 6px;
+  padding: 10px 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: color-mix(in srgb, var(--paper-accent) 4%, transparent);
+}
+
+.dik-dropzone.is-dragover {
+  background: color-mix(in srgb, var(--paper-accent) 14%, transparent);
+  border-style: solid;
+}
+
+.dik-file-progress {
+  margin-top: 8px;
+}
+
+.dik-mini-capsule {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface, #fff) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, #dc2626 45%, transparent);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  z-index: 900;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.dik-mini-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #dc2626;
 }
 
 .res-list {

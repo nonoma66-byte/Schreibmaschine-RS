@@ -310,6 +310,42 @@ pub struct ToolsSettings {
     pub pandoc_path: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DictationSettings {
+    pub engine: String,
+    pub model: String,
+    pub language: String,
+    pub mic_device: String,
+    pub vad_silence_ms: u32,
+    pub vad_threshold: f32,
+    pub use_project_hotwords: bool,
+    pub hotword_weight: f32,
+    pub enable_commands: bool,
+    pub push_to_talk: bool,
+    pub import_denoise: bool,
+    pub auto_unload_secs: u64,
+}
+
+impl Default for DictationSettings {
+    fn default() -> Self {
+        Self {
+            engine: "parakeet".to_string(),
+            model: "parakeet-tdt-0.6b-v3-int8".to_string(),
+            language: "de".to_string(),
+            mic_device: String::new(),
+            vad_silence_ms: 600,
+            vad_threshold: 0.45,
+            use_project_hotwords: true,
+            hotword_weight: 1.0,
+            enable_commands: true,
+            push_to_talk: false,
+            import_denoise: true,
+            auto_unload_secs: 300,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -322,6 +358,7 @@ pub struct AppSettings {
     pub ruler: RulerSettings,
     pub lektorat: LektoratSettings,
     pub tools: ToolsSettings,
+    pub diktat: DictationSettings,
 }
 
 impl Default for AppSettings {
@@ -336,6 +373,7 @@ impl Default for AppSettings {
             ruler: RulerSettings::default(),
             lektorat: LektoratSettings::default(),
             tools: ToolsSettings::default(),
+            diktat: DictationSettings::default(),
         }
     }
 }
