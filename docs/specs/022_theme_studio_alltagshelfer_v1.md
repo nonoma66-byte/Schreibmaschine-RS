@@ -68,5 +68,5 @@ Der Ghostwriter schlägt beim Tippen passende Wörter aus dem eigenen Projekt vo
 - [ ] Hybrid-Ghostwriter zeigt am Zeilenende Inline-Geistertext und im Text die Vorschlags-Kapsel ohne Überlappung; respektiert Wortende-Regel und übernimmt sauber per `Tab`.
 - [ ] Normseiten-/Brief-Trenner (`pageGuides.js`-Delta), Suchverlauf, Regex-Favoriten, Blindtext-Generator, `daisy_wheel`-Renderer und das 3-Reiter-`F1`-Overlay arbeiten fehlerfrei.
 - [ ] Tabellen-Werkstatt 2.1 unterstützt konfigurierbare Spaltenbreiten, Ausrichtung und Rahmen-/Stil-Optionen (Booktabs, Gitter, Außenrahmen, Zebra-Streifen) in Prosa-Typst und `universal.typ`.
-- [ ] PDF-, PDF/X-, DOCX-Export und `Verpacken`-ZIP sowie sauberes Beenden aller Sidecars (`whisper-server`, `text_core`) erfolgreich getestet.
+- [ ] PDF-, PDF/X-, DOCX-Export und `Verpacken`-ZIP sowie sauberes Beenden von Diktat-Engine (`SpeechEngine`) und `text_core` erfolgreich getestet.
 - [ ] NSIS-Dateiverknüpfungen (`.smproj`, `.typ`), Single-Instance, Portable-ZIP, `LICENSES.txt` und „Über“-Dialog verifiziert.

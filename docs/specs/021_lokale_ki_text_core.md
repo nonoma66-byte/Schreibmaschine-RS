@@ -1,7 +1,7 @@
 # Spec 021: Lokale KI (`text_core`) & ProjektGedächtnis
 
 **Status:** Bereit zur Umsetzung  
-**Baut auf:** Spec 006 (`prosa_lexer.rs`), Spec 010 (Ressourcen-Downloader), Spec 011 (Korrekturmarkierungen), Spec 012 (Komma-Weiche), Spec 014 (TaxoLang-Hooks), Spec 020 (`hardware.rs` & Whisper-Sidecar)  
+**Baut auf:** Spec 006 (`prosa_lexer.rs`), Spec 010 (Ressourcen-Downloader), Spec 011 (Korrekturmarkierungen), Spec 012 (Komma-Weiche), Spec 014 (TaxoLang-Hooks), Spec 020 (`hardware.rs` & `SpeechEngine`)  
 **Ziel:** Native, 100 % offline laufende Integration des lokalen Rust-Crates `text_core` (ohne PyO3), ressourcenschonendes Async-Streaming sowie das Scharfschalten der vorbereiteten KI-Schnittstellen (T2/T3-Zettelentwürfe, T5-ProjektGedächtnis, KI-Kommaregeln, Prosa-Typst-Lektorat).
 
 ---
@@ -54,7 +54,7 @@
 
 ## Akzeptanzkriterien (Definition of Done)
 - [ ] **Feature-Entkopplung:** Workspace baut und testet fehlerfrei sowohl **ohne** als auch **mit** `--features local-ai`.
-- [ ] **Streaming & RAM-Schutz:** Antworten streamen flüssig ins Werkbank-Panel, lassen sich jederzeit abbrechen und entladen das Modell nach Idle-Zeit sowie bei Koordination mit `whisper-server` (Spec 020).
+- [ ] **Streaming & RAM-Schutz:** Antworten streamen flüssig ins Werkbank-Panel, lassen sich jederzeit abbrechen und entladen das Modell nach Idle-Zeit sowie bei Koordination mit der Diktat-Engine (`SpeechEngine`, Spec 020).
 - [ ] **Schnittstellen:** T2/T3-Zettelentwürfe, T5-Konsistenz-Check, `HintSource::Ai`-Kommahinweise und die Übernahme als `#sub[alt][neu]` / `#notiz(prio: "info")[...]` funktionieren zuverlässig.
 - [ ] **Syntax-Schutzschild:** Unit-Tests belegen, dass Prosa-Typst-Bausteine (`#bild`, `@zitat`, `#footnote`, `#rezept`) durch das Maskieren/Demaskieren unverändert erhalten bleiben.
 

@@ -29,7 +29,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **`ProjectVocabulary`** (`woerterbuch.txt` + TaxoLang) | `crates/sm-core/src/vocabulary.rs` | [Spec 011](specs/011_lektorat_basis.md) | 014, 020 (Whisper), 022 (Ghostwriter) |
 | **`bib_hygiene`** (Quellen-Qualitätsprüfung) | `crates/sm-core/src/bib_hygiene.rs` | [Spec 015](specs/015_quellen_werkstatt.md) | 017 (`preflight.rs`) |
 | **`preview`** (SVG-Rendering inkl. Seiten-Metadaten) | `crates/sm-typst/src/preview.rs` | [Spec 016](specs/016_layout_vorschau_leuchttisch.md) | `F5`-Vorschau, Leuchttisch, 018 (Brief-Sichtprobe) |
-| **`hardware`** (GPU/VRAM/CUDA/Vulkan/RAM/AVX2) | `crates/sm-core/src/hardware.rs` | [Spec 020](specs/020_hardware_diktat_whisper.md) | 010 (Downloader), 020 (Whisper), 021 (`text_core`) |
+| **`hardware`** (GPU/VRAM/CUDA/Vulkan/RAM/AVX2) | `crates/sm-core/src/hardware.rs` | [Spec 020](specs/020_hardware_diktat_whisper.md) | 010 (Downloader), 020 (Diktat / `SpeechEngine`), 021 (`text_core`) |
 
 ---
 
@@ -63,7 +63,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | :--- | :--- | :--- |
 | **018** | [`018_briefmaschine.md`](specs/018_briefmaschine.md) | **Aktiv:** Absender-Profile (`brief_profile.toml`), Briefkopf-Editor, `.dotx`/`.docx`-Extraktor |
 | **019** | [`019_cooklang_kochbuch.md`](specs/019_cooklang_kochbuch.md) | `crates/sm-cooklang`, `#rezept(...)`-Karte, `.cook`-Editor, `kochbuch.toml`, Zutaten-Register |
-| **020** | [`020_hardware_diktat_whisper.md`](specs/020_hardware_diktat_whisper.md) | `hardware.rs`, `cpal`/Rust-VAD, `whisper.cpp`-Sidecar, Kontext-Prompt, Audio-Transkription |
+| **020** | [`020_hardware_diktat_whisper.md`](specs/020_hardware_diktat_whisper.md) | `hardware.rs`, `sm-speech` (`SpeechEngine` + `parakeet-rs` INT8 ONNX), `audio-core::speech_prep`, Silero VAD, TurboBias-Hotwords, Audio-Import |
 | **021** | [`021_lokale_ki_text_core.md`](specs/021_lokale_ki_text_core.md) | `crates/sm-ai` (`local-ai`), Async-Streaming, ProjektGedächtnis, KI-Syntax-Schutzschild |
 | **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
 
