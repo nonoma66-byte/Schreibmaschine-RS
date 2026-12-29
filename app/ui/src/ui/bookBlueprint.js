@@ -15,6 +15,7 @@ export const BOOK_BLOCK_TYPES = [
   { type: "abbildungen", label: "Abbildungsverzeichnis", icon: "◩" },
   { type: "tabellen", label: "Tabellenverzeichnis", icon: "⊞" },
   { type: "taxo_verzeichnis", label: "TaxoLang-Verzeichnis", icon: "◈" },
+  { type: "zutaten_register", label: "Zutaten-Register", icon: "✿" },
   { type: "literatur", label: "Literaturverzeichnis", icon: "❝" },
   { type: "register", label: "Register", icon: "R" },
   { type: "pagebreak", label: "Seitenumbruch", icon: "↵" },

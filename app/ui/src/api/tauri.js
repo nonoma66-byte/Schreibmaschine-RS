@@ -777,3 +777,27 @@ export async function pickLetterAssetFile(title = "Grafik wählen (Logo / Unters
   });
   return typeof selected === "string" ? selected : null;
 }
+
+// =============================================================================
+// Spec 019: Cooklang-Modul & Kochbuch-Werkstatt
+// =============================================================================
+
+export async function listProjectRecipes(projectDir) {
+  return invoke("list_project_recipes", { projectDir });
+}
+
+export async function readRecipeFile(projectDir, relPath) {
+  return invoke("read_recipe_file", { projectDir, relPath });
+}
+
+export async function saveRecipeFile(projectDir, relPath, content) {
+  return invoke("save_recipe_file", { projectDir, relPath, content });
+}
+
+export async function createRecipeFile(projectDir, title) {
+  return invoke("create_recipe_file", { projectDir, title });
+}
+
+export async function parseRecipePreview({ projectDir = null, relPath = null, rawSource = null, targetServings = null } = {}) {
+  return invoke("parse_recipe_preview", { projectDir, relPath, rawSource, targetServings });
+}

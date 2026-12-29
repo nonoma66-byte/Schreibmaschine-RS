@@ -1678,6 +1678,240 @@
   }
 }
 
+// --- 9b. Cooklang-Rezepte & Zutaten-Register (Spec 019) ---
+// Typografie inspiriert von typst/examples/neapolitan-pizza.typ (cooklang-rs, MIT License)
+#let _sm_ing_accent = rgb(181, 71, 8)
+#let _sm_cw_accent = rgb(39, 103, 73)
+#let _sm_timer_accent = rgb(11, 95, 165)
+
+#let rezept(source, portionen: none, bild: none, titel: none, spalte: 34%) = {
+  let raw_str = read(source)
+  let r = json(bytes(raw_str))
+  let r_err = r.at("error", default: none)
+  let r_title = if titel != none and titel != "" {
+    titel
+  } else {
+    r.at("title", default: "Rezept")
+  }
+
+  if r_err != none {
+    block(
+      width: 100%,
+      above: 0.8em,
+      below: 1.0em,
+      inset: 8pt,
+      radius: 4pt,
+      fill: rgb(254, 242, 242),
+      stroke: 0.6pt + rgb(220, 38, 38),
+      breakable: false,
+    )[
+      #text(weight: "bold", fill: rgb(153, 27, 27))[Rezept-Hinweis: #r_title]
+      #linebreak()
+      #text(size: 0.9em, fill: rgb(127, 29, 29))[#r_err]
+    ]
+  } else {
+    let r_servings = if portionen != none { portionen } else { r.at("servings", default: none) }
+    let r_prep = r.at("prep_time", default: "")
+    let r_cook = r.at("cook_time", default: "")
+    let r_total = r.at("total_time", default: "")
+    let r_course = r.at("course", default: "")
+    let r_author = r.at("author", default: "")
+    let r_desc = r.at("description", default: "")
+    let r_tags = r.at("tags", default: ())
+    let r_ings = r.at("ingredients", default: ())
+    let r_cws = r.at("cookware", default: ())
+    let r_secs = r.at("sections", default: ())
+
+    // Metadaten-Marker für das automatische Zutaten-Register einsammeln
+    for ing in r_ings {
+      let zname = ing.at("display_name", default: ing.at("name", default: "")).trim()
+      if zname != "" {
+        [#metadata((zutat: zname, rezept: r_title)) <sm-zutat>]
+      }
+    }
+
+    block(width: 100%, above: 1.0em, below: 1.4em)[
+      // Unbrechbarer Rezeptkopf inkl. Zeit-/Portions-Leiste & optionalem Gericht-Foto
+      #block(width: 100%, breakable: false, below: 0.8em)[
+        #heading(level: 2, numbering: none, outlined: true, r_title)
+        #if r_desc != "" [
+          #text(size: 0.92em, style: "italic", fill: luma(75), r_desc)
+          #v(0.35em)
+        ]
+        #let meta_parts = ()
+        #if r_servings != none { meta_parts.push("Portionen: " + str(r_servings)) }
+        #if r_prep != "" { meta_parts.push("Vorbereitung: " + r_prep) }
+        #if r_cook != "" { meta_parts.push("Kochzeit: " + r_cook) }
+        #if r_total != "" and r_total != r_prep and r_total != r_cook { meta_parts.push("Gesamt: " + r_total) }
+        #if r_course != "" { meta_parts.push(r_course) }
+        #if r_author != "" { meta_parts.push("von " + r_author) }
+        #if meta_parts.len() > 0 [
+          #block(
+            width: 100%,
+            inset: (x: 8pt, y: 5pt),
+            radius: 3pt,
+            fill: luma(246),
+            stroke: (top: 0.6pt + luma(205), bottom: 0.6pt + luma(205)),
+          )[
+            #text(size: 0.85em, fill: luma(55), meta_parts.join("  ·  "))
+          ]
+        ]
+        #if r_tags.len() > 0 [
+          #v(0.25em)
+          #text(size: 0.78em, fill: luma(105), r_tags.map(t => "#" + t).join("  "))
+        ]
+        #if bild != none and bild != "" [
+          #v(0.6em)
+          #let resolved_bild = if bild.starts-with("/") { bild } else { "/" + bild }
+          #box(clip: true, radius: 4pt, width: 100%, image(resolved_bild, width: 100%))
+        ]
+      ]
+
+      // Zweispaltiger Rezeptkörper: Zutaten-Randspalte + Zubereitung
+      #grid(
+        columns: (spalte, 1fr),
+        column-gutter: 6mm,
+        align: (top + left, top + left),
+        block(
+          width: 100%,
+          inset: (x: 8pt, y: 7pt),
+          radius: 4pt,
+          fill: rgb(250, 248, 244),
+          stroke: (left: 1.8pt + _sm_ing_accent),
+          breakable: true,
+        )[
+          #text(weight: "bold", size: 0.9em, tracking: 0.04em, upper("Zutaten"))
+          #v(0.4em)
+          #set text(size: 0.88em, number-type: "lining", number-width: "tabular")
+          #set par(leading: 0.52em, spacing: 0.42em)
+          #if r_ings.len() == 0 [
+            #text(fill: luma(120), style: "italic")[Keine Zutaten angegeben.]
+          ] else {
+            for ing in r_ings [
+              #let qty = ing.at("quantity", default: "")
+              #let nm = ing.at("display_name", default: ing.at("name", default: ""))
+              #let nt = ing.at("note", default: "")
+              #let opt = ing.at("optional", default: false)
+              #if qty != "" [#text(weight: "bold", qty) ]#nm#if opt [ #text(size: 0.85em, fill: luma(110))[(opt.)]]#if nt != "" [ #text(size: 0.85em, style: "italic", fill: luma(95))[, #nt]] \
+            ]
+          }
+          #if r_cws.len() > 0 [
+            #v(0.8em)
+            #line(length: 100%, stroke: 0.4pt + luma(215))
+            #v(0.5em)
+            #text(weight: "bold", size: 0.82em, tracking: 0.04em, upper("Kochgeschirr"))
+            #v(0.3em)
+            #for cw in r_cws [
+              #let cqty = cw.at("quantity", default: "")
+              #if cqty != "" [#text(weight: "bold", cqty) ]#text(fill: _sm_cw_accent, cw.at("name", default: "")) \
+            ]
+          ]
+        ],
+        [
+          #set par(first-line-indent: 0pt, justify: false, leading: 0.58em, spacing: 0.65em)
+          #for sec in r_secs {
+            let sname = sec.at("name", default: none)
+            if sname != none and sname != "" [
+              #v(0.25em)
+              #text(weight: "bold", size: 0.94em, fill: luma(40), sname)
+              #v(0.2em)
+            ]
+            for entry in sec.at("content", default: ()) {
+              let et = entry.at("type", default: "")
+              if et == "step" {
+                let snum = entry.at("number", default: 1)
+                let runs = entry.at("runs", default: ())
+                grid(
+                  columns: (1.5em, 1fr),
+                  column-gutter: 0.3em,
+                  align: (top + right, top + left),
+                  text(weight: "bold", fill: _sm_ing_accent)[#snum.],
+                  [
+                    #for run in runs {
+                      let rk = run.at("kind", default: "text")
+                      let rt = run.at("text", default: "")
+                      if rk == "ingredient" {
+                        text(weight: "bold", fill: _sm_ing_accent, rt)
+                      } else if rk == "cookware" {
+                        text(weight: "bold", fill: _sm_cw_accent, rt)
+                      } else if rk == "timer" {
+                        text(weight: "bold", fill: _sm_timer_accent, rt)
+                      } else if rk == "quantity" {
+                        text(weight: "bold", rt)
+                      } else {
+                        rt
+                      }
+                    }
+                  ],
+                )
+                v(0.25em)
+              } else if et == "note" {
+                text(style: "italic", fill: luma(75), entry.at("text", default: ""))
+                v(0.35em)
+              }
+            }
+          }
+        ],
+      )
+    ]
+  }
+}
+
+#let _sm_render_zutaten_register(reg_title) = {
+  let title_txt = if reg_title != "" { reg_title } else { "Zutaten-Register" }
+  [#heading(level: 1, numbering: none, title_txt)]
+  context {
+    let raw = query(<sm-zutat>)
+    if raw.len() == 0 [
+      #text(fill: luma(110), style: "italic")[Keine Zutaten-Einträge gefunden.]
+    ] else {
+      let grouped = (:)
+      for m in raw {
+        let val = m.value
+        let zname = str(val.at("zutat", default: "")).trim()
+        let rtitle = str(val.at("rezept", default: "")).trim()
+        if zname != "" {
+          let p = m.location().page()
+          let key = _sm_de_sort_key(zname)
+          let prev = grouped.at(key, default: (label: zname, entries: ()))
+          prev.entries.push((rezept: rtitle, page: p))
+          grouped.insert(key, prev)
+        }
+      }
+      let keys = grouped.keys().sorted()
+      columns(2, gutter: 7mm)[
+        #set par(first-line-indent: 0pt, justify: false, spacing: 0.35em)
+        #set text(size: 0.88em)
+        #let prev_letter = ""
+        #for k in keys {
+          let item = grouped.at(k)
+          let first_ch = upper(k.slice(0, count: 1))
+          if first_ch != prev_letter {
+            if prev_letter != "" { v(0.55em) }
+            text(weight: "bold", size: 1.05em, first_ch)
+            v(0.18em)
+            prev_letter = first_ch
+          }
+          // Nach Rezept deduplizieren und Seitenzahlen zusammenfassen
+          let by_recipe = (:)
+          for e in item.entries {
+            let r = if e.rezept != "" { e.rezept } else { "Rezept" }
+            let pages = by_recipe.at(r, default: ())
+            pages.push(e.page)
+            by_recipe.insert(r, pages)
+          }
+          let parts = ()
+          for r in by_recipe.keys().sorted() {
+            parts.push(r + " " + _sm_format_pages(by_recipe.at(r)))
+          }
+          [*#item.label* — #parts.join("; ")]
+          linebreak()
+        }
+      ]
+    }
+  }
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -1687,6 +1921,7 @@
   zweispaltig: zweispaltig,
   spaltenumbruch: spaltenumbruch,
   "csv-tabelle": csv-tabelle,
+  rezept: rezept,
   tiny: tiny,
   scriptsize: scriptsize,
   footnotesize: footnotesize,
@@ -1989,6 +2224,8 @@
         _sm_render_register(_id, _title)
       } else if _t == "taxo_verzeichnis" {
         _sm_render_taxo_verzeichnis(_b)
+      } else if _t == "zutaten_register" {
+        _sm_render_zutaten_register(_title)
       } else if _t == "pagebreak" {
         pagebreak(weak: true)
       } else if _t == "vakat" {

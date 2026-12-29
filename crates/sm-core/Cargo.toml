@@ -26,4 +26,5 @@ reqwest = "0.13"
 similar = "2"
 imagesize = "0.14"
 quick-xml = "0.37"
+sm-cooklang = { path = "../sm-cooklang" }
 taxo = { path = "../../../TaxoLang", optional = true }

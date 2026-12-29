@@ -234,6 +234,14 @@
         </div>
         <ul id="chapter-list" class="chapter-list"></ul>
 
+        <div id="project-recipes-section" hidden style="margin-top: 14px;">
+          <div class="section-label-row">
+            <span class="section-label">Rezepte (.cook)</span>
+            <button id="btn-add-recipe" class="sm-card-btn" type="button" title="Neues Cooklang-Rezept anlegen">+ Rezept</button>
+          </div>
+          <ul id="recipe-list" class="outline-list"></ul>
+        </div>
+
         <div class="section-label" style="margin-top: 14px;">Gliederung</div>
         <ul id="outline-list" class="outline-list"></ul>
 
@@ -2020,6 +2028,43 @@
         <div class="csv-modal-footer">
           <button id="lp-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
           <button id="lp-btn-save" class="btn btn-primary sm-btn" type="button">Profil speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cooklang-Rezepteditor Modal (Spec 019) -->
+    <div id="recipe-editor-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal recipe-editor-modal" role="dialog" aria-modal="true" aria-labelledby="re-modal-title">
+        <div class="csv-modal-header">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <h2 id="re-modal-title" class="drawer-title">Rezept-Editor (.cook)</h2>
+            <span id="re-modal-path" class="field-hint" style="margin: 0;"></span>
+          </div>
+          <button id="re-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="re-toolbar">
+          <button id="re-tool-ing" class="sm-card-btn" type="button">+ Zutat</button>
+          <button id="re-tool-timer" class="sm-card-btn" type="button">+ Timer</button>
+          <button id="re-tool-cw" class="sm-card-btn" type="button">+ Geschirr</button>
+          <button id="re-tool-sec" class="sm-card-btn" type="button">+ Abschnitt</button>
+          <button id="re-tool-meta" class="sm-card-btn" type="button">+ Metadaten</button>
+          <div style="margin-left: auto; display: flex; align-items: center; gap: 4px;">
+            <button id="re-btn-serv-minus" class="sm-card-btn" type="button" title="Portionen verringern">−</button>
+            <span id="re-servings-val" class="sm-rezept-serv-val">4 Port.</span>
+            <button id="re-btn-serv-plus" class="sm-card-btn" type="button" title="Portionen erhöhen">+</button>
+          </div>
+        </div>
+        <div class="re-split">
+          <div class="re-editor-wrap">
+            <pre id="re-highlight" class="re-highlight" aria-hidden="true"></pre>
+            <textarea id="re-textarea" class="re-textarea" spellcheck="false" placeholder="---&#10;title: Mein Rezept&#10;servings: 4&#10;---&#10;&#10;@Kartoffeln{500%g} schälen …"></textarea>
+          </div>
+          <div id="re-preview" class="re-preview"></div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="re-btn-insert" class="btn sm-btn" type="button" style="margin-right: auto;">Als #rezept einfügen</button>
+          <button id="re-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
+          <button id="re-btn-save" class="btn btn-primary sm-btn" type="button">Speichern (Strg+S)</button>
         </div>
       </div>
     </div>

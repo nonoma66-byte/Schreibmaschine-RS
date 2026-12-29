@@ -13,6 +13,7 @@ import {
   serializeBild,
   serializeBildreihe,
   serializeCsvTabelle,
+  serializeRezept,
   serializeTable,
   serializeUmflussHeader,
   umflussToBild,
@@ -688,6 +689,177 @@ class CsvCardWidget extends WidgetType {
   }
 }
 
+class RezeptCardWidget extends WidgetType {
+  constructor(block, blockKey, cardCtx, version, attachedNotiz) {
+    super();
+    this.block = block;
+    this.blockKey = blockKey;
+    this.cardCtx = cardCtx;
+    this.version = version;
+    this.attachedNotiz = attachedNotiz;
+  }
+
+  eq(other) {
+    return (
+      other instanceof RezeptCardWidget &&
+      other.version === this.version &&
+      other.block.from === this.block.from &&
+      other.block.to === this.block.to &&
+      other.block.raw === this.block.raw &&
+      (other.attachedNotiz?.raw || "") === (this.attachedNotiz?.raw || "")
+    );
+  }
+
+  toDOM(view) {
+    const data = this.block.data;
+    const card = document.createElement("div");
+    card.className = "sm-card sm-rezept-card";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "sm-card-toolbar";
+
+    const titleEl = document.createElement("span");
+    titleEl.className = "sm-rezept-title";
+    titleEl.textContent = data.titel || data.path.split("/").pop().replace(/\.cook$/i, "").replace(/[_-]/g, " ");
+
+    const servWrap = document.createElement("div");
+    servWrap.className = "sm-rezept-servings";
+    let curServings = data.portionen || 4;
+    const servLabel = document.createElement("span");
+    servLabel.className = "sm-rezept-serv-val";
+    servLabel.textContent = `${curServings} Port.`;
+
+    const btnMinus = makeToolbarBtn("−", false, () => {
+      const next = Math.max(1, curServings - 1);
+      if (next === curServings) return;
+      curServings = next;
+      const updated = serializeRezept({ ...data, portionen: next });
+      replaceRangeInView(view, this.block.from, this.block.to, updated);
+    }, "Portionen verringern");
+    const btnPlus = makeToolbarBtn("+", false, () => {
+      const next = Math.min(99, curServings + 1);
+      curServings = next;
+      const updated = serializeRezept({ ...data, portionen: next });
+      replaceRangeInView(view, this.block.from, this.block.to, updated);
+    }, "Portionen erhöhen");
+    servWrap.append(btnMinus, servLabel, btnPlus);
+
+    const btnEdit = makeToolbarBtn("Bearbeiten", false, () => {
+      this.cardCtx.openRecipeEditor?.(data.path, curServings);
+    }, "Rezept im .cook-Editor öffnen");
+    const btnRaw = makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Als Typst-Quelltext anzeigen");
+    const btnNotiz = makeToolbarBtn("Notiz", Boolean(this.attachedNotiz), () => {
+      attachOrEditCardNotiz(view, this.block.from, this.attachedNotiz, () => {});
+    }, "Notiz anhängen");
+
+    toolbar.append(titleEl, servWrap, btnEdit, btnNotiz, btnRaw);
+    card.append(toolbar);
+
+    if (this.attachedNotiz) {
+      card.append(createCardNotizBadge(this.attachedNotiz, (el) => openNotizPopover(view, el, this.attachedNotiz)));
+    }
+
+    const body = document.createElement("div");
+    body.className = "sm-rezept-body";
+    if (data.bild) {
+      const thumb = makeThumbElement(this.cardCtx, data.bild, titleEl.textContent, view);
+      thumb.classList.add("sm-rezept-thumb");
+      body.append(thumb);
+    }
+
+    const info = document.createElement("div");
+    info.className = "sm-rezept-info";
+    const metaEl = document.createElement("div");
+    metaEl.className = "sm-rezept-meta";
+    metaEl.textContent = `Lade ${data.path}…`;
+    const ingEl = document.createElement("div");
+    ingEl.className = "sm-rezept-ingredients";
+    const badgesEl = document.createElement("div");
+    badgesEl.className = "sm-rezept-badges";
+    info.append(metaEl, ingEl, badgesEl);
+    body.append(info);
+    card.append(body);
+
+    const projDir = this.cardCtx.getProjectDir?.();
+    if (this.cardCtx.parseRecipePreview && projDir) {
+      this.cardCtx
+        .parseRecipePreview({
+          projectDir: projDir,
+          relPath: data.path,
+          targetServings: data.portionen || null,
+        })
+        .then((payload) => {
+          if (!card.isConnected) return;
+          const r = payload?.recipe;
+          if (!r) return;
+          if (!data.titel && r.title) titleEl.textContent = r.title;
+          if (!data.portionen && r.servings) {
+            curServings = r.servings;
+            servLabel.textContent = `${curServings} Port.`;
+          }
+          const parts = [];
+          if (r.prep_time) parts.push(`Vorb. ${r.prep_time}`);
+          if (r.cook_time) parts.push(`Kochen ${r.cook_time}`);
+          if (r.course) parts.push(r.course);
+          parts.push(`${r.ingredients.length} Zutaten`);
+          metaEl.textContent = parts.join(" · ");
+
+          ingEl.innerHTML = "";
+          const shown = r.ingredients.slice(0, 8);
+          for (const ing of shown) {
+            const chip = document.createElement("span");
+            chip.className = "sm-rezept-ing-chip";
+            chip.textContent = ing.quantity ? `${ing.quantity} ${ing.display_name}` : ing.display_name;
+            ingEl.append(chip);
+          }
+          if (r.ingredients.length > shown.length) {
+            const more = document.createElement("span");
+            more.className = "sm-rezept-ing-more";
+            more.textContent = `+${r.ingredients.length - shown.length} weitere`;
+            ingEl.append(more);
+          }
+
+          badgesEl.innerHTML = "";
+          for (const wk of payload.warenkunde || []) {
+            const badge = document.createElement("button");
+            badge.type = "button";
+            badge.className = "sm-warenkunde-badge";
+            const bits = [wk.title];
+            if (wk.saison) bits.push(`Saison: ${wk.saison}`);
+            if (wk.lagerung) bits.push(`Lager: ${wk.lagerung}`);
+            if (wk.ersatz) bits.push(`Ersatz: ${wk.ersatz}`);
+            badge.textContent = `◈ ${bits.join(" · ")}`;
+            badge.title = `Warenkunde-Zettel „${wk.title}“ öffnen`;
+            badge.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            });
+            badge.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              this.cardCtx.openTaxoCardById?.(wk.card_id);
+            });
+            badgesEl.append(badge);
+          }
+          view?.requestMeasure();
+        })
+        .catch((err) => {
+          if (!card.isConnected) return;
+          metaEl.textContent = `Fehler: ${err}`;
+          metaEl.classList.add("is-error");
+        });
+    } else {
+      metaEl.textContent = data.path;
+    }
+
+    return wrapBlockShell(card);
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class CollapseRawBarWidget extends WidgetType {
   constructor(blockKey, label) {
     super();
@@ -783,6 +955,13 @@ function buildInteractiveDecorations(state, rawKeys, cardCtx, version) {
         Decoration.replace({
           block: true,
           widget: new CsvCardWidget(block, key, cardCtx, version, widgetNotiz),
+        }).range(replaceStart, block.to),
+      );
+    } else if (block.kind === "rezept") {
+      ranges.push(
+        Decoration.replace({
+          block: true,
+          widget: new RezeptCardWidget(block, key, cardCtx, version, widgetNotiz),
         }).range(replaceStart, block.to),
       );
     }

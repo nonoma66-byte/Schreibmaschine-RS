@@ -2029,10 +2029,17 @@ pub fn render_preview_svgs(
         });
 
     let mut final_content = live_content;
+    let mut recipe_warnings = Vec::new();
     if let Some(ref root) = source_root {
         if let Ok(ex) = load_hyphenation_exceptions(root) {
             final_content = apply_hyphenation_exceptions(&final_content, &ex);
         }
+        final_content = sm_core::sm_cooklang::stage_recipes_for_text(
+            &final_content,
+            root,
+            &mut generated_assets,
+            &mut recipe_warnings,
+        );
     }
     let mut config = preset.to_effective_config(&overrides);
     apply_effective_letter_config(
@@ -2045,7 +2052,7 @@ pub fn render_preview_svgs(
     );
     let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
-    compiler
+    let mut res = compiler
         .render_staged_preview(&sm_typst::StagedPreviewRequest {
             template_path,
             source_root,
@@ -2055,7 +2062,9 @@ pub fn render_preview_svgs(
             book_plan_json: None,
             cursor_ratio: request.cursor_ratio,
         })
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    res.warnings.extend(recipe_warnings);
+    Ok(res)
 }
 
 #[tauri::command]
@@ -2431,6 +2440,14 @@ pub fn export_pdf(
             }
         }
         let mut generated_assets = base_template_assets;
+        if let Some(ref root) = source_root {
+            final_content = sm_core::sm_cooklang::stage_recipes_for_text(
+                &final_content,
+                root,
+                &mut generated_assets,
+                &mut extra_warnings,
+            );
+        }
         let mut config = preset.to_effective_config(&overrides);
         apply_effective_letter_config(
             &preset,
@@ -3815,4 +3832,70 @@ pub fn render_letter_blindtext_preview(
             cursor_ratio: Some(0.0),
         })
         .map_err(|e| e.to_string())
+}
+
+// --- Spec 019: Cooklang-Modul & Kochbuch-Werkstatt ---
+
+#[tauri::command]
+pub fn list_project_recipes(project_dir: String) -> Result<Vec<sm_core::RecipeFileEntry>, String> {
+    sm_core::list_project_recipes(Path::new(&project_dir)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn read_recipe_file(project_dir: String, rel_path: String) -> Result<String, String> {
+    sm_core::read_recipe_file(Path::new(&project_dir), &rel_path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_recipe_file(
+    project_dir: String,
+    rel_path: String,
+    content: String,
+) -> Result<sm_core::RecipePreviewPayload, String> {
+    sm_core::write_recipe_file(Path::new(&project_dir), &rel_path, &content)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_recipe_file(
+    project_dir: String,
+    title: String,
+) -> Result<sm_core::RecipeFileEntry, String> {
+    sm_core::create_recipe_file(Path::new(&project_dir), &title).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn parse_recipe_preview(
+    project_dir: Option<String>,
+    rel_path: Option<String>,
+    raw_source: Option<String>,
+    target_servings: Option<u32>,
+) -> Result<sm_core::RecipePreviewPayload, String> {
+    let proj_path = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(Path::new);
+
+    let fallback_title = rel_path
+        .as_deref()
+        .and_then(|r| Path::new(r).file_stem())
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace(['_', '-'], " "));
+
+    let source_owned = if let Some(raw) = raw_source {
+        raw
+    } else if let (Some(proj), Some(rel)) = (proj_path, rel_path.as_deref()) {
+        sm_core::read_recipe_file(proj, rel).map_err(|e| e.to_string())?
+    } else {
+        return Err("Weder Rezepttext noch Rezeptpfad angegeben.".to_string());
+    };
+
+    sm_core::parse_recipe_with_warenkunde(
+        proj_path,
+        &source_owned,
+        fallback_title.as_deref(),
+        target_servings,
+    )
+    .map_err(|e| e.to_string())
 }

@@ -141,6 +141,7 @@ export function setupPromptModal() {
             { id: "sachbuch", label: "Sachbuch / Fachbuch", preset: "sachbuch", csl: "din-1505-2.csl" },
             { id: "jahrbuch", label: "Jahrbuch / Sammelband", preset: "jahrbuch", csl: "stadtarchiv.csl" },
             { id: "brief", label: "Brief / Einzelmappe (DIN 5008)", preset: "brief_din5008", csl: "din-1505-2.csl" },
+            { id: "kochbuch", label: "Kochbuch (Cooklang)", preset: "kochbuch", csl: "din-1505-2.csl" },
           ];
           for (const t of templates) {
             const opt = document.createElement("option");

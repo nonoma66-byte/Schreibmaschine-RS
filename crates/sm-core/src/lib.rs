@@ -5,6 +5,7 @@ pub mod bib_hygiene;
 pub mod book_export;
 pub mod comma_check;
 pub mod compiler;
+pub mod cooklang_bridge;
 pub mod diff;
 pub mod doc_header;
 pub mod document;
@@ -92,6 +93,11 @@ pub use tools::{
     detect_all_tools, detect_ghostscript, detect_pandoc, list_installed_icc_profiles,
     IccProfileInfo, ToolStatus, ToolsStatusReport,
 };
+pub use cooklang_bridge::{
+    create_recipe_file, list_project_recipes, parse_recipe_with_warenkunde, read_recipe_file,
+    write_recipe_file, RecipeFileEntry, RecipePreviewPayload,
+};
+pub use sm_cooklang;
 pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{
     compile_inline, compile_staged, to_typst_root_relative, CliTypstCompiler, CompileRequest,

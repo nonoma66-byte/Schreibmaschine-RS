@@ -2494,6 +2494,282 @@ body.is-focus-mode .stats-bar {
   }
 }
 
+/* Spec 019: Cooklang-Rezeptkarte, Warenkunde-Badges & Rezepteditor */
+.sm-rezept-card {
+  border-left: 3px solid #b54708;
+}
+
+.sm-rezept-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sm-rezept-servings {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sm-rezept-serv-val {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-rezept-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 2px 2px;
+}
+
+.sm-rezept-thumb {
+  width: 76px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.sm-rezept-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sm-rezept-meta {
+  font-size: 0.78rem;
+  opacity: 0.76;
+}
+
+.sm-rezept-meta.is-error {
+  color: #b91c1c;
+  opacity: 1;
+}
+
+.sm-rezept-ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sm-rezept-ing-chip {
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #b54708 10%, transparent);
+  border: 1px solid color-mix(in srgb, #b54708 24%, transparent);
+}
+
+.sm-rezept-ing-more {
+  font-size: 0.74rem;
+  opacity: 0.65;
+  padding: 2px 4px;
+}
+
+.sm-rezept-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sm-warenkunde-badge {
+  font-size: 0.73rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #276749 35%, transparent);
+  background: color-mix(in srgb, #276749 11%, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+
+.sm-warenkunde-badge:hover {
+  background: color-mix(in srgb, #276749 20%, transparent);
+}
+
+.recipe-editor-modal {
+  max-width: 980px;
+  width: min(980px, 95vw);
+}
+
+.re-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.re-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  height: min(62vh, 520px);
+}
+
+.re-editor-wrap {
+  position: relative;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.16));
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--paper-bg, #fff);
+}
+
+.re-highlight,
+.re-textarea {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: auto;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.re-highlight {
+  pointer-events: none;
+  color: var(--paper-fg, #1f2937);
+}
+
+.re-textarea {
+  position: absolute;
+  inset: 0;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--paper-fg, #1f2937);
+}
+
+.cook-hl-ing {
+  color: #b54708;
+  font-weight: 600;
+}
+
+.cook-hl-cw {
+  color: #276749;
+  font-weight: 600;
+}
+
+.cook-hl-timer {
+  color: #0b5fa5;
+  font-weight: 600;
+}
+
+.cook-hl-meta {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.cook-hl-section {
+  color: var(--paper-accent, #7c3aed);
+  font-weight: 700;
+}
+
+.cook-hl-comment {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.re-preview {
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.14));
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: color-mix(in srgb, var(--paper-bg, #fff) 88%, transparent);
+}
+
+.re-prev-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.re-prev-meta {
+  font-size: 0.8rem;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.re-prev-warn {
+  font-size: 0.8rem;
+  color: #b91c1c;
+  background: color-mix(in srgb, #dc2626 10%, transparent);
+  padding: 6px 8px;
+  border-radius: 5px;
+}
+
+.re-prev-box {
+  padding: 8px 10px;
+  border-radius: 5px;
+  border-left: 2.5px solid #b54708;
+  background: color-mix(in srgb, #b54708 6%, transparent);
+}
+
+.re-prev-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.86rem;
+}
+
+.re-prev-note {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.re-prev-cw {
+  font-size: 0.83rem;
+  opacity: 0.88;
+}
+
+.re-prev-sec-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-top: 6px;
+}
+
+.re-prev-step {
+  margin: 3px 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.re-prev-note-par {
+  margin: 4px 0;
+  font-size: 0.83rem;
+  font-style: italic;
+  opacity: 0.78;
+}
+
+@media (max-width: 760px) {
+  .re-split {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .re-editor-wrap,
+  .re-preview {
+    min-height: 220px;
+  }
+}
+
 .res-list {
   display: flex;
   flex-direction: column;

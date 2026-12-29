@@ -400,13 +400,27 @@ function parseCsvTabelle(argsText) {
   };
 }
 
+function parseRezept(argsText) {
+  const { positional, named } = parseArgsMap(splitTopLevelArgs(argsText));
+  if (positional.length === 0) return null;
+  const rawServ = named.portionen || named.servings;
+  const parsedServ = rawServ ? parseInt(rawServ.trim(), 10) : NaN;
+  return {
+    path: unquoteString(positional[0]),
+    portionen: Number.isFinite(parsedServ) && parsedServ > 0 ? parsedServ : null,
+    bild: named.bild && named.bild.trim() !== "none" ? unquoteString(named.bild) : "",
+    titel: named.titel && named.titel.trim() !== "none" ? unquoteString(named.titel) : "",
+    spalte: named.spalte ? named.spalte.trim() : "",
+  };
+}
+
 /**
- * Findet alle Prosa-Typst-Blöcke (`#bild`, `#bildreihe`, `#umfluss`, `#table`, `#csv-tabelle`).
+ * Findet alle Prosa-Typst-Blöcke (`#bild`, `#bildreihe`, `#umfluss`, `#table`, `#csv-tabelle`, `#rezept`).
  * Bei `#umfluss` werden Kopf und schließende `]` separat zurückgegeben, damit der Fließtext editierbar bleibt.
  */
 export function scanProsaBlocks(text) {
   const blocks = [];
-  const callRe = /#(bildreihe|csv-tabelle|umfluss|tabelle|bild|table)\(/g;
+  const callRe = /#(bildreihe|csv-tabelle|umfluss|tabelle|rezept|bild|table)\(/g;
   let match;
 
   while ((match = callRe.exec(text)) !== null) {
@@ -458,6 +472,7 @@ export function scanProsaBlocks(text) {
     else if (kind === "bildreihe") data = parseBildreihe(argsText);
     else if (kind === "table") data = parseTable(argsText);
     else if (kind === "csv-tabelle") data = parseCsvTabelle(argsText);
+    else if (kind === "rezept") data = parseRezept(argsText);
 
     if (!data) continue;
 
@@ -592,6 +607,20 @@ export function serializeCsvTabelle({ path, title = "", delimiter = ";", spalten
     parts.push(`spalten: "alle"`);
   }
   return `#csv-tabelle(${parts.join(", ")})`;
+}
+
+export function serializeRezept({ path, portionen = null, bild = "", titel = "", spalte = "" }) {
+  const parts = [quoteTypst(path)];
+  if (Number.isFinite(portionen) && portionen > 0) {
+    parts.push(`portionen: ${Math.round(portionen)}`);
+  }
+  const b = String(bild ?? "").trim();
+  if (b) parts.push(`bild: ${quoteTypst(b)}`);
+  const t = String(titel ?? "").trim();
+  if (t) parts.push(`titel: ${quoteTypst(t)}`);
+  const sp = String(spalte ?? "").trim();
+  if (sp) parts.push(`spalte: ${sp}`);
+  return `#rezept(${parts.join(", ")})`;
 }
 
 export function bildToUmfluss(data, body = "Hier steht der Fließtext, der das Bild umfließt.") {

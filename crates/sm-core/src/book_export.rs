@@ -1054,9 +1054,15 @@ pub fn prepare_book_export_with_options(
                         raw_content.clone()
                     };
                     let hyphenated = apply_hyphenation_exceptions(&adjusted, &exceptions);
+                    let with_recipes = sm_cooklang::stage_recipes_for_text(
+                        &hyphenated,
+                        &loaded.root_dir,
+                        &mut extra_assets,
+                        &mut warnings,
+                    );
 
                     if staged_paths_seen.insert(rel_clean.clone()) {
-                        staged_files.push((rel_clean.clone(), hyphenated));
+                        staged_files.push((rel_clean.clone(), with_recipes));
                     }
                     staged_path = Some(normalize_staged_rel(&rel_clean));
 
@@ -1255,7 +1261,13 @@ pub fn prepare_chapter_preview(
         live_content.to_string()
     };
     let hyphenated = apply_hyphenation_exceptions(&adjusted, &exceptions);
-    staged_files.push((rel_clean.clone(), hyphenated));
+    let with_recipes = sm_cooklang::stage_recipes_for_text(
+        &hyphenated,
+        &loaded.root_dir,
+        &mut extra_assets,
+        &mut warnings,
+    );
+    staged_files.push((rel_clean.clone(), with_recipes));
 
     let mut bib_path_for_block: Option<String> = None;
     let effective_bib_mode = match blk.bibliography.as_deref() {

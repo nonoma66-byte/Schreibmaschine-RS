@@ -445,6 +445,16 @@ pub fn create_project_with_template(
             "project",
             "global",
         ),
+        "kochbuch" => (
+            "kochbuch",
+            vec![(
+                "Suppen & Eintöpfe",
+                "kapitel/01_rezepte.typ",
+                "= Suppen & Eintöpfe\n\n#rezept(\"rezepte/kartoffelsuppe.cook\", portionen: 4)\n",
+            )],
+            "project",
+            "global",
+        ),
         _ => (
             "taschenbuch",
             vec![("Erstes Kapitel", "kapitel/01_kapitel.typ", "= Erstes Kapitel\n\n")],
@@ -565,6 +575,59 @@ pub fn create_project_with_template(
             for ch in &chapters {
                 book.push(BookBlock::chapter(&ch.title, &ch.file));
             }
+        }
+        "kochbuch" => {
+            let recipes_dir = root_dir.join("rezepte");
+            if !recipes_dir.exists() {
+                fs::create_dir_all(&recipes_dir).map_err(|source| CoreError::Io {
+                    path: recipes_dir.clone(),
+                    source,
+                })?;
+            }
+            let sample_cook = recipes_dir.join("kartoffelsuppe.cook");
+            if !sample_cook.exists() {
+                write_manuscript(
+                    &sample_cook,
+                    "---\n\
+                     title: Klassische Kartoffelsuppe\n\
+                     servings: 4\n\
+                     prep time: 15 min\n\
+                     cook time: 25 min\n\
+                     course: Vorspeise\n\
+                     ---\n\
+                     \n\
+                     @Kartoffeln{600%g} (mehligkochend), @Möhren{200%g} und @Zwiebel{1%Stk.} schälen und würfeln.\n\
+                     \n\
+                     @Butter{1%EL} in einem #großen Topf{} schmelzen und das Gemüse ~{3%min} farblos anschwitzen.\n\
+                     \n\
+                     Mit @Gemüsebrühe{1%l} ablöschen und ~{20%min} weich köcheln. Mit dem #Pürierstab{} fein pürieren, @Sahne{100%ml} einrühren und mit @Muskatnuss{1%Prise} sowie @Salz{} abschmecken.\n",
+                )?;
+            }
+
+            let mut titel = BookBlock::simple("titel");
+            titel.page_break = "right".to_string();
+            book.push(titel);
+
+            let mut inh = BookBlock::simple("inhalt");
+            inh.title = "Inhalt".to_string();
+            inh.numbering = "roman".to_string();
+            inh.reset_page = true;
+            book.push(inh);
+
+            for (idx, ch) in chapters.iter().enumerate() {
+                let mut blk = BookBlock::chapter(&ch.title, &ch.file);
+                if idx == 0 {
+                    blk.numbering = "arabic".to_string();
+                    blk.reset_page = true;
+                }
+                blk.status = "entwurf".to_string();
+                book.push(blk);
+            }
+
+            let mut zreg = BookBlock::simple("zutaten_register");
+            zreg.title = "Zutaten-Register".to_string();
+            zreg.page_break = "page".to_string();
+            book.push(zreg);
         }
         _ => {
             let mut schmutz = BookBlock::simple("schmutztitel");

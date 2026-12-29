@@ -47,8 +47,18 @@ Zweck:   TOML-Parsing und -Ausgabe für Projekte, Presets, Themes und Settings
 Quelle:  https://github.com/toml-rs/toml
 
 thiserror — MIT OR Apache-2.0
-Zweck:   Typisierte Fehlerdefinitionen in crates/sm-core
+Zweck:   Typisierte Fehlerdefinitionen in crates/sm-core und crates/sm-cooklang
 Quelle:  https://github.com/dtolnay/thiserror
+
+quick-xml (v0.37) — MIT License
+Zweck:   Offline-XML-Parsing für den Word-Briefvorlagen-Extraktor (.dotx/.docx)
+Quelle:  https://github.com/tafia/quick-xml
+
+cooklang / cooklang-rs (v0.24.3) — MIT License
+Zweck:   Offline-Parsing, Einheitenumrechnung und Portionsskalierung von .cook-Rezepten
+         in crates/sm-cooklang; Rezept-Typografie inspiriert von typst/examples/neapolitan-pizza.typ
+         (Copyright (c) 2025 Ruben Nitsche and Cooklang contributors, MIT License)
+Quelle:  https://github.com/cooklang/cooklang-rs
 
 rodio — MIT OR Apache-2.0
 Zweck:   Latenzarme Echtzeit-Audio-Wiedergabe in crates/audio-core

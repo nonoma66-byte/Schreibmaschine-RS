@@ -31,6 +31,7 @@ import {
   convertProjectQuotes,
   createPrintPackage,
   createProjectFolder,
+  createRecipeFile,
   deleteNote,
   detectExternalTools,
   exportPandoc,
@@ -58,6 +59,8 @@ import {
   listIccProfiles,
   listNotes,
   listPlugins,
+  listProjectRecipes,
+  parseRecipePreview,
   listPresets,
   listSnapshots,
   listThemes,
@@ -188,6 +191,7 @@ import { setupPreflightPane } from "./ui/preflightPane.js";
 import { setupPreviewOverlay } from "./ui/previewOverlay.js";
 import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
 import { setupPromptModal } from "./ui/promptModal.js";
+import { setupRecipeEditorModal } from "./ui/recipeEditorModal.js";
 import { setupResourcesModal } from "./ui/resourcesModal.js";
 import { setupRuler } from "./ui/ruler.js";
 import { setupSnapshotsModal } from "./ui/snapshotsModal.js";
@@ -323,6 +327,7 @@ let importAssistantModal = null;
 let diffModal = null;
 let letterPane = null;
 let letterProfileModal = null;
+let recipeEditorModal = null;
 let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
 let titlebar = null;
 let lockKeys = null;
@@ -1736,11 +1741,73 @@ async function handleOpenProjectByPath(dirOrManifest) {
     notesDrawer?.refresh();
     taxoDrawer?.refresh();
     sourcesDrawer?.refresh();
+    refreshProjectRecipes();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title || project.root_dir);
     showToast(`Projekt geöffnet: ${project.meta.title}`);
   } catch (err) {
     showToast(`Projekt konnte nicht geöffnet werden: ${err}`, true);
+  }
+}
+
+async function refreshProjectRecipes() {
+  const sec = document.getElementById("project-recipes-section");
+  const listEl = document.getElementById("recipe-list");
+  if (!sec || !listEl) return;
+  const projDir = state.project?.root_dir;
+  if (!projDir || !isTauriRuntime()) {
+    sec.hidden = true;
+    listEl.innerHTML = "";
+    return;
+  }
+  try {
+    const recipes = await listProjectRecipes(projDir);
+    sec.hidden = false;
+    listEl.innerHTML = "";
+    if (!recipes.length) {
+      const li = document.createElement("li");
+      li.className = "field-hint";
+      li.textContent = "Noch keine .cook-Rezepte.";
+      listEl.append(li);
+      return;
+    }
+    for (const r of recipes) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "outline-item";
+      btn.textContent = r.servings ? `${r.title} (${r.servings} Port.)` : r.title;
+      btn.title = r.rel_path;
+      btn.addEventListener("click", () => recipeEditorModal?.open(r.rel_path, r.servings || null));
+      li.append(btn);
+      listEl.append(li);
+    }
+  } catch {
+    sec.hidden = true;
+  }
+}
+
+async function handleCreateRecipe() {
+  const projDir = state.project?.root_dir;
+  if (!projDir || !isTauriRuntime()) {
+    showToast("Bitte zuerst ein Projekt öffnen.", true);
+    return;
+  }
+  const title = await promptModal?.promptInput({
+    title: "Neues Rezept anlegen (.cook)",
+    label: "Rezeptname",
+    initialValue: "",
+    placeholder: "z. B. Linseneintopf",
+    confirmLabel: "Anlegen",
+  });
+  if (!title) return;
+  try {
+    const entry = await createRecipeFile(projDir, title);
+    await refreshProjectRecipes();
+    recipeEditorModal?.open(entry.rel_path, entry.servings || 4);
+    showToast(`Rezept angelegt: ${entry.rel_path}`);
+  } catch (err) {
+    showToast(`Rezept konnte nicht angelegt werden: ${err}`, true);
   }
 }
 
@@ -1805,6 +1872,7 @@ async function handleNewProject() {
     notesDrawer?.refresh();
     taxoDrawer?.refresh();
     sourcesDrawer?.refresh();
+    refreshProjectRecipes();
     lektoratDrawer?.refreshDocument();
     trackRecent("project", project.root_dir, project.meta.title);
     showToast(`Projekt angelegt: ${project.meta.title}`);
@@ -2858,6 +2926,7 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.openLetterProfiles", title: "Absender-Profile verwalten (brief_profile.toml)…", run: () => letterProfileModal?.open(letterPane?.collectLetterMeta().profile_id || "") });
   pluginHost.registerCoreCommand({ id: "core.extractWordTemplate", title: "Word-Briefvorlage (.dotx/.docx) extrahieren…", run: () => letterPane?.runWordExtract() });
   pluginHost.registerCoreCommand({ id: "core.openLetterBlindtextPreview", title: "Brief-Sichtprobe mit Blindtext (F5)", run: () => letterPane?.openBlindtextForPreset() });
+  pluginHost.registerCoreCommand({ id: "core.newRecipe", title: "Neues Rezept anlegen (.cook)…", run: () => handleCreateRecipe() });
   pluginHost.registerCoreCommand({ id: "core.runPreflight", title: "Druck-Preflight starten", run: () => { drawers.open("export"); setExportDrawerTab("preflight"); preflightPane?.run(); } });
   pluginHost.registerCoreCommand({ id: "core.createPrintPackage", title: "Druckpaket verpacken (.zip)…", run: () => preflightPane?.packageProject() });
   pluginHost.registerCoreCommand({ id: "core.openEditorialDiff", title: "Redaktions-Diff öffnen…", run: () => diffModal?.open() });
@@ -3094,6 +3163,18 @@ async function init() {
     readCsvPreview,
     openCsvEditor: (relPath) => csvModal.open(getActiveProjectDir(), relPath),
     openTableEditor: (tableData, onApply) => tableModal.open({ tableData, onApply }),
+    parseRecipePreview: isTauriRuntime() ? parseRecipePreview : null,
+    openRecipeEditor: (relPath, servings) => recipeEditorModal?.open(relPath, servings),
+    openTaxoCardById: (cardId) => {
+      if (!cardId) return;
+      const cards = taxoDrawer?.getCards() || [];
+      const found = cards.find((c) => c.id === cardId);
+      if (found) {
+        taxoEditorModal?.open({ card: found, profile: taxoDrawer?.getProfile(), cards, isNewCard: false });
+      } else {
+        drawers.open("taxo");
+      }
+    },
   };
 
   const mathConfig = {
@@ -3263,6 +3344,29 @@ async function init() {
   });
   letterPane.refreshProfiles();
   letterPane.refreshWordTemplates();
+
+  // Spec 019: Cooklang-Rezepteditor (.cook)
+  recipeEditorModal = setupRecipeEditorModal({
+    getProjectDir: () => state.project?.root_dir || null,
+    onSaved: () => {
+      refreshProjectRecipes();
+      refreshInteractiveCards(editorView);
+    },
+    onInsertRezept: (relPath, servings) => {
+      insertBlockSnippet(`#rezept("${relPath}", portionen: ${servings || 4})`);
+    },
+    onOpenTaxoCardById: (cardId) => {
+      const cards = taxoDrawer?.getCards() || [];
+      const found = cards.find((c) => c.id === cardId);
+      if (found) {
+        taxoEditorModal?.open({ card: found, profile: taxoDrawer?.getProfile(), cards, isNewCard: false });
+      } else {
+        drawers.open("taxo");
+      }
+    },
+    notify: showToast,
+  });
+  document.getElementById("btn-add-recipe")?.addEventListener("click", () => handleCreateRecipe());
 
   document.getElementById("editor-host")?.addEventListener("sm-open-doc-header", () => {
     drawers.open("export");

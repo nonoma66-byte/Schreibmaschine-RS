@@ -1,6 +1,6 @@
 # Spec 019: Cooklang-Modul (`sm-cooklang`) & Kochbuch-Werkstatt
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 013 (Buch-Bauplan), Spec 014 (TaxoLang-Notizkasten / Warenkunde), Spec 016 (`#vollbild`, Vakat, Zweispaltigkeit)  
 **Ziel:** Wiederverwendbares Workspace-Crate `crates/sm-cooklang` (gemeinsame Basis auch für eine spätere eigenständige *Kochmaschine*), interaktive `#rezept(...)`-Karten samt kleinem `.cook`-Rezepteditor, Warenkunde-Brücke zu TaxoLang, Zutaten-Register und fertiges `kochbuch.toml`-Preset.
 
@@ -38,9 +38,9 @@ Um Parser, Skalierung und Warenkunde-Abgleich später ohne Doppelarbeit auch in 
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] **`sm-cooklang`:** Eigenständiges Workspace-Crate mit `cooklang-rs` (MIT), Portionsskalierung, Unit-Tests und MIT-Eintrag in `LICENSES.txt`; keine Online-`@preview`-Abhängigkeit.
-- [ ] **Rezeptkarte & Editor:** `#rezept(...)` rendert als interaktive Karte in CodeMirror 6 (inkl. Portionen-Regler und TaxoLang-Warenkunde-Badges); der `.cook`-Rezepteditor öffnet und speichert `.cook`-Dateien mit Live-Vorschau.
-- [ ] **Kochbuch-Preset & Register:** `kochbuch.toml` und `type = "zutaten_register"` im Buch-Bauplan liefern ein druckreifes PDF.
+- [x] **`sm-cooklang`:** Eigenständiges Workspace-Crate mit `cooklang-rs` (MIT), Portionsskalierung, Unit-Tests und MIT-Eintrag in `LICENSES.txt`; keine Online-`@preview`-Abhängigkeit.
+- [x] **Rezeptkarte & Editor:** `#rezept(...)` rendert als interaktive Karte in CodeMirror 6 (inkl. Portionen-Regler und TaxoLang-Warenkunde-Badges); der `.cook`-Rezepteditor öffnet und speichert `.cook`-Dateien mit Live-Vorschau.
+- [x] **Kochbuch-Preset & Register:** `kochbuch.toml` und `type = "zutaten_register"` im Buch-Bauplan liefern ein druckreifes PDF.
 
 ---
 
