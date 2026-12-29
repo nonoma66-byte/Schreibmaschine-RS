@@ -1,6 +1,6 @@
 # Spec 018: Briefmaschine & Word-Briefvorlagen-Extraktor
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 005 (`brief_din5008.toml`), Spec 010 (`margin_mode = "din5008"` & `// @sm`-Kopfzeile), Spec 016 (`F5`-Vorschau)  
 **Ziel:** Vollständiger Büro- und Post-Modus mit beliebig vielen wiederverwendbaren Absender-/Fußzeilen-Profilen (`brief_profile.toml`), einem kompakten Briefkopf-Editor im linken Import-&-Export-Drawer sowie einem reinen Rust-**Word-Briefvorlagen-Extraktor** (`.dotx`/`.docx` → Typst-Vorlage) samt Blindtext-Sichtprobe in `F5`.
 
@@ -44,5 +44,5 @@
 ---
 
 ## Akzeptanzkriterien (Definition of Done)
-- [ ] Absender-/Fußzeilen-Profile (`brief_profile.toml`) und der Briefkopf-Editor arbeiten nahtlos mit `brief_din5008.toml` und dem DIN-5008-Normschutz (Spec 010) zusammen.
-- [ ] Der Word-Briefvorlagen-Extraktor liest `.dotx`/`.docx` komplett offline in Rust aus, erzeugt eine lauffähige Typst-Briefvorlage inkl. Logos und zeigt sie auf Klick als Blindtext-Sichtprobe in `F5`.
+- [x] Absender-/Fußzeilen-Profile (`brief_profile.toml`) und der Briefkopf-Editor arbeiten nahtlos mit `brief_din5008.toml` und dem DIN-5008-Normschutz (Spec 010) zusammen.
+- [x] Der Word-Briefvorlagen-Extraktor liest `.dotx`/`.docx` komplett offline in Rust aus, erzeugt eine lauffähige Typst-Briefvorlage inkl. Logos und zeigt sie auf Klick als Blindtext-Sichtprobe in `F5`.

@@ -21,7 +21,7 @@ export async function createProjectFolder(dirPath, title, author, template, defa
   return invoke("create_project", { dirPath, title, author, template, defaultPreset });
 }
 
-export async function saveProjectSettings({ manifestPath, meta, layout, bibliography, footnotes, projectUi, typography }) {
+export async function saveProjectSettings({ manifestPath, meta, layout, bibliography, footnotes, projectUi, typography, letter }) {
   return invoke("save_project_settings", {
     manifestPath,
     meta: meta || null,
@@ -30,6 +30,7 @@ export async function saveProjectSettings({ manifestPath, meta, layout, bibliogr
     footnotes: footnotes || null,
     projectUi: projectUi || null,
     typography: typography || null,
+    letter: letter === undefined ? null : letter,
   });
 }
 
@@ -717,4 +718,62 @@ export async function bibDetectManualSection(content) {
 
 export async function bibScanFootnoteMatches(projectDir, content, bibFile = null) {
   return invoke("bib_scan_footnote_matches", { projectDir, bibFile, content });
+}
+
+// =============================================================================
+// Spec 018: Briefmaschine & Word-Briefvorlagen-Extraktor
+// =============================================================================
+
+export async function listLetterProfiles() {
+  return invoke("list_letter_profiles");
+}
+
+export async function saveLetterProfile(profile) {
+  return invoke("save_letter_profile", { profile });
+}
+
+export async function duplicateLetterProfile(id) {
+  return invoke("duplicate_letter_profile", { id });
+}
+
+export async function deleteLetterProfile(id) {
+  return invoke("delete_letter_profile", { id });
+}
+
+export async function extractWordLetterTemplate(filePath, templateName = null) {
+  return invoke("extract_word_letter_template", { filePath, templateName });
+}
+
+export async function listWordLetterTemplates() {
+  return invoke("list_word_letter_templates");
+}
+
+export async function deleteWordLetterTemplate(slug) {
+  return invoke("delete_word_letter_template", { slug });
+}
+
+export async function renderLetterBlindtextPreview(request) {
+  return invoke("render_letter_blindtext_preview", { request });
+}
+
+export async function pickWordTemplateFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Word-Briefvorlage wählen (.dotx / .docx)",
+    filters: [{ name: "Word-Briefvorlagen (.dotx, .docx)", extensions: ["dotx", "docx"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickLetterAssetFile(title = "Grafik wählen (Logo / Unterschrift)") {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title,
+    filters: [{ name: "Bilder", extensions: ["png", "jpg", "jpeg", "svg", "webp", "gif", "bmp"] }],
+  });
+  return typeof selected === "string" ? selected : null;
 }

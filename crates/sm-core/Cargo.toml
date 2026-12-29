@@ -25,4 +25,5 @@ url = "2"
 reqwest = "0.13"
 similar = "2"
 imagesize = "0.14"
+quick-xml = "0.37"
 taxo = { path = "../../../TaxoLang", optional = true }

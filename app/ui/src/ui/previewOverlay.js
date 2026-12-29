@@ -83,6 +83,8 @@ export function setupPreviewOverlay({
   let currentPage = 1;
   let data = null;
   let requestToken = 0;
+  let customFetch = null;
+  let customTitle = null;
 
   function updateToolbar() {
     for (const btn of modeBtns) {
@@ -328,11 +330,16 @@ export function setupPreviewOverlay({
     const token = ++requestToken;
     errorEl.hidden = true;
     statusEl.hidden = false;
-    statusEl.textContent = scope === "book" ? "Rendere Gesamtbuch…" : "Rendere Kapitel…";
+    const activeFetch = customFetch || fetchPreview;
+    statusEl.textContent = customTitle
+      ? `Rendere ${customTitle}…`
+      : scope === "book"
+        ? "Rendere Gesamtbuch…"
+        : "Rendere Kapitel…";
     overlay.classList.add("is-loading");
 
     try {
-      const res = await fetchPreview({ scope, correctionMode });
+      const res = await activeFetch({ scope, correctionMode });
       if (token !== requestToken) return;
       data = res;
       if (!keepPage) {
@@ -399,6 +406,10 @@ export function setupPreviewOverlay({
     if (typeof opts.correctionMode === "boolean") {
       correctionMode = opts.correctionMode;
     }
+    customFetch = typeof opts.customFetch === "function" ? opts.customFetch : null;
+    customTitle = typeof opts.customTitle === "string" ? opts.customTitle : null;
+    btnProof.disabled = Boolean(customFetch);
+    btnScope.disabled = Boolean(customFetch) || !hasProject?.();
 
     isOpenState = true;
     overlay.hidden = false;
@@ -411,6 +422,9 @@ export function setupPreviewOverlay({
     if (!isOpenState) return;
     isOpenState = false;
     requestToken += 1;
+    customFetch = null;
+    customTitle = null;
+    btnProof.disabled = false;
     overlay.hidden = true;
     overlay.setAttribute("aria-hidden", "true");
     onRestoreEditorFocus?.();

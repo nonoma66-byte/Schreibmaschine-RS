@@ -182,6 +182,8 @@ import {
 import { setupPageGuides } from "./ui/pageGuides.js";
 import { setupDiffModal } from "./ui/diffModal.js";
 import { setupImportAssistantModal } from "./ui/importAssistantModal.js";
+import { setupLetterPane } from "./ui/letterPane.js";
+import { setupLetterProfileModal } from "./ui/letterProfileModal.js";
 import { setupPreflightPane } from "./ui/preflightPane.js";
 import { setupPreviewOverlay } from "./ui/previewOverlay.js";
 import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
@@ -319,6 +321,8 @@ let previewOverlay = null;
 let preflightPane = null;
 let importAssistantModal = null;
 let diffModal = null;
+let letterPane = null;
+let letterProfileModal = null;
 let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
 let titlebar = null;
 let lockKeys = null;
@@ -1242,6 +1246,8 @@ function collectLayoutOverridesFromForm() {
   const paperVal = document.getElementById("opt-paper")?.value || "a4";
   const wVal = parseFloat(document.getElementById("opt-width-mm")?.value);
   const hVal = parseFloat(document.getElementById("opt-height-mm")?.value);
+  const isDin = getSelectedPreset()?.page?.margin_mode === "din5008";
+  const letterMeta = isDin && letterPane ? letterPane.collectLetterMeta() : undefined;
   return {
     font_size_pt: Number.isFinite(fontSizeVal) ? fontSizeVal : undefined,
     chapter_start: document.getElementById("opt-chapter-start")?.value,
@@ -1280,6 +1286,7 @@ function collectLayoutOverridesFromForm() {
     column_gutter: document.getElementById("opt-column-gutter")?.value?.trim() || "5mm",
     bleed_mm: document.getElementById("opt-bleed-3mm")?.checked ? 3.0 : 0.0,
     crop_marks: Boolean(document.getElementById("opt-crop-marks")?.checked),
+    letter: letterMeta,
   };
 }
 
@@ -1345,6 +1352,22 @@ function applyDocHeaderToForm(content) {
       setVal("opt-margin-bottom", String(parts[3]));
     }
   }
+  if (hdr.din5008_form) setVal("opt-din-form", hdr.din5008_form);
+  if (hdr.din5008_fold_marks === "false") {
+    document.getElementById("opt-din-fold-marks").checked = false;
+  } else if (hdr.din5008_fold_marks === "true") {
+    document.getElementById("opt-din-fold-marks").checked = true;
+  }
+  letterPane?.applyLetterMeta({
+    profile_id: hdr.letter_profile || "",
+    recipient: hdr.letter_to || "",
+    date: hdr.letter_date || "",
+    subject: hdr.letter_subject || "",
+    your_ref: hdr.letter_your_ref || "",
+    our_ref: hdr.letter_our_ref || "",
+    attachments: hdr.letter_attachments || "",
+    show_window_guide: hdr.letter_guide === "true",
+  });
   updateLayoutFormVisibility(getSelectedPreset());
 }
 
@@ -1699,6 +1722,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
     if (project.layout?.overrides) {
       applyProjectOverridesToForm(project.layout.overrides);
     }
+    letterPane?.applyLetterMeta(project.letter || null);
     syncProjectBookForms(project);
     await refreshCslStylesSelect(project.root_dir);
 
@@ -2267,6 +2291,7 @@ async function handlePersistLayoutSettings() {
         layout,
         footnotes,
         bibliography,
+        letter: ov.letter || null,
       });
       syncCslSelectValue(document.getElementById("project-csl-select"), bibliography.csl);
       sourcesDrawer?.refresh();
@@ -2281,14 +2306,27 @@ async function handlePersistLayoutSettings() {
   // Ebene 2: Loses Einzeldokument -> `// @sm ...` in Zeile 1
   if (!editorView) return;
   const docText = editorView.state.doc.toString();
-  const nextText = upsertDocHeader(docText, {
+  const headerPayload = {
     preset: presetId,
     paper: ov.paper,
     orientation: ov.orientation,
     binding: ov.two_sided ? "two-sided" : "one-sided",
     margin: `${ov.margin_inside_mm}mm,${ov.margin_outside_mm}mm,${ov.margin_top_mm}mm,${ov.margin_bottom_mm}mm`,
     font_size: ov.font_size_pt ? `${ov.font_size_pt}pt` : "",
-  });
+  };
+  if (ov.letter) {
+    headerPayload.din5008_form = ov.din5008_form;
+    headerPayload.din5008_fold_marks = ov.din5008_fold_marks ? "true" : "false";
+    headerPayload.letter_profile = ov.letter.profile_id || "";
+    headerPayload.letter_to = ov.letter.recipient || "";
+    headerPayload.letter_date = ov.letter.date || "";
+    headerPayload.letter_subject = ov.letter.subject || "";
+    headerPayload.letter_your_ref = ov.letter.your_ref || "";
+    headerPayload.letter_our_ref = ov.letter.our_ref || "";
+    headerPayload.letter_attachments = ov.letter.attachments || "";
+    headerPayload.letter_guide = ov.letter.show_window_guide ? "true" : "";
+  }
+  const nextText = upsertDocHeader(docText, headerPayload);
   editorView.dispatch({
     changes: { from: 0, to: editorView.state.doc.length, insert: nextText },
   });
@@ -2816,6 +2854,10 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.exportPdf", title: "Als PDF exportieren…", run: handleExportPdf });
   pluginHost.registerCoreCommand({ id: "core.importDocument", title: "Dokument importieren (.docx/.odt/.html/.md/.dj)…", run: handleImportDocument });
   pluginHost.registerCoreCommand({ id: "core.openImportAssistant", title: "Import-Struktur-Assistent öffnen…", run: () => importAssistantModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.openLetterHeader", title: "Briefkopf bearbeiten (DIN 5008)", run: () => { drawers.open("export"); setExportDrawerTab("export"); document.getElementById("opt-din5008-box")?.scrollIntoView({ behavior: "smooth", block: "center" }); } });
+  pluginHost.registerCoreCommand({ id: "core.openLetterProfiles", title: "Absender-Profile verwalten (brief_profile.toml)…", run: () => letterProfileModal?.open(letterPane?.collectLetterMeta().profile_id || "") });
+  pluginHost.registerCoreCommand({ id: "core.extractWordTemplate", title: "Word-Briefvorlage (.dotx/.docx) extrahieren…", run: () => letterPane?.runWordExtract() });
+  pluginHost.registerCoreCommand({ id: "core.openLetterBlindtextPreview", title: "Brief-Sichtprobe mit Blindtext (F5)", run: () => letterPane?.openBlindtextForPreset() });
   pluginHost.registerCoreCommand({ id: "core.runPreflight", title: "Druck-Preflight starten", run: () => { drawers.open("export"); setExportDrawerTab("preflight"); preflightPane?.run(); } });
   pluginHost.registerCoreCommand({ id: "core.createPrintPackage", title: "Druckpaket verpacken (.zip)…", run: () => preflightPane?.packageProject() });
   pluginHost.registerCoreCommand({ id: "core.openEditorialDiff", title: "Redaktions-Diff öffnen…", run: () => diffModal?.open() });
@@ -3173,6 +3215,61 @@ async function init() {
     },
     onRestoreEditorFocus: () => editorView?.focus(),
     notify: showToast,
+  });
+
+  // Spec 018: Absender-Profile & Briefkopf-Editor / Word-Vorlagen-Extraktor
+  letterProfileModal = setupLetterProfileModal({
+    onProfilesChanged: (profiles, selectedId) => {
+      letterPane?.populateProfiles(profiles, selectedId);
+    },
+    notify: showToast,
+  });
+
+  letterPane = setupLetterPane({
+    getSelectedPresetId: () => state.selectedPresetId,
+    selectPresetById: (presetId) => {
+      if (!presetId || !state.presets.some((p) => p.id === presetId)) return;
+      state.selectedPresetId = presetId;
+      const sel = document.getElementById("preset-select");
+      if (sel) sel.value = presetId;
+      applyPresetDefaultsToForm(getSelectedPreset());
+      drawers.open("export");
+      setExportDrawerTab("export");
+    },
+    reloadPresets: async (selectId = "") => {
+      await loadInitialPresets();
+      if (selectId && state.presets.some((p) => p.id === selectId)) {
+        state.selectedPresetId = selectId;
+        const sel = document.getElementById("preset-select");
+        if (sel) sel.value = selectId;
+        applyPresetDefaultsToForm(getSelectedPreset());
+      }
+    },
+    onPersistLetter: () => handlePersistLayoutSettings(),
+    onOpenProfileModal: (id) => letterProfileModal?.open(id),
+    onOpenBlindtextPreview: ({ customFetch, customTitle }) =>
+      previewOverlay?.open({ mode: "single", scope: "chapter", customFetch, customTitle }),
+    promptForName: async (defaultName) => {
+      if (!promptModal?.promptInput) return defaultName;
+      return promptModal.promptInput({
+        title: "Word-Briefvorlage benennen",
+        label: "Anzeigename für das extrahierte Brief-Preset",
+        initialValue: defaultName,
+        placeholder: "z. B. Verein Briefkopf",
+        confirmLabel: "Extrahieren",
+      });
+    },
+    notify: showToast,
+  });
+  letterPane.refreshProfiles();
+  letterPane.refreshWordTemplates();
+
+  document.getElementById("editor-host")?.addEventListener("sm-open-doc-header", () => {
+    drawers.open("export");
+    setExportDrawerTab("export");
+    const isDin = getSelectedPreset()?.page?.margin_mode === "din5008";
+    const target = document.getElementById(isDin ? "opt-din5008-box" : "preset-select");
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   findBar = setupFindBar({

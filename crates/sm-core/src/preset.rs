@@ -11,6 +11,8 @@ pub struct Preset {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
     #[serde(default)]
     pub page: PageConfig,
     #[serde(default)]
@@ -205,6 +207,7 @@ pub struct ExportOverrides {
     pub column_gutter: Option<String>,
     pub bleed_mm: Option<f64>,
     pub crop_marks: Option<bool>,
+    pub letter: Option<crate::letter::LetterMeta>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,6 +251,8 @@ pub struct EffectiveExportConfig {
     pub meta: ExportMeta,
     #[serde(default)]
     pub proof: ProofConfig,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter: Option<crate::letter::EffectiveLetterConfig>,
 }
 
 impl Preset {
@@ -489,6 +494,7 @@ impl Preset {
             footnotes,
             meta,
             proof,
+            letter: None,
         }
     }
 }
@@ -527,4 +533,110 @@ pub fn load_presets_from_dir(dir: &Path) -> Result<Vec<Preset>, CoreError> {
 
     presets.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     Ok(presets)
+}
+
+/// Lädt alle Builtin-Presets, Nutzer-Presets (`<data_dir>/presets/*.toml`) und extrahierte
+/// Word-Briefvorlagen (`<data_dir>/templates/*/preset.toml`). Nutzer-Presets überschreiben Builtins
+/// bei gleicher `id`.
+pub fn load_all_presets(assets_dir: &Path, data_dir: &Path) -> Result<Vec<Preset>, CoreError> {
+    use std::collections::BTreeMap;
+    let mut by_id: BTreeMap<String, Preset> = BTreeMap::new();
+
+    let builtin_dir = assets_dir.join("presets");
+    if builtin_dir.is_dir() {
+        for p in load_presets_from_dir(&builtin_dir)? {
+            by_id.insert(p.id.clone(), p);
+        }
+    }
+
+    let user_presets_dir = data_dir.join("presets");
+    if user_presets_dir.is_dir() {
+        if let Ok(list) = load_presets_from_dir(&user_presets_dir) {
+            for p in list {
+                by_id.insert(p.id.clone(), p);
+            }
+        }
+    }
+
+    let user_templates_dir = data_dir.join("templates");
+    if user_templates_dir.is_dir() {
+        if let Ok(entries) = fs::read_dir(&user_templates_dir) {
+            for entry in entries.flatten() {
+                let dir = entry.path();
+                if !dir.is_dir() {
+                    continue;
+                }
+                let preset_path = dir.join("preset.toml");
+                if preset_path.is_file() {
+                    if let Ok(p) = load_preset(&preset_path) {
+                        by_id.insert(p.id.clone(), p);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut presets: Vec<Preset> = by_id.into_values().collect();
+    presets.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(presets)
+}
+
+/// Löst den Typst-Vorlagenpfad eines Presets sicher auf (Standard: `assets/templates/universal.typ`).
+pub fn resolve_preset_template_path(
+    preset: &Preset,
+    assets_dir: &Path,
+    data_dir: &Path,
+) -> Result<std::path::PathBuf, CoreError> {
+    let Some(ref rel_raw) = preset.template else {
+        return Ok(assets_dir.join("templates").join("universal.typ"));
+    };
+    let trimmed = rel_raw.trim();
+    if trimmed.is_empty() {
+        return Ok(assets_dir.join("templates").join("universal.typ"));
+    }
+
+    let normalized = trimmed.replace('\\', "/");
+    let rel_path = Path::new(&normalized);
+    if rel_path.is_absolute() {
+        return Err(CoreError::InvalidPath(format!(
+            "Absoluter Vorlagenpfad nicht erlaubt: '{trimmed}'"
+        )));
+    }
+    let mut clean = std::path::PathBuf::new();
+    for component in rel_path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::Normal(part) => clean.push(part),
+            _ => {
+                return Err(CoreError::InvalidPath(format!(
+                    "Unsicherer Vorlagenpfad nicht erlaubt: '{trimmed}'"
+                )));
+            }
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        return Ok(assets_dir.join("templates").join("universal.typ"));
+    }
+
+    let candidate = data_dir.join(&clean);
+    if !candidate.is_file() {
+        return Err(CoreError::InvalidPath(format!(
+            "Vorlagendatei nicht gefunden: '{}'",
+            candidate.display()
+        )));
+    }
+    let canon_root = data_dir.canonicalize().map_err(|source| CoreError::Io {
+        path: data_dir.to_path_buf(),
+        source,
+    })?;
+    let canon_cand = candidate.canonicalize().map_err(|source| CoreError::Io {
+        path: candidate.clone(),
+        source,
+    })?;
+    if !canon_cand.starts_with(&canon_root) {
+        return Err(CoreError::InvalidPath(format!(
+            "Vorlagenpfad '{trimmed}' verlässt den Datenordner."
+        )));
+    }
+    Ok(canon_cand)
 }

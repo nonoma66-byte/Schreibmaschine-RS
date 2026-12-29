@@ -37,7 +37,7 @@ use sm_core::{
     list_available_csl_styles, list_available_dictionaries, list_notes as core_list_notes,
     list_resources_with_status, list_snapshot_files as core_list_snapshot_files,
     list_snapshots as core_list_snapshots, list_taxo_cards as core_list_taxo_cards,
-    load_dictionary, load_filler_words, load_hyphenation_exceptions, load_presets_from_dir,
+    load_dictionary, load_filler_words, load_hyphenation_exceptions, load_all_presets,
     load_project, load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
     maybe_create_auto_snapshot, migrate_legacy_yaml as core_migrate_legacy_yaml,
     move_book_block as core_move_book_block, move_project_chapter, prepare_book_export,
@@ -129,6 +129,7 @@ pub struct ProjectDto {
     pub typography: ProjectTypography,
     pub bibliography: ProjectBibliography,
     pub footnotes: ProjectFootnotes,
+    pub letter: Option<sm_core::LetterMeta>,
     pub project_ui: ProjectUiConfig,
 }
 
@@ -374,6 +375,7 @@ fn project_to_dto(loaded: LoadedProject) -> Result<ProjectDto, String> {
         typography: loaded.manifest.typography,
         bibliography: loaded.manifest.bibliography,
         footnotes: loaded.manifest.footnotes,
+        letter: loaded.manifest.letter,
         project_ui: loaded.manifest.project_ui,
     })
 }
@@ -612,6 +614,7 @@ pub fn save_project_settings(
     footnotes: Option<ProjectFootnotes>,
     project_ui: Option<ProjectUiConfig>,
     typography: Option<ProjectTypography>,
+    letter: Option<sm_core::LetterMeta>,
 ) -> Result<ProjectDto, String> {
     let loaded = update_project_settings(
         PathBuf::from(&manifest_path).as_path(),
@@ -621,6 +624,7 @@ pub fn save_project_settings(
         footnotes,
         project_ui,
         typography,
+        letter,
     )
     .map_err(|e| e.to_string())?;
     project_to_dto(loaded)
@@ -856,7 +860,8 @@ pub fn read_project_chapters(path: String) -> Result<Vec<ProjectChapterContentDt
 #[tauri::command]
 pub fn list_presets(app: tauri::AppHandle) -> Result<Vec<Preset>, String> {
     let assets_dir = resolve_assets_dir(&app)?;
-    load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())
+    let data_dir = resolve_data_dir(&app)?;
+    load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1876,12 +1881,14 @@ pub fn render_preview_svgs(
     request: RenderPreviewRequest,
 ) -> Result<sm_typst::PreviewDocumentResult, String> {
     let assets_dir = resolve_assets_dir(&app)?;
-    let template_path = assets_dir.join("templates").join("universal.typ");
-    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let data_dir = resolve_data_dir(&app)?;
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
     let preset = presets
         .into_iter()
         .find(|p| p.id == request.preset_id)
         .ok_or_else(|| format!("Preset '{}' nicht gefunden.", request.preset_id))?;
+    let template_path = sm_core::resolve_preset_template_path(&preset, &assets_dir, &data_dir.path)
+        .map_err(|e| e.to_string())?;
 
     let mut overrides = request.overrides;
     overrides.proof_mode = Some(if request.correction_mode {
@@ -1897,6 +1904,8 @@ pub fn render_preview_svgs(
         .into_iter()
         .map(|(k, v)| (k, v.into_bytes()))
         .collect();
+    sm_core::stage_template_media(&template_path, &mut generated_assets)
+        .map_err(|e| e.to_string())?;
 
     if request.scope == "book" {
         let proj_path = request
@@ -1905,7 +1914,15 @@ pub fn render_preview_svgs(
             .ok_or_else(|| "Kein Projektpfad für die Gesamtbuch-Vorschau angegeben.".to_string())?;
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        apply_effective_letter_config(
+            &preset,
+            overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
+            Some(loaded.root_dir.as_path()),
+            &data_dir.path,
+            &mut config,
+            &mut generated_assets,
+        );
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         let mut preprocessed: HashMap<String, String> = request
@@ -1959,7 +1976,15 @@ pub fn render_preview_svgs(
     ) {
         if let Ok(loaded) = load_project(PathBuf::from(proj_path).as_path()) {
             fill_project_meta_overrides(&mut overrides, &loaded);
-            let config = preset.to_effective_config(&overrides);
+            let mut config = preset.to_effective_config(&overrides);
+            apply_effective_letter_config(
+                &preset,
+                overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
+                Some(loaded.root_dir.as_path()),
+                &data_dir.path,
+                &mut config,
+                &mut generated_assets,
+            );
             let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
             if let Ok(rel) = to_typst_root_relative(&loaded.root_dir, Path::new(fp)) {
                 let rel_clean = rel.trim_start_matches('/').replace('\\', "/");
@@ -2009,7 +2034,15 @@ pub fn render_preview_svgs(
             final_content = apply_hyphenation_exceptions(&final_content, &ex);
         }
     }
-    let config = preset.to_effective_config(&overrides);
+    let mut config = preset.to_effective_config(&overrides);
+    apply_effective_letter_config(
+        &preset,
+        overrides.letter.as_ref(),
+        source_root.as_deref(),
+        &data_dir.path,
+        &mut config,
+        &mut generated_assets,
+    );
     let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
     compiler
@@ -2032,12 +2065,17 @@ pub fn export_pdf(
     request: ExportPdfRequest,
 ) -> Result<ExportPdfResponse, String> {
     let assets_dir = resolve_assets_dir(&app)?;
-    let template_path = assets_dir.join("templates").join("universal.typ");
-    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let data_dir = resolve_data_dir(&app)?;
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
     let preset = presets
         .into_iter()
         .find(|p| p.id == request.preset_id)
         .ok_or_else(|| format!("Preset '{}' nicht gefunden.", request.preset_id))?;
+    let template_path = sm_core::resolve_preset_template_path(&preset, &assets_dir, &data_dir.path)
+        .map_err(|e| e.to_string())?;
+    let mut base_template_assets: HashMap<String, Vec<u8>> = HashMap::new();
+    sm_core::stage_template_media(&template_path, &mut base_template_assets)
+        .map_err(|e| e.to_string())?;
 
     let mut overrides = request.overrides;
     let include_frontmatter = request.include_frontmatter.unwrap_or(true);
@@ -2201,7 +2239,22 @@ pub fn export_pdf(
             .ok_or_else(|| "Kein Projektpfad für den Projektexport angegeben.".to_string())?;
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        let mut generated_assets: HashMap<String, Vec<u8>> = request
+            .generated_assets
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(k, v)| (k, v.into_bytes()))
+            .collect();
+        generated_assets.extend(base_template_assets.clone());
+        apply_effective_letter_config(
+            &preset,
+            overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
+            Some(loaded.root_dir.as_path()),
+            &data_dir.path,
+            &mut config,
+            &mut generated_assets,
+        );
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         let preprocessed: HashMap<String, String> = request
@@ -2222,13 +2275,6 @@ pub fn export_pdf(
         )
         .map_err(|e| e.to_string())?;
         extra_warnings.extend(prepared.warnings);
-
-        let mut generated_assets: HashMap<String, Vec<u8>> = request
-            .generated_assets
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(k, v)| (k, v.into_bytes()))
-            .collect();
         generated_assets.extend(prepared.extra_assets);
 
         compile_staged(
@@ -2249,7 +2295,16 @@ pub fn export_pdf(
         let fp = request.file_path.as_deref().unwrap();
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        let mut cur_letter_assets = base_template_assets.clone();
+        apply_effective_letter_config(
+            &preset,
+            overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
+            Some(loaded.root_dir.as_path()),
+            &data_dir.path,
+            &mut config,
+            &mut cur_letter_assets,
+        );
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         let live_content = request
             .staged_chapters
@@ -2277,6 +2332,7 @@ pub fn export_pdf(
                     .into_iter()
                     .map(|(k, v)| (k, v.into_bytes()))
                     .collect();
+                generated_assets.extend(cur_letter_assets);
                 generated_assets.extend(prepared.extra_assets);
                 compile_staged(
                     compiler,
@@ -2299,7 +2355,7 @@ pub fn export_pdf(
                         template_path,
                         source_root: Some(loaded.root_dir),
                         chapters: vec![("manuscript.typ".to_string(), final_content)],
-                        generated_assets: HashMap::new(),
+                        generated_assets: cur_letter_assets,
                         config_json,
                         output_pdf,
                         book_plan_json: None,
@@ -2315,7 +2371,7 @@ pub fn export_pdf(
                     template_path,
                     source_root: source_root,
                     chapters: vec![("manuscript.typ".to_string(), final_content)],
-                    generated_assets: HashMap::new(),
+                    generated_assets: cur_letter_assets,
                     config_json,
                     output_pdf,
                     book_plan_json: None,
@@ -2335,14 +2391,23 @@ pub fn export_pdf(
                 raw_content = apply_hyphenation_exceptions(&raw_content, &ex);
             }
         }
-        let generated_assets: HashMap<String, Vec<u8>> = request
+        let mut generated_assets: HashMap<String, Vec<u8>> = request
             .generated_assets
             .unwrap_or_default()
             .into_iter()
             .map(|(k, v)| (k, v.into_bytes()))
             .collect();
+        generated_assets.extend(base_template_assets);
 
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        apply_effective_letter_config(
+            &preset,
+            overrides.letter.as_ref(),
+            source_root.as_deref(),
+            &data_dir.path,
+            &mut config,
+            &mut generated_assets,
+        );
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         compile_staged(
@@ -2365,16 +2430,25 @@ pub fn export_pdf(
                 final_content = apply_hyphenation_exceptions(&final_content, &ex);
             }
         }
-        let config = preset.to_effective_config(&overrides);
+        let mut generated_assets = base_template_assets;
+        let mut config = preset.to_effective_config(&overrides);
+        apply_effective_letter_config(
+            &preset,
+            overrides.letter.as_ref(),
+            source_root.as_deref(),
+            &data_dir.path,
+            &mut config,
+            &mut generated_assets,
+        );
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
-        if source_root.is_some() {
+        if source_root.is_some() || !generated_assets.is_empty() {
             compile_staged(
                 compiler,
                 &StagedCompileRequest {
                     template_path,
                     source_root,
                     chapters: vec![("manuscript.typ".to_string(), final_content)],
-                    generated_assets: HashMap::new(),
+                    generated_assets,
                     config_json,
                     output_pdf,
                     book_plan_json: None,
@@ -3365,7 +3439,8 @@ pub fn run_project_preflight_cmd(
     active_content: Option<String>,
 ) -> Result<sm_core::PreflightReport, String> {
     let assets_dir = resolve_assets_dir(&app)?;
-    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let data_dir = resolve_data_dir(&app)?;
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
     let preset = presets
         .into_iter()
         .find(|p| p.id == preset_id)
@@ -3400,12 +3475,14 @@ pub fn create_print_package_cmd(
     icc_profile_path: Option<String>,
 ) -> Result<sm_core::ZipSummary, String> {
     let assets_dir = resolve_assets_dir(&app)?;
-    let template_path = assets_dir.join("templates").join("universal.typ");
-    let presets = load_presets_from_dir(&assets_dir.join("presets")).map_err(|e| e.to_string())?;
+    let data_dir = resolve_data_dir(&app)?;
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
     let preset = presets
         .into_iter()
         .find(|p| p.id == preset_id)
         .ok_or_else(|| format!("Preset '{preset_id}' nicht gefunden."))?;
+    let template_path = sm_core::resolve_preset_template_path(&preset, &assets_dir, &data_dir.path)
+        .map_err(|e| e.to_string())?;
 
     let loaded = load_project(Path::new(&manifest_path)).map_err(|e| e.to_string())?;
     let mut eff_ov = overrides;
@@ -3568,4 +3645,174 @@ pub fn apply_diff_marks(
         selected_hunk_ids.as_deref(),
         author.as_deref(),
     )
+}
+
+// --- Spec 018: Briefmaschine & Word-Briefvorlagen-Extraktor ---
+
+fn apply_effective_letter_config(
+    preset: &Preset,
+    letter_meta: Option<&sm_core::LetterMeta>,
+    project_dir: Option<&Path>,
+    data_dir: &Path,
+    config: &mut sm_core::EffectiveExportConfig,
+    generated_assets: &mut HashMap<String, Vec<u8>>,
+) {
+    if preset.page.margin_mode != "din5008" {
+        return;
+    }
+    let Some(meta) = letter_meta else {
+        return;
+    };
+    if meta.is_empty() {
+        return;
+    }
+    let profiles = sm_core::load_letter_profiles(data_dir).unwrap_or_default();
+    let (eff_letter, letter_assets) =
+        sm_core::resolve_letter_config(meta, &profiles, project_dir, data_dir);
+    generated_assets.extend(letter_assets);
+    config.letter = Some(eff_letter);
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DuplicateLetterProfileDto {
+    pub profile: sm_core::LetterProfile,
+    pub profiles: Vec<sm_core::LetterProfile>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LetterBlindtextPreviewRequest {
+    pub preset_id: String,
+    pub profile_id: Option<String>,
+    pub din5008_form: Option<String>,
+    pub din5008_fold_marks: Option<bool>,
+    pub show_window_guide: Option<bool>,
+}
+
+#[tauri::command]
+pub fn list_letter_profiles(app: tauri::AppHandle) -> Result<Vec<sm_core::LetterProfile>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::load_letter_profiles(&data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_letter_profile(
+    app: tauri::AppHandle,
+    profile: sm_core::LetterProfile,
+) -> Result<Vec<sm_core::LetterProfile>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::upsert_letter_profile(&data_dir.path, profile).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn duplicate_letter_profile(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<DuplicateLetterProfileDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let (profile, profiles) =
+        sm_core::duplicate_letter_profile(&data_dir.path, &id).map_err(|e| e.to_string())?;
+    Ok(DuplicateLetterProfileDto { profile, profiles })
+}
+
+#[tauri::command]
+pub fn delete_letter_profile(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<sm_core::LetterProfile>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::delete_letter_profile(&data_dir.path, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn extract_word_letter_template(
+    app: tauri::AppHandle,
+    file_path: String,
+    template_name: Option<String>,
+) -> Result<sm_core::ExtractedWordTemplateInfo, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::extract_word_letter_template(
+        Path::new(&file_path),
+        &data_dir.path,
+        template_name.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_word_letter_templates(
+    app: tauri::AppHandle,
+) -> Result<Vec<sm_core::WordTemplateSummary>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::list_word_letter_templates(&data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn delete_word_letter_template(
+    app: tauri::AppHandle,
+    slug: String,
+) -> Result<Vec<sm_core::WordTemplateSummary>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::delete_word_letter_template(&data_dir.path, &slug).map_err(|e| e.to_string())?;
+    sm_core::list_word_letter_templates(&data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn render_letter_blindtext_preview(
+    app: tauri::AppHandle,
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    request: LetterBlindtextPreviewRequest,
+) -> Result<sm_typst::PreviewDocumentResult, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
+    let preset = presets
+        .into_iter()
+        .find(|p| p.id == request.preset_id)
+        .ok_or_else(|| format!("Preset '{}' nicht gefunden.", request.preset_id))?;
+    let template_path = sm_core::resolve_preset_template_path(&preset, &assets_dir, &data_dir.path)
+        .map_err(|e| e.to_string())?;
+
+    let mut generated_assets: HashMap<String, Vec<u8>> = HashMap::new();
+    sm_core::stage_template_media(&template_path, &mut generated_assets)
+        .map_err(|e| e.to_string())?;
+
+    let profiles = sm_core::load_letter_profiles(&data_dir.path).unwrap_or_default();
+    let active_profile = request
+        .profile_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|id| profiles.iter().find(|p| p.id == id))
+        .or_else(|| profiles.first());
+
+    let (meta, sample_body) = sm_core::build_blindtext_letter_sample(
+        active_profile,
+        request.show_window_guide.unwrap_or(true),
+    );
+    let (eff_letter, letter_assets) =
+        sm_core::resolve_letter_config(&meta, &profiles, None, &data_dir.path);
+    generated_assets.extend(letter_assets);
+
+    let overrides = ExportOverrides {
+        din5008_form: request.din5008_form,
+        din5008_fold_marks: request.din5008_fold_marks,
+        proof_mode: Some("clean".to_string()),
+        ..Default::default()
+    };
+    let mut config = preset.to_effective_config(&overrides);
+    config.letter = Some(eff_letter);
+    let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+
+    compiler
+        .inner()
+        .render_staged_preview(&sm_typst::StagedPreviewRequest {
+            template_path,
+            source_root: None,
+            chapters: vec![("manuscript.typ".to_string(), sample_body)],
+            generated_assets,
+            config_json,
+            book_plan_json: None,
+            cursor_ratio: Some(0.0),
+        })
+        .map_err(|e| e.to_string())
 }

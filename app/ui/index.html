@@ -504,6 +504,54 @@
             <input id="opt-din-unlock" type="checkbox" />
             <span>Norm-Sperre aufheben</span>
           </label>
+
+          <div class="letter-editor-sep"></div>
+          <div class="section-label" style="margin-top: 2px;">Briefkopf-Editor</div>
+
+          <label class="field-label" for="letter-profile-select">Absender-Profil</label>
+          <div style="display: flex; gap: 4px;">
+            <select id="letter-profile-select" class="field-control" style="flex: 1;"></select>
+            <button id="btn-letter-manage-profiles" class="btn sm-btn" type="button" title="Absender- &amp; Fußzeilen-Profile verwalten">Profile…</button>
+          </div>
+
+          <label class="field-label" for="letter-recipient">Empfänger-Anschrift</label>
+          <textarea id="letter-recipient" class="field-control letter-textarea" rows="3" placeholder="Frau / Herr …&#10;Straße Hausnr.&#10;PLZ Ort"></textarea>
+
+          <label class="field-label" for="letter-date">Datum</label>
+          <div style="display: flex; gap: 4px;">
+            <input id="letter-date" class="field-control" type="text" placeholder="z. B. 29. Dezember 2026" style="flex: 1;" />
+            <button id="btn-letter-today" class="btn sm-btn" type="button">Heute</button>
+          </div>
+
+          <label class="field-label" for="letter-subject">Betreff</label>
+          <input id="letter-subject" class="field-control" type="text" placeholder="Betreffzeile" />
+
+          <div class="sm-hours-row">
+            <label class="field-row" for="letter-your-ref" style="flex-direction: column; align-items: stretch; gap: 2px;">
+              <span>Ihr Zeichen</span>
+              <input id="letter-your-ref" class="field-control" type="text" placeholder="optional" />
+            </label>
+            <label class="field-row" for="letter-our-ref" style="flex-direction: column; align-items: stretch; gap: 2px;">
+              <span>Mein Zeichen</span>
+              <input id="letter-our-ref" class="field-control" type="text" placeholder="optional" />
+            </label>
+          </div>
+
+          <label class="field-label" for="letter-attachments">Anlagen</label>
+          <textarea id="letter-attachments" class="field-control letter-textarea" rows="2" placeholder="optional, eine pro Zeile"></textarea>
+
+          <label class="check-row">
+            <input id="letter-window-guide" type="checkbox" />
+            <span>DIN-5008-Sichtfenster anzeigen</span>
+          </label>
+
+          <div class="action-grid" style="margin-top: 4px;">
+            <button id="btn-letter-save" class="btn sm-btn" type="button">Briefkopf sichern</button>
+            <button id="btn-letter-blindtext-preview" class="btn sm-btn" type="button">Sichtprobe (F5)</button>
+          </div>
+          <button id="btn-letter-extract-quick" class="btn sm-btn btn-full" type="button" style="margin-top: 4px;">
+            Word-Vorlage (.dotx/.docx) extrahieren…
+          </button>
         </div>
 
         <label class="field-row" for="opt-par-style">
@@ -612,6 +660,16 @@
           <button id="btn-open-import-assistant" class="btn btn-full" type="button" style="margin-top: 6px;">
             Struktur-Assistent öffnen…
           </button>
+        </section>
+
+        <section class="drawer-section">
+          <div class="section-label">Word-Briefvorlagen-Extraktor</div>
+          <p class="field-hint">Liest <code>.dotx</code>/<code>.docx</code> offline in Rust (Ränder, Schrift, Logos, Kopf-/Fußzeilen) und erzeugt eine Typst-Briefvorlage inkl. <code>F5</code>-Sichtprobe.</p>
+          <button id="btn-extract-word-template" class="btn btn-full" type="button" style="margin-top: 6px;">
+            Word-Briefvorlage (.dotx/.docx) extrahieren…
+          </button>
+          <div id="word-extract-result" class="word-extract-result" hidden></div>
+          <div id="word-templates-list" class="word-templates-list" style="margin-top: 8px;"></div>
         </section>
 
         <section class="drawer-section">
@@ -1887,6 +1945,81 @@
           <input id="diff-author" class="field-control" type="text" placeholder="Autor (optional)" style="width: 150px; margin-right: auto;" />
           <button id="diff-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
           <button id="diff-btn-apply-all" class="btn btn-primary sm-btn" type="button" disabled>Als Korrekturmarkierungen übernehmen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Absender- & Fußzeilen-Profile Modal (Spec 018) -->
+    <div id="letter-profile-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal lp-modal" role="dialog" aria-modal="true" aria-labelledby="lp-modal-title">
+        <div class="csv-modal-header">
+          <h2 id="lp-modal-title" class="drawer-title">Absender- &amp; Fußzeilen-Profile</h2>
+          <button id="lp-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="lp-layout">
+          <div class="lp-sidebar">
+            <div class="action-grid" style="margin-bottom: 6px;">
+              <button id="lp-btn-new" class="btn sm-btn" type="button">Neu</button>
+              <button id="lp-btn-dup" class="btn sm-btn" type="button" disabled>Duplizieren</button>
+            </div>
+            <div id="lp-list" class="lp-list"></div>
+            <button id="lp-btn-del" class="btn btn-danger sm-btn btn-full" type="button" style="margin-top: 6px;" disabled>Löschen</button>
+          </div>
+          <div class="lp-form">
+            <input id="lp-id" type="hidden" />
+            <div class="sm-hours-row">
+              <label class="field-row" for="lp-label" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>Bezeichnung</span>
+                <input id="lp-label" class="field-control" type="text" placeholder="z. B. Privat (Dessau)" />
+              </label>
+              <label class="field-row" for="lp-name" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>Absender-Name</span>
+                <input id="lp-name" class="field-control" type="text" placeholder="Max Mustermann" />
+              </label>
+            </div>
+            <label class="field-label" for="lp-return">Rücksendezeile (Fensterkuvert)</label>
+            <input id="lp-return" class="field-control" type="text" placeholder="Max Mustermann · Musterstr. 1 · 06844 Dessau-Roßlau" />
+            <label class="field-label" for="lp-sender">Absenderblock (Info-Spalte)</label>
+            <textarea id="lp-sender" class="field-control letter-textarea" rows="3" placeholder="Max Mustermann&#10;Musterstraße 1&#10;06844 Dessau-Roßlau"></textarea>
+            <div class="sm-hours-row">
+              <label class="field-row" for="lp-phone" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>Telefon</span>
+                <input id="lp-phone" class="field-control" type="text" placeholder="+49 340 …" />
+              </label>
+              <label class="field-row" for="lp-email" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>E-Mail</span>
+                <input id="lp-email" class="field-control" type="text" placeholder="max@beispiel.de" />
+              </label>
+            </div>
+            <label class="field-label" for="lp-bank">Bankverbindung</label>
+            <input id="lp-bank" class="field-control" type="text" placeholder="IBAN DE…" />
+            <div class="sm-hours-row">
+              <label class="field-row" for="lp-logo" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>Logo (optional)</span>
+                <div style="display: flex; gap: 4px;">
+                  <input id="lp-logo" class="field-control" type="text" placeholder="Pfad zu PNG/SVG/JPG" style="flex: 1;" />
+                  <button id="lp-btn-pick-logo" class="btn sm-btn" type="button">…</button>
+                </div>
+              </label>
+              <label class="field-row" for="lp-signature" style="flex-direction: column; align-items: stretch; gap: 2px;">
+                <span>Unterschrift (optional)</span>
+                <div style="display: flex; gap: 4px;">
+                  <input id="lp-signature" class="field-control" type="text" placeholder="Pfad zu PNG/SVG" style="flex: 1;" />
+                  <button id="lp-btn-pick-sig" class="btn sm-btn" type="button">…</button>
+                </div>
+              </label>
+            </div>
+            <div class="section-label" style="margin-top: 6px;">Fußzeilen-Spalten (optional)</div>
+            <div class="lp-footer-cols">
+              <textarea id="lp-footer-1" class="field-control letter-textarea" rows="2" placeholder="Spalte 1"></textarea>
+              <textarea id="lp-footer-2" class="field-control letter-textarea" rows="2" placeholder="Spalte 2"></textarea>
+              <textarea id="lp-footer-3" class="field-control letter-textarea" rows="2" placeholder="Spalte 3"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="lp-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
+          <button id="lp-btn-save" class="btn btn-primary sm-btn" type="button">Profil speichern</button>
         </div>
       </div>
     </div>

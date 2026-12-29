@@ -20,6 +20,7 @@
 #let _fn_cfg = _cfg.at("footnotes", default: (:))
 #let _meta = _cfg.at("meta", default: (:))
 #let _proof = _cfg.at("proof", default: (:))
+#let _letter = _cfg.at("letter", default: none)
 #let proof_mode = _proof.at("mode", default: "clean")
 #let proof_watermark = _proof.at("watermark", default: false)
 #let _has_book_plan = sys.inputs.at("book_plan", default: "") != ""
@@ -35,6 +36,13 @@
 #let binding_correction = _page.at("binding_correction_mm", default: 0.0) * 1mm
 #let din5008_form = _page.at("din5008_form", default: "B")
 #let din5008_fold_marks = _page.at("din5008_fold_marks", default: true)
+#let _has_letter = margin_mode == "din5008" and _letter != none
+#let _letter_show_guide = if _has_letter { _letter.at("show_window_guide", default: false) } else { false }
+#let _letter_footer_cols = if _has_letter {
+  _letter.at("footer_columns", default: ()).filter(s => type(s) == str and s.trim() != "")
+} else {
+  ()
+}
 #let margin_inside = _page.at("margin_inside_mm", default: 25.0) * 1mm
 #let margin_outside = _page.at("margin_outside_mm", default: 25.0) * 1mm
 #let margin_top = _page.at("margin_top_mm", default: 25.0) * 1mm
@@ -283,15 +291,87 @@
   none
 }
 
-#let din5008_bg = if margin_mode == "din5008" and din5008_fold_marks {
+#let din5008_bg = if margin_mode == "din5008" and (din5008_fold_marks or _has_letter) {
   context {
     if here().page() == 1 {
-      let y1 = if din5008_form == "A" { 87mm } else { 105mm }
-      let y2 = if din5008_form == "A" { 192mm } else { 210mm }
-      place(top + left, dx: 4mm, dy: y1, line(length: 4mm, stroke: 0.4pt + luma(140)))
-      place(top + left, dx: 4mm, dy: 148.5mm, line(length: 6mm, stroke: 0.4pt + luma(120)))
-      place(top + left, dx: 4mm, dy: y2, line(length: 4mm, stroke: 0.4pt + luma(140)))
+      if din5008_fold_marks {
+        let y1 = if din5008_form == "A" { 87mm } else { 105mm }
+        let y2 = if din5008_form == "A" { 192mm } else { 210mm }
+        place(top + left, dx: 4mm, dy: y1, line(length: 4mm, stroke: 0.4pt + luma(140)))
+        place(top + left, dx: 4mm, dy: 148.5mm, line(length: 6mm, stroke: 0.4pt + luma(120)))
+        place(top + left, dx: 4mm, dy: y2, line(length: 4mm, stroke: 0.4pt + luma(140)))
+      }
+      if _has_letter {
+        let l_logo = _letter.at("logo_path", default: "")
+        let l_name = _letter.at("name", default: "")
+        let l_head_h = calc.max(12mm, margin_top - 10mm)
+        if l_logo != "" or l_name != "" {
+          place(
+            top + left,
+            dx: margin_inside,
+            dy: 7mm,
+            block(
+              width: 210mm - margin_inside - margin_outside,
+              height: l_head_h,
+              [
+                #grid(
+                  columns: (auto, 1fr),
+                  column-gutter: 8mm,
+                  align: (left + horizon, right + horizon),
+                  [
+                    #if l_logo != "" [
+                      #image(l_logo, height: calc.min(18mm, l_head_h))
+                    ]
+                  ],
+                  [
+                    #if l_name != "" [
+                      #text(size: 11pt, weight: "bold", fill: luma(35), l_name)
+                    ]
+                  ],
+                )
+              ],
+            ),
+          )
+        }
+      }
     }
+  }
+} else {
+  none
+}
+
+#let _letter_guide_fg = if _has_letter and _letter_show_guide {
+  context {
+    if here().page() == 1 {
+      let wy = if din5008_form == "A" { 27mm } else { 45mm }
+      place(
+        top + left,
+        dx: 20mm,
+        dy: wy,
+        rect(
+          width: 90mm,
+          height: 45mm,
+          fill: rgb(40, 120, 200, 10),
+          stroke: (paint: rgb(40, 120, 200, 150), thickness: 0.6pt, dash: "dashed"),
+        )[
+          #place(
+            bottom + right,
+            dx: -2mm,
+            dy: -1.5mm,
+            text(size: 6.5pt, fill: rgb(40, 100, 180), "DIN-5008-Sichtfenster (90 × 45 mm)"),
+          )
+        ],
+      )
+    }
+  }
+} else {
+  none
+}
+
+#let _page_fg = if _crop_marks_fg != none or _letter_guide_fg != none {
+  context {
+    _crop_marks_fg
+    _letter_guide_fg
   }
 } else {
   none
@@ -324,7 +404,7 @@
   margin: page_margin,
   columns: page_columns,
   background: page_bg,
-  foreground: _crop_marks_fg,
+  foreground: _page_fg,
   header-ascent: 35%,
   footer-descent: 35%,
   header: context {
@@ -362,7 +442,22 @@
   footer: context {
     let p = here().page()
     let fmt = _sm_num_fmt.get()
-    if _sm_is_vakat_page(p) or fmt == "none" or (p == 1 and not page_num_first) {
+    if _sm_is_vakat_page(p) {
+      none
+    } else if _has_letter and _letter_footer_cols.len() > 0 {
+      set text(size: 7.5pt, fill: luma(90))
+      line(length: 100%, stroke: 0.4pt + luma(185))
+      v(2pt)
+      grid(
+        columns: (1fr,) * _letter_footer_cols.len(),
+        column-gutter: 5mm,
+        .._letter_footer_cols.map(c => c),
+      )
+      if fmt != "none" and (p > 1 or page_num_first) {
+        let disp = numbering(fmt, ..counter(page).get())
+        place(bottom + right, text(size: 8.5pt, fill: luma(75), [#disp]))
+      }
+    } else if fmt == "none" or (p == 1 and not page_num_first) {
       none
     } else {
       let disp = numbering(fmt, ..counter(page).get())
@@ -1617,6 +1712,71 @@
 )
 
 // --- 10. Modularer Buch-Bauplan ([[book]]) oder klassisches Kapitel-Fallback ---
+#let _sm_render_letter_head() = if _has_letter {
+  let l_ret = _letter.at("return_address", default: "")
+  let l_rec = _letter.at("recipient", default: "")
+  let l_sender = _letter.at("sender_block", default: "")
+  let l_phone = _letter.at("phone", default: "")
+  let l_email = _letter.at("email", default: "")
+  let l_your = _letter.at("your_ref", default: "")
+  let l_our = _letter.at("our_ref", default: "")
+  let l_date = _letter.at("date", default: "")
+  let l_subj = _letter.at("subject", default: "")
+  block(height: 45mm, width: 100%)[
+    #grid(
+      columns: (85mm, 1fr),
+      column-gutter: 15mm,
+      [
+        #if l_ret != "" [
+          #text(size: 7.2pt, fill: luma(65), underline(l_ret))
+          #v(3mm)
+        ] else [
+          #v(10mm)
+        ]
+        #if l_rec != "" [
+          #set text(size: 10.5pt)
+          #l_rec
+        ]
+      ],
+      [
+        #set text(size: 8.5pt, fill: luma(55))
+        #if l_sender != "" [
+          #l_sender
+          #v(2.5mm)
+        ]
+        #if l_phone != "" [ Tel.: #l_phone \ ]
+        #if l_email != "" [ E-Mail: #l_email \ ]
+        #if l_your != "" [ Ihr Zeichen: #l_your \ ]
+        #if l_our != "" [ Mein Zeichen: #l_our \ ]
+        #if l_date != "" [
+          #v(2.5mm)
+          #text(fill: luma(20), l_date)
+        ]
+      ],
+    )
+  ]
+  if l_subj != "" {
+    v(6mm)
+    text(weight: "bold", size: 1.05em, l_subj)
+    v(1.2em)
+  }
+}
+
+#let _sm_render_letter_tail() = if _has_letter {
+  let l_sig = _letter.at("signature_path", default: "")
+  let l_att = _letter.at("attachments", default: "")
+  if l_sig != "" {
+    v(4mm)
+    image(l_sig, height: 18mm)
+  }
+  if l_att != "" {
+    v(8mm)
+    text(weight: "bold", size: 0.92em, "Anlagen")
+    linebreak()
+    text(size: 0.92em, l_att)
+  }
+}
+
 #if _has_book_plan {
   let _blocks = _book_plan.at("blocks", default: ())
   let _authors_idx = _book_plan.at("authors_index", default: ())
@@ -1796,6 +1956,7 @@
         }
 
         if _path != none {
+          _sm_render_letter_head()
           if _blk_cols >= 2 and _hstyle == "simple" {
             show heading.where(level: 1): it => {
               place(top, scope: "parent", float: true, clearance: 1.0em, block(width: 100%, it))
@@ -1804,6 +1965,7 @@
           } else {
             eval(read(_path), mode: "markup", scope: _prosa_scope)
           }
+          _sm_render_letter_tail()
         }
         if _bib_path != none {
           eval(read(_bib_path), mode: "markup", scope: _prosa_scope)
@@ -1859,6 +2021,7 @@
   let _chapters_raw = sys.inputs.at("chapters", default: "")
   let _manuscript_raw = sys.inputs.at("manuscript", default: "")
 
+  _sm_render_letter_head()
   if _chapters_raw != "" {
     let _chapters = json(bytes(_chapters_raw))
     for _path in _chapters {
@@ -1867,4 +2030,5 @@
   } else if _manuscript_raw != "" {
     eval(read(_manuscript_raw), mode: "markup", scope: _prosa_scope)
   }
+  _sm_render_letter_tail()
 }

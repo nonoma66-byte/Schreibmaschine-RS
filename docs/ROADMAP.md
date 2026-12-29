@@ -56,13 +56,13 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **015** | [`015_quellen_werkstatt.md`](specs/015_quellen_werkstatt.md) | Quellen-Werkstatt (`literatur.bib`), `stadtarchiv.csl`, SSRF-Schutz, BibTeX-Assistent, `bib_hygiene` |
 | **016** | [`016_layout_vorschau_leuchttisch.md`](specs/016_layout_vorschau_leuchttisch.md) | `#vollbild`/Vakat, Ausbruch, linker Start, `#zweispaltig`, `F5`-Vorschau + Buch-Leuchttisch |
 | **017** | [`017_export_druckvorstufe_preflight_diff.md`](specs/017_export_druckvorstufe_preflight_diff.md) | Ghostscript/PDF/X/A, Pandoc, Import, einheitlicher `preflight.rs` + Verpacken, Redaktions-Diff |
+| **018** | [`018_briefmaschine.md`](specs/018_briefmaschine.md) | Absender-Profile (`brief_profile.toml`), Briefkopf-Editor, `.dotx`/`.docx`-Extraktor |
 
-### Weg zur v1.0 (`018` – `022`)
+### Weg zur v1.0 (`019` – `022`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **018** | [`018_briefmaschine.md`](specs/018_briefmaschine.md) | **Aktiv:** Absender-Profile (`brief_profile.toml`), Briefkopf-Editor, `.dotx`/`.docx`-Extraktor |
-| **019** | [`019_cooklang_kochbuch.md`](specs/019_cooklang_kochbuch.md) | `crates/sm-cooklang`, `#rezept(...)`-Karte, `.cook`-Editor, `kochbuch.toml`, Zutaten-Register |
+| **019** | [`019_cooklang_kochbuch.md`](specs/019_cooklang_kochbuch.md) | **Aktiv:** `crates/sm-cooklang`, `#rezept(...)`-Karte, `.cook`-Editor, `kochbuch.toml`, Zutaten-Register |
 | **020** | [`020_hardware_diktat_whisper.md`](specs/020_hardware_diktat_whisper.md) | `hardware.rs`, `sm-speech` (`SpeechEngine` + `parakeet-rs` INT8 ONNX), `audio-core::speech_prep`, Silero VAD, TurboBias-Hotwords, Audio-Import |
 | **021** | [`021_lokale_ki_text_core.md`](specs/021_lokale_ki_text_core.md) | `crates/sm-ai` (`local-ai`), Async-Streaming, ProjektGedächtnis, KI-Syntax-Schutzschild |
 | **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |

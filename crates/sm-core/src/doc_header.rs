@@ -53,8 +53,18 @@ pub fn parse_sm_header(content: &str) -> Option<DocHeaderConfig> {
             while i < chars.len() && chars[i] != quote {
                 if chars[i] == '\\' && i + 1 < chars.len() {
                     i += 1;
+                    match chars[i] {
+                        'n' => val.push('\n'),
+                        'r' => {}
+                        't' => val.push('\t'),
+                        '\\' => val.push('\\'),
+                        '"' => val.push('"'),
+                        '\'' => val.push('\''),
+                        other => val.push(other),
+                    }
+                } else {
+                    val.push(chars[i]);
                 }
-                val.push(chars[i]);
                 i += 1;
             }
             if i < chars.len() {
@@ -86,12 +96,28 @@ pub fn parse_sm_header(content: &str) -> Option<DocHeaderConfig> {
     Some(cfg)
 }
 
+/// Escaped einen Wert für die einzeilige `// @sm key="..."`-Kopfzeile.
+fn escape_header_value(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.trim().chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\r' => {}
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// Serialisiert eine `DocHeaderConfig` als valide Typst-Kommentarzeile (`// @sm ...`).
 pub fn format_sm_header(cfg: &DocHeaderConfig) -> String {
     let mut parts = Vec::new();
     let push_opt = |parts: &mut Vec<String>, key: &str, opt: &Option<String>| {
         if let Some(ref val) = opt {
-            let clean = val.trim().replace('"', "\\\"");
+            let clean = escape_header_value(val);
             if !clean.is_empty() {
                 parts.push(format!("{key}=\"{clean}\""));
             }
@@ -105,7 +131,7 @@ pub fn format_sm_header(cfg: &DocHeaderConfig) -> String {
     push_opt(&mut parts, "font_size", &cfg.font_size);
     push_opt(&mut parts, "quotes", &cfg.quotes);
     for (k, v) in &cfg.extra {
-        let clean = v.trim().replace('"', "\\\"");
+        let clean = escape_header_value(v);
         if !clean.is_empty() {
             parts.push(format!("{k}=\"{clean}\""));
         }

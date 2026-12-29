@@ -11,6 +11,7 @@ pub mod document;
 pub mod error;
 pub mod ghostscript;
 pub mod import;
+pub mod letter;
 pub mod media;
 pub mod notes;
 pub mod pandoc;
@@ -32,6 +33,7 @@ pub mod theme;
 pub mod thesaurus;
 pub mod tools;
 pub mod vocabulary;
+pub mod word_letter;
 
 pub use archive::{
     create_zip_from_dir, create_zip_from_entries, export_project_zip, extract_single_file_safe,
@@ -112,9 +114,21 @@ pub use notes::{
 pub use plugin::{
     resolve_plugin_asset, scan_plugins, DiscoveredPlugin, PluginManifest, PLUGIN_MANIFEST_NAME,
 };
+pub use letter::{
+    build_blindtext_letter_sample, delete_letter_profile, duplicate_letter_profile,
+    load_letter_profiles, resolve_letter_config, save_letter_profiles, upsert_letter_profile,
+    EffectiveLetterConfig, LetterMeta, LetterProfile, LetterProfileStore,
+    BRIEF_PROFILES_FILE_NAME,
+};
+pub use word_letter::{
+    delete_word_letter_template, extract_word_letter_template, list_word_letter_templates,
+    stage_template_media, typst_str_literal, word_template_preset_path, ExtractedWordTemplateInfo,
+    WordMarginsMm, WordTemplateSummary,
+};
 pub use preset::{
-    load_preset, load_presets_from_dir, EffectiveExportConfig, ExportMeta, ExportOverrides,
-    FootnoteConfig, HeaderConfig, PageConfig, Preset, StructureConfig, TypographyConfig,
+    load_all_presets, load_preset, load_presets_from_dir, resolve_preset_template_path,
+    EffectiveExportConfig, ExportMeta, ExportOverrides, FootnoteConfig, HeaderConfig, PageConfig,
+    Preset, StructureConfig, TypographyConfig,
 };
 pub use project::{
     add_book_block, add_project_chapter, create_project, create_project_with_template,

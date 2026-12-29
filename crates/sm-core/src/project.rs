@@ -236,6 +236,8 @@ pub struct ProjectManifest {
     pub bibliography: ProjectBibliography,
     #[serde(default)]
     pub footnotes: ProjectFootnotes,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter: Option<crate::letter::LetterMeta>,
     #[serde(default)]
     pub project_ui: ProjectUiConfig,
 }
@@ -623,6 +625,7 @@ pub fn create_project_with_template(
             numbering: fn_mode.to_string(),
             ..ProjectFootnotes::default()
         },
+        letter: None,
         project_ui: ProjectUiConfig::default(),
     };
     manifest.sync_chapters_from_book();
@@ -640,6 +643,7 @@ pub fn update_project_settings(
     footnotes: Option<ProjectFootnotes>,
     project_ui: Option<ProjectUiConfig>,
     typography: Option<ProjectTypography>,
+    letter: Option<crate::letter::LetterMeta>,
 ) -> Result<LoadedProject, CoreError> {
     let mut loaded = load_project(manifest_path)?;
     if let Some(m) = meta {
@@ -662,6 +666,9 @@ pub fn update_project_settings(
     }
     if let Some(t) = typography {
         loaded.manifest.typography = t;
+    }
+    if let Some(lt) = letter {
+        loaded.manifest.letter = if lt.is_empty() { None } else { Some(lt) };
     }
     save_project_manifest(&loaded.manifest_path, &loaded.manifest)?;
     Ok(loaded)

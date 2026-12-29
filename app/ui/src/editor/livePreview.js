@@ -45,12 +45,16 @@ class DocHeaderWidget extends WidgetType {
     pill.type = "button";
     pill.className = "cm-sm-header-pill";
     pill.textContent = this.label;
-    pill.title = "Kopf-Layout-Einstellungen bearbeiten (// @sm)";
+    pill.title = "Kopf-Layout / Briefkopf bearbeiten (Alt+Klick für Rohtext)";
     pill.addEventListener("mousedown", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      view.dispatch({ selection: { anchor: this.lineFrom } });
-      view.focus();
+      if (e.altKey) {
+        view.dispatch({ selection: { anchor: this.lineFrom } });
+        view.focus();
+      } else {
+        view.dom.dispatchEvent(new CustomEvent("sm-open-doc-header", { bubbles: true }));
+      }
     });
     return pill;
   }
@@ -155,12 +159,15 @@ function buildDecorations(view) {
       const lineActive = selectionTouchesRange(selection, line.from, line.to);
       const blocked = [];
 
-      // Spec 010: Optionaler Kopf-Kommentar in Zeile 1 (`// @sm ...`) als kompakte Info-Zeile einklappen
+      // Spec 010 / 018: Optionaler Kopf-Kommentar in Zeile 1 (`// @sm ...`) als kompakte Info-Zeile einklappen
       if (line.number === 1 && /^\s*\/\/\s*@sm(\s+|$)/.test(text)) {
         if (!lineActive) {
           const presetMatch = text.match(/preset="([^"]+)"/);
           const presetLabel = presetMatch ? presetMatch[1] : "Standard";
-          const label = `Layout: ${presetLabel} · angepasst`;
+          const isLetter = /brief_din5008|\bbrief_|letter_/.test(text);
+          const label = isLetter
+            ? `Brief: ${presetLabel} · Briefkopf bearbeiten`
+            : `Layout: ${presetLabel} · angepasst`;
           markDecos.push({
             from: line.from,
             to: line.to,

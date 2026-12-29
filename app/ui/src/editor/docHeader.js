@@ -1,3 +1,22 @@
+function unescapeHeaderValue(raw) {
+  return String(raw ?? "").replace(/\\([nrt\\"'])/g, (_, ch) => {
+    if (ch === "n") return "\n";
+    if (ch === "r") return "";
+    if (ch === "t") return "\t";
+    return ch;
+  });
+}
+
+function escapeHeaderValue(raw) {
+  return String(raw ?? "")
+    .trim()
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t");
+}
+
 /**
  * Parst und formatiert den optionalen `// @sm ...`-Kopfkommentar in Zeile 1 einzelner `.typ`-Dateien.
  */
@@ -9,10 +28,17 @@ export function parseDocHeader(text) {
 
   const rest = (match[1] || "").trim();
   const out = {};
-  const pairRe = /([A-Za-z0-9_-]+)=("([^"]*)"|'([^']*)'|(\S+))/g;
+  const pairRe = /([A-Za-z0-9_-]+)=("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(\S+))/g;
   let m;
   while ((m = pairRe.exec(rest)) !== null) {
-    out[m[1]] = m[3] ?? m[4] ?? m[5] ?? "";
+    const raw = m[2];
+    if (raw.startsWith('"') && raw.endsWith('"')) {
+      out[m[1]] = unescapeHeaderValue(raw.slice(1, -1));
+    } else if (raw.startsWith("'") && raw.endsWith("'")) {
+      out[m[1]] = unescapeHeaderValue(raw.slice(1, -1));
+    } else {
+      out[m[1]] = m[3] ?? "";
+    }
   }
   return out;
 }
@@ -20,7 +46,7 @@ export function parseDocHeader(text) {
 export function formatDocHeader(obj) {
   const parts = [];
   for (const [key, val] of Object.entries(obj || {})) {
-    const clean = String(val ?? "").trim().replace(/"/g, '\\"');
+    const clean = escapeHeaderValue(val);
     if (clean) parts.push(`${key}="${clean}"`);
   }
   return parts.length > 0 ? `// @sm ${parts.join(" ")}` : "// @sm";
