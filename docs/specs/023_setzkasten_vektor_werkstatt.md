@@ -101,12 +101,20 @@ Um externe Abhängigkeiten (Inkscape, Potrace) zu vermeiden, wird die reine Rust
 
 ---
 
+## 5. Projekt-Schriftarten-Auswahl (Überschriften & Fließtext)
+* **Getrennte Schriftwahl in den Projekteinstellungen (`projekt.toml`):** Autoren können unabhängig voneinander eine **Überschriften-Schrift (`heading_font`)** und eine **Fließtext-Schrift (`body_font`)** festlegen (jeweils inkl. sauberer Fallback-Kette).
+* **Offline-Quellen mit Live-Schriftprobe:** Auswahl aus installierten System-Schriften, eingebetteten Typst-Standardschriften und optionalen projektlokalen Fonts (`<projekt>/fonts/` über `ResourceResolver`, Spec 006).
+* **Saubere Trennung vom Manuskript:** `universal.typ` setzt `#show heading: set text(font: ...)` und `#set text(font: ...)` zentral per `sys.inputs.config` — die `.typ`-Manuskripte bleiben vollständig frei von Layout-Code.
+
+---
+
 ## Akzeptanzkriterien (Definition of Done)
 - [ ] Stil-Pakete werden über `ResourceResolver` aus den 3 Ebenen geladen und lassen sich pro Projekt in `projekt.toml` umschalten, ohne eine Zeile im Manuskript zu ändern.
 - [ ] `#szene`, `#initiale[...]`, `#brief[...]`, `#zierkasten[...]` und `#vignette(...)` rendern fehlerfrei im PDF-Export und nutzen die Farben des aktiven Pakets.
 - [ ] Das wandernde Fußzeilen-Motiv positioniert sich korrekt proportional zur Seitenzahl.
 - [ ] `vtracer` vektorisiert S/W-Zeichnungen und zweifarbige Schwarz/Rot-Scans komplett offline in Rust ohne externe Binaries.
 - [ ] Erzeugte S/W-SVGs nutzen `currentColor` und bestehen den Dark-Mode-Test im EPUB-/HTML-Export.
+- [ ] Projekt-Schriftarten für Überschriften (`heading_font`) und Fließtext (`body_font`) lassen sich getrennt in `projekt.toml` wählen (System-, eingebettete und `<projekt>/fonts/`-Schriften) und wirken direkt in `universal.typ`.
 
 ## Explizite Nicht-Ziele für Spec 023
 - Keine Vektorisierung von Fotos (UI weist bei fotorealistischen Bildern dezent auf WebP/JPG hin).

@@ -71,7 +71,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **023** | [`023_setzkasten_vektor_werkstatt.md`](specs/023_setzkasten_vektor_werkstatt.md) | Deklarative Stil-Pakete („Der Setzkasten“) & Rust-Vektor-Werkstatt (`vtracer`) |
+| **023** | [`023_setzkasten_vektor_werkstatt.md`](specs/023_setzkasten_vektor_werkstatt.md) | Deklarative Stil-Pakete („Der Setzkasten“), Projekt-Fontauswahl (Überschriften/Fließtext) & Rust-Vektor-Werkstatt (`vtracer`) |
 | **024** | [`024_marginalien_historischer_satz.md`](specs/024_marginalien_historischer_satz.md) | Tufte-Marginalien, Sidenotes, Zeitstrahl, Randglossar & Historischer Satz |
 | **025** | [`025_wissenschaft_fachsatz.md`](specs/025_wissenschaft_fachsatz.md) | 4 optionale Fachsatz-Module (Geisteswiss., MINT/Bio, Kunst/Archäologie, Musik/`abcjs`) |
 
