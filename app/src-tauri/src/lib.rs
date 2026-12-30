@@ -2,6 +2,7 @@ mod commands;
 mod dictation_state;
 mod paths;
 mod protocol;
+mod text_core_state;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,6 +16,7 @@ pub fn run() {
         .manage(commands::SplashState::default())
         .manage(commands::LektoratState::default())
         .manage(dictation_state::SpeechCoordinator::new())
+        .manage(text_core_state::TextCoreCoordinator::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -187,6 +189,23 @@ pub fn run() {
             commands::dictation_unload_model,
             commands::dictation_transcribe_file,
             commands::dictation_cancel_file,
+            commands::get_text_core_settings,
+            commands::save_text_core_settings,
+            commands::text_core_status,
+            commands::text_core_unload,
+            commands::text_core_cancel,
+            commands::text_core_detect_languages,
+            commands::text_core_check_commas,
+            commands::text_core_check_confusables,
+            commands::text_core_extract_entities,
+            commands::text_core_extract_times,
+            commands::text_core_build_taxo_draft,
+            commands::text_core_note_echoes,
+            commands::text_core_find_duplicates,
+            commands::text_core_consistency_check,
+            commands::text_core_list_byom_models,
+            commands::text_core_open_llm_folder,
+            commands::text_core_run_workshop_task,
             commands::render_preview_svgs,
             commands::open_exported_pdf,
             commands::render_math_svg,

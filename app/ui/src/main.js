@@ -119,6 +119,7 @@ import {
   setPluginEnabled,
   setSplashStatus,
   spellcheckDocument,
+  textCoreCheckCommas,
   spellcheckSuggest,
   taxoBuildChapterContext,
   taxoDeleteCard,
@@ -185,6 +186,7 @@ import {
 import { setupPageGuides } from "./ui/pageGuides.js";
 import { setupDiffModal } from "./ui/diffModal.js";
 import { setupDictationDrawer } from "./ui/dictationDrawer.js";
+import { setupTextCoreDrawer } from "./ui/textCoreDrawer.js";
 import { setupImportAssistantModal } from "./ui/importAssistantModal.js";
 import { setupLetterPane } from "./ui/letterPane.js";
 import { setupLetterProfileModal } from "./ui/letterProfileModal.js";
@@ -330,6 +332,7 @@ let letterPane = null;
 let letterProfileModal = null;
 let recipeEditorModal = null;
 let dictationDrawer = null;
+let textCoreDrawer = null;
 let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
 let titlebar = null;
 let lockKeys = null;
@@ -3418,6 +3421,35 @@ async function init() {
   });
   dictationDrawer.init();
 
+  // Spec 021: KI-Werkstatt (text_core T0–T6, ProjektGedächtnis & BYOM)
+  textCoreDrawer = setupTextCoreDrawer({
+    getEditorView: () => editorView,
+    getProjectDir: getActiveProjectDir,
+    getChapterPath: () => state.filePath || "",
+    getProjectLang: () => state.project?.meta?.lang || "de",
+    openResourcesAi: () => resourcesModal?.open("ai"),
+    openTaxoDraft: (draft) => {
+      taxoEditorModal?.openDraft(draft, {
+        profile: taxoDrawer?.getProfile(),
+        cards: taxoDrawer?.getCards() || [],
+      });
+    },
+    addVocabWord: (scope, word) => lektoratDrawer?.addVocabWord(scope, word),
+    onJumpToFileLine: async (absPath, lineNo) => {
+      if (!absPath) return;
+      if (absPath !== state.filePath) {
+        await handleOpenSpecificFile(absPath, { checkDirty: true });
+      }
+      if (!editorView) return;
+      const targetLine = Math.max(1, Math.min(editorView.state.doc.lines, Number(lineNo) || 1));
+      const ln = editorView.state.doc.line(targetLine);
+      jumpToEditorPos(editorView, ln.from, ln.to, { focus: true });
+    },
+    openDrawerAiTab: () => drawers.open("dictation"),
+    notify: showToast,
+  });
+  textCoreDrawer.init();
+
   document.getElementById("editor-host")?.addEventListener("sm-open-doc-header", () => {
     drawers.open("export");
     setExportDrawerTab("export");
@@ -3690,6 +3722,7 @@ async function init() {
       saveLektoratSettings,
       listDictionaries,
       spellcheckDocument,
+  textCoreCheckCommas,
       spellcheckSuggest,
       getVocabulary,
       addVocabularyWord,
@@ -3698,6 +3731,7 @@ async function init() {
       analyzeStyle,
       analyzeMicrotypography,
       analyzeCommas,
+      textCoreCheckCommas,
       analyzeQuotes,
       previewProjectQuotes,
       convertProjectQuotes,
@@ -3733,6 +3767,8 @@ async function init() {
     onInsertInfobox: () => insertBlockSnippet('#infobox(titel: "Hinweis")[\n  \n]'),
     onImportSelectionToSources: () => bibAssistantModal?.open(),
     onOpenSources: () => drawers.open("sources"),
+    onCreateTaxoDraftFromSelection: () => textCoreDrawer?.createDraftFromSelection(),
+    onSendSelectionToAiWorkshop: () => textCoreDrawer?.openWorkshop(),
     notify: showToast,
   });
 

@@ -272,6 +272,7 @@ impl SpeechCoordinator {
         hotwords: Vec<String>,
         project_dir: Option<PathBuf>,
         quote_style: String,
+        polish_fn: Option<Arc<dyn Fn(&str) -> String + Send + Sync>>,
     ) -> Result<(), String> {
         if self
             .inner
@@ -375,10 +376,15 @@ impl SpeechCoordinator {
                                 match raw_res {
                                     Ok(raw_text) => {
                                         let cleaned = postprocess_transcript(&raw_text, &post_opts);
-                                        if !cleaned.is_empty() {
+                                        let final_text = if let Some(ref polish) = polish_fn {
+                                            polish(&cleaned)
+                                        } else {
+                                            cleaned
+                                        };
+                                        if !final_text.is_empty() {
                                             let _ = app.emit(
                                                 "dictation://chunk",
-                                                DictationChunkPayload { text: cleaned },
+                                                DictationChunkPayload { text: final_text },
                                             );
                                         }
                                         coordinator.set_status(&app, "Lauscht", None);
@@ -411,10 +417,15 @@ impl SpeechCoordinator {
                     };
                     if let Ok(raw_text) = raw_res {
                         let cleaned = postprocess_transcript(&raw_text, &post_opts);
-                        if !cleaned.is_empty() {
+                        let final_text = if let Some(ref polish) = polish_fn {
+                            polish(&cleaned)
+                        } else {
+                            cleaned
+                        };
+                        if !final_text.is_empty() {
                             let _ = app.emit(
                                 "dictation://chunk",
-                                DictationChunkPayload { text: cleaned },
+                                DictationChunkPayload { text: final_text },
                             );
                         }
                     }

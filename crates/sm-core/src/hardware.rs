@@ -183,11 +183,16 @@ pub fn recommend_for_hardware(hw: &HardwareProfile) -> HardwareRecommendations {
         } else {
             (
                 "CPU".to_string(),
-                "CPU-Backend hardwarekompatibel (kompakte 3B-Q4-Quantisierung geeignet).".to_string(),
+                "CPU-Backend hardwarekompatibel (ONNX INT8-Module T1–T5 laufen lokal ohne GPU; optionale eigene GGUF-Modelle über BYOM).".to_string(),
             )
         };
 
-    let recommended_text_core_ids = vec!["qwen25-3b-instruct-q4".to_string()];
+    let recommended_text_core_ids = vec![
+        "text-core-t1-punct".to_string(),
+        "text-core-t4-confusables".to_string(),
+        "text-core-t2-ner".to_string(),
+        "text-core-t5-embed".to_string(),
+    ];
     let enable_memory_coordinator = hw.vram_mb <= 8192 || hw.ram_mb <= 16384;
 
     HardwareRecommendations {

@@ -724,10 +724,21 @@ export function setupLektoratDrawer({
       jump.className = "lek-jump-btn";
       jump.textContent = h.message;
       jump.addEventListener("click", () => jumpToEditorPos(view, h.start, h.end, { focus: true }));
+      const headRight = document.createElement("span");
+      headRight.style.display = "inline-flex";
+      headRight.style.gap = "4px";
+      headRight.style.alignItems = "center";
+      if (h.source === "Ai") {
+        const aiBadge = document.createElement("span");
+        aiBadge.className = "tc-badge-ai";
+        aiBadge.textContent = "KI";
+        headRight.append(aiBadge);
+      }
       const loc = document.createElement("span");
       loc.className = "field-hint";
       loc.textContent = `Z. ${h.line}`;
-      head.append(jump, loc);
+      headRight.append(loc);
+      head.append(jump, headRight);
 
       const ctx = document.createElement("div");
       ctx.className = "lek-preview";
@@ -769,7 +780,12 @@ export function setupLektoratDrawer({
       return;
     }
     try {
-      lastCommaHints = await api.analyzeCommas(view.state.doc.toString());
+      const useAi = Boolean(document.getElementById("lek-comma-ai")?.checked);
+      if (useAi && api.textCoreCheckCommas) {
+        lastCommaHints = await api.textCoreCheckCommas(view.state.doc.toString(), true);
+      } else {
+        lastCommaHints = await api.analyzeCommas(view.state.doc.toString());
+      }
       renderCommaHints();
     } catch (err) {
       notify?.(`Komma-Prüfung fehlgeschlagen: ${err}`, true);

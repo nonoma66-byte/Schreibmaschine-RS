@@ -59,13 +59,13 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **018** | [`018_briefmaschine.md`](specs/018_briefmaschine.md) | Absender-Profile (`brief_profile.toml`), Briefkopf-Editor, `.dotx`/`.docx`-Extraktor |
 | **019** | [`019_cooklang_kochbuch.md`](specs/019_cooklang_kochbuch.md) | `crates/sm-cooklang`, `#rezept(...)`-Karte, `.cook`-Editor, `kochbuch.toml`, Zutaten-Register |
 | **020** | [`020_hardware_diktat_whisper.md`](specs/020_hardware_diktat_whisper.md) | `hardware.rs`, `sm-speech` (`SpeechEngine` + `parakeet-rs` INT8 ONNX), `audio-core::speech_prep`, Silero VAD, TurboBias-Hotwords, Audio-Import |
+| **021** | [`021_lokale_ki_text_core.md`](specs/021_lokale_ki_text_core.md) | `crates/text-core` (T0–T6, gemeinsame `ort`-Runtime), Async-Streaming, ProjektGedächtnis, Prosa-Typst-Schutzschild & BYOM (`.gguf`) |
 
-### Weg zur v1.0 (`021` – `022`)
+### Weg zur v1.0 (`022`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **021** | [`021_lokale_ki_text_core.md`](specs/021_lokale_ki_text_core.md) | **Aktiv:** `crates/text-core` (T0–T6, gemeinsame `ort`-Runtime), Async-Streaming, ProjektGedächtnis, Prosa-Typst-Schutzschild & BYOM (`.gguf`) |
-| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
+| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | **Aktiv:** Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
 
 ### Post-v1.0 (`023` – `026`)
 

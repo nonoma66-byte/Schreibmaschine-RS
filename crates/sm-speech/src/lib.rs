@@ -10,6 +10,8 @@ pub mod engine;
 pub mod postprocess;
 pub mod vad;
 
+pub use parakeet_rs::ort;
+
 pub use audio_file::{
     decode_audio_file_to_16k, format_timestamp_mmss, segment_audio_for_transcription,
     ALLOWED_AUDIO_EXTS,

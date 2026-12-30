@@ -273,13 +273,113 @@ archive = "none"
 size_bytes = 59707625
 
 [[resource]]
-id = "qwen25-3b-instruct-q4"
+id = "text-core-t1-punct"
 category = "text_core"
-name = "Qwen 2.5 3B Instruct (Q4_K_M)"
-version = "2.5"
-license = "Apache-2.0"
-url = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
-sha256 = "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
-target_subdir = "models/llm"
+name = "T1: Stummer Komma-Lektor (punctuate-all INT8 ONNX)"
+version = "1.0"
+license = "MIT"
+target_subdir = "models/text_core/t1_punct"
 archive = "none"
-size_bytes = 2104932768
+size_bytes = 295741888
+
+[[resource.files]]
+filename = "model_int8.onnx"
+url = "https://huggingface.co/onnx-community/punctuate-all-ONNX/resolve/main/onnx/model_int8.onnx"
+sha256 = "c73af2ff16e71cd198db85043eb687575bcefe6ee8281cb0db6b0969c6a258ec"
+size_bytes = 278658098
+
+[[resource.files]]
+filename = "tokenizer.json"
+url = "https://huggingface.co/onnx-community/punctuate-all-ONNX/resolve/main/tokenizer.json"
+sha256 = "8373f9cd3d27591e1924426bcc1c8799bc5a9affc4fc857982c5d66668dd1f41"
+size_bytes = 17082832
+
+[[resource.files]]
+filename = "config.json"
+url = "https://huggingface.co/onnx-community/punctuate-all-ONNX/resolve/main/config.json"
+sha256 = "2851948bddcee3cfe434bb803835f597f5574084d4555a709e62b2343ab80851"
+size_bytes = 958
+
+[[resource]]
+id = "text-core-t4-confusables"
+category = "text_core"
+name = "T4: Verwechslungs-Radar (DistilBERT-DE INT8 ONNX)"
+version = "1.0"
+license = "Apache-2.0"
+target_subdir = "models/text_core/t4_confusables"
+archive = "none"
+size_bytes = 92540457
+
+[[resource.files]]
+filename = "model_int8.onnx"
+url = "https://huggingface.co/onnx-community/distilbert-base-german-cased-ONNX/resolve/main/onnx/model_int8.onnx"
+sha256 = "bb511fd3c1f0b71ba590268914bec888bb8997a773c6e025b716d313e24d99d1"
+size_bytes = 91810875
+
+[[resource.files]]
+filename = "tokenizer.json"
+url = "https://huggingface.co/onnx-community/distilbert-base-german-cased-ONNX/resolve/main/tokenizer.json"
+sha256 = "45253db94c657c7b89880de2c8872e10cd0561577e9393e1f5f4df27b0165087"
+size_bytes = 729060
+
+[[resource.files]]
+filename = "config.json"
+url = "https://huggingface.co/onnx-community/distilbert-base-german-cased-ONNX/resolve/main/config.json"
+sha256 = "d0de694b9b67ff3033bdef28ed81f1038354da30cc1245176c0ae5b86b291299"
+size_bytes = 522
+
+[[resource]]
+id = "text-core-t2-ner"
+category = "text_core"
+name = "T2: Begriffs-, Orts- & Namen-Radar (GLiNER Multi INT8 ONNX)"
+version = "2.1"
+license = "Apache-2.0"
+target_subdir = "models/text_core/t2_ner"
+archive = "none"
+size_bytes = 365453603
+
+[[resource.files]]
+filename = "model_int8.onnx"
+url = "https://huggingface.co/onnx-community/gliner_multi-v2.1/resolve/main/onnx/model_int8.onnx"
+sha256 = "995058c82c5f570601dd8a0ba74ee60a392f764268bc5f628455e44dd3b476ec"
+size_bytes = 349120924
+
+[[resource.files]]
+filename = "tokenizer.json"
+url = "https://huggingface.co/onnx-community/gliner_multi-v2.1/resolve/main/tokenizer.json"
+sha256 = "914bd3c8fb7b525af9e23b60d0ec7b1248ddb2b99014efd9c02ebeb022f8cab7"
+size_bytes = 16331948
+
+[[resource.files]]
+filename = "gliner_config.json"
+url = "https://huggingface.co/onnx-community/gliner_multi-v2.1/resolve/main/gliner_config.json"
+sha256 = "1ef59c57fe6816a155697a5670ca8d0faf0babe13f199a2c2b5b65113399ed72"
+size_bytes = 731
+
+[[resource]]
+id = "text-core-t5-embed"
+category = "text_core"
+name = "T5+: ProjektGedächtnis Semantik (MiniLM-L12 INT8 ONNX)"
+version = "2.0"
+license = "Apache-2.0"
+target_subdir = "models/text_core/t5_embed"
+archive = "none"
+size_bytes = 135132919
+
+[[resource.files]]
+filename = "model_int8.onnx"
+url = "https://huggingface.co/onnx-community/paraphrase-multilingual-MiniLM-L12-v2-ONNX/resolve/main/onnx/model_int8.onnx"
+sha256 = "0029fce9c82365d8a2bf20e03a476e84785a872d8d423c8bac0fd0f350df88dc"
+size_bytes = 118049319
+
+[[resource.files]]
+filename = "tokenizer.json"
+url = "https://huggingface.co/onnx-community/paraphrase-multilingual-MiniLM-L12-v2-ONNX/resolve/main/tokenizer.json"
+sha256 = "cad551d5600a84242d0973327029452a1e3672ba6313c2a3c3d69c4310e12719"
+size_bytes = 17082987
+
+[[resource.files]]
+filename = "config.json"
+url = "https://huggingface.co/onnx-community/paraphrase-multilingual-MiniLM-L12-v2-ONNX/resolve/main/config.json"
+sha256 = "376a54b28d37e8502389a87d6c8ff59247fc361cd8d980a47b36b6cae876de5e"
+size_bytes = 613

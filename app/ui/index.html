@@ -170,9 +170,9 @@
         type="button"
         aria-controls="drawer-dictation"
         aria-expanded="false"
-        title="Diktat (CPU-First Parakeet TDT v3 & Audio-Import)"
+        title="Diktat & KI-Werkstatt (Parakeet TDT v3, text_core T0–T6 & BYOM)"
       >
-        Diktat
+        Diktat &amp; KI
       </button>
       <button
         id="tab-plugins"
@@ -1097,6 +1097,7 @@
         <div class="action-grid">
           <button id="lek-btn-comma-scan" class="btn sm-btn" type="button">Kommas prüfen</button>
           <label class="check-row" style="margin: 0;"><input id="lek-comma-dots" type="checkbox" checked /><span>Punkte</span></label>
+          <label class="check-row" style="margin: 0;" title="Optional T1-ONNX (text_core, Quelle: ki) hinzuziehen"><input id="lek-comma-ai" type="checkbox" /><span>KI (T1)</span></label>
         </div>
         <ul id="lek-comma-list" class="lek-list"></ul>
       </section>
@@ -1337,15 +1338,15 @@
       </section>
     </aside>
 
-    <!-- Rechter Overlay-Drawer: Offline-Diktat (Spec 020: Parakeet TDT v3 & SpeechEngine) -->
+    <!-- Rechter Overlay-Drawer: Offline-Diktat & KI-Werkstatt (Spec 020 & 021) -->
     <aside
       id="drawer-dictation"
       class="drawer sm-drawer drawer-right"
-      aria-label="Offline-Diktat"
+      aria-label="Diktat und KI-Werkstatt"
       aria-hidden="true"
     >
       <div class="drawer-header">
-        <h2 class="drawer-title">Diktat</h2>
+        <h2 class="drawer-title">Diktat &amp; KI</h2>
         <button
           id="pin-dictation"
           class="pin-btn"
@@ -1357,6 +1358,12 @@
         </button>
       </div>
 
+      <div class="ws-tabs" role="tablist" aria-label="Diktat und KI-Werkstatt">
+        <button id="dik-main-tab-speech" class="ws-tab is-active" type="button" role="tab" aria-selected="true">Diktat</button>
+        <button id="dik-main-tab-ai" class="ws-tab" type="button" role="tab" aria-selected="false">KI-Werkstatt</button>
+      </div>
+
+      <div id="dik-pane-speech">
       <section class="drawer-section">
         <div class="dik-status-row">
           <span id="dik-status" class="dik-status-badge">Bereit</span>
@@ -1418,6 +1425,10 @@
           <input id="dik-commands" type="checkbox" checked />
           <span>Diktier-Kommandos (Absatz, Zitat…)</span>
         </label>
+        <label class="check-row">
+          <input id="tc-polish-dictation" type="checkbox" />
+          <span>Kommas mit T1 nachpolieren (ohne Wortänderung)</span>
+        </label>
       </section>
 
       <section class="drawer-section">
@@ -1450,6 +1461,108 @@
           </div>
         </div>
       </section>
+      </div>
+
+      <!-- Spec 021: KI-Werkstatt (text_core T0–T6, ProjektGedächtnis & BYOM) -->
+      <div id="dik-pane-ai" hidden>
+        <section class="drawer-section">
+          <div class="dik-status-row">
+            <span id="tc-status" class="dik-status-badge">Bereit</span>
+            <div style="display: flex; gap: 4px;">
+              <button id="tc-btn-unload" class="sm-card-btn" type="button" title="Aktive ONNX-Modelle entladen & Arbeitsspeicher freigeben">RAM frei</button>
+              <button id="tc-btn-models" class="sm-card-btn" type="button" title="Kleinmodelle im Ressourcen-Manager verwalten">Modelle…</button>
+            </div>
+          </div>
+          <p class="field-hint" style="margin: 4px 0 0;">Der Autor schreibt, die Technik prüft und ordnet. Kein stilles Überschreiben.</p>
+        </section>
+
+        <div class="tc-subtabs" role="tablist" aria-label="KI-Werkstatt Module">
+          <button class="tc-subtab is-active" type="button" data-tc-tab="check">Prüfen</button>
+          <button class="tc-subtab" type="button" data-tc-tab="order">Ordnen</button>
+          <button class="tc-subtab" type="button" data-tc-tab="memory">Gedächtnis</button>
+          <button class="tc-subtab" type="button" data-tc-tab="workshop">Werkstatt</button>
+        </div>
+
+        <!-- Prüfen: T6 (Sprache), T1 (Komma), T4 (Verwechslungen) -->
+        <div id="tc-pane-check" class="tc-pane">
+          <section class="drawer-section">
+            <div class="tc-action-grid">
+              <button id="tc-btn-lang" class="btn sm-btn" type="button">Sprachen (T6)</button>
+              <button id="tc-btn-punct" class="btn sm-btn" type="button">Kommas (T1)</button>
+              <button id="tc-btn-confusables" class="btn sm-btn btn-full" type="button">Verwechslungs-Radar (T4)</button>
+            </div>
+            <div id="tc-check-meta" class="field-hint" style="margin: 6px 0 4px;"></div>
+            <ul id="tc-check-list" class="lek-list"></ul>
+          </section>
+        </div>
+
+        <!-- Ordnen: T2 (Namen/Orte/Begriffe) & T3 (Zeit/Epochen) -->
+        <div id="tc-pane-order" class="tc-pane" hidden>
+          <section class="drawer-section">
+            <div class="tc-action-grid">
+              <button id="tc-btn-entities" class="btn sm-btn" type="button">Begriffe &amp; Namen (T2)</button>
+              <button id="tc-btn-times" class="btn sm-btn" type="button">Zeit &amp; Epochen (T3)</button>
+            </div>
+            <div id="tc-order-meta" class="field-hint" style="margin: 6px 0 4px;"></div>
+            <ul id="tc-order-list" class="lek-list"></ul>
+          </section>
+        </div>
+
+        <!-- Gedächtnis: T5 (Notiz-Echo, Doppelungen, Konsistenz) -->
+        <div id="tc-pane-memory" class="tc-pane" hidden>
+          <section class="drawer-section">
+            <div class="tc-action-grid">
+              <button id="tc-btn-echoes" class="btn sm-btn" type="button">Notiz-Echo (T5)</button>
+              <button id="tc-btn-duplicates" class="btn sm-btn" type="button">Doppelungen (T5)</button>
+              <button id="tc-btn-consistency" class="btn sm-btn btn-full" type="button">Konsistenz-Check (TaxoLang)</button>
+            </div>
+            <div id="tc-memory-meta" class="field-hint" style="margin: 6px 0 4px;"></div>
+            <ul id="tc-memory-list" class="lek-list"></ul>
+          </section>
+        </div>
+
+        <!-- Werkstatt: Aufgaben statt Prompt-Raten + Streaming + explizite Übernahme -->
+        <div id="tc-pane-workshop" class="tc-pane" hidden>
+          <section class="drawer-section">
+            <label class="field-label" for="tc-task-select">Aufgabe</label>
+            <select id="tc-task-select" class="field-control">
+              <option value="style_feedback">Stil- &amp; Lesbarkeits-Feedback</option>
+              <option value="abstract">Abstract / Zusammenfassung</option>
+              <option value="consistency_check">Konsistenz-Check (ProjektGedächtnis)</option>
+              <option value="smooth_paragraph">Absatz glätten / straffen (BYOM)</option>
+              <option value="free_question">Freie Rückfrage zum Abschnitt (BYOM)</option>
+            </select>
+            <input id="tc-question-input" class="field-control" type="text" placeholder="Optional: Rückfrage zum markierten Abschnitt…" style="margin-top: 6px;" hidden />
+            <div class="action-grid" style="margin-top: 6px;">
+              <button id="tc-btn-run-task" class="btn btn-primary sm-btn" type="button">Ausführen</button>
+              <button id="tc-btn-stop-task" class="btn sm-btn" type="button" disabled title="Abbrechen (Esc)">Stopp</button>
+            </div>
+            <div id="tc-stream-box" class="tc-stream-box" hidden>
+              <pre id="tc-stream-output" class="tc-stream-output"></pre>
+              <div class="lek-item-actions" style="margin-top: 6px;">
+                <button id="tc-btn-apply-sub" class="sm-card-btn" type="button" title="Als #sub[alt][neu] zur Prüfung einfügen">Als #sub</button>
+                <button id="tc-btn-apply-notiz" class="sm-card-btn" type="button" title="Als #notiz(prio: &quot;info&quot;)[...] einfügen">Als #notiz</button>
+                <button id="tc-btn-copy" class="sm-card-btn" type="button">Kopieren</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- BYOM: Optionale Eigen-Ablage für .gguf-Dateien (ohne eingebauten Download) -->
+        <section class="drawer-section">
+          <details id="tc-byom-details" class="tc-byom-details">
+            <summary class="tc-byom-summary">Eigene Sprachmodelle (optional)</summary>
+            <p class="field-hint" style="margin: 6px 0;">
+              Unterstütztes Format: <strong>GGUF</strong> (z.&nbsp;B. Q4_K_M / Q5_K_M, 1B–8B Parameter, ChatML/Gemma/Llama-Prompt-Format). Lege beliebige <code>.gguf</code>-Dateien einfach in den Modell-Ordner.
+            </p>
+            <div class="action-grid">
+              <button id="tc-btn-open-llm-dir" class="btn sm-btn" type="button">Modell-Ordner öffnen</button>
+              <button id="tc-btn-refresh-llm" class="btn sm-btn" type="button">Aktualisieren</button>
+            </div>
+            <div id="tc-byom-list" class="tc-byom-list"></div>
+          </details>
+        </section>
+      </div>
     </aside>
 
     <!-- Schwebende Mini-Kapsel im Fokus-Modus (F8) bei laufendem Diktat (Spec 020) -->

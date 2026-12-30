@@ -860,3 +860,75 @@ export async function pickAudioTranscribeFile() {
   });
   return typeof selected === "string" ? selected : null;
 }
+
+// =============================================================================
+// Spec 021: Lokale KI (text_core T0–T6), ProjektGedächtnis & BYOM (.gguf)
+// =============================================================================
+
+export async function getTextCoreSettings() {
+  return invoke("get_text_core_settings");
+}
+
+export async function saveTextCoreSettings(settings) {
+  return invoke("save_text_core_settings", { settings });
+}
+
+export async function textCoreStatus() {
+  return invoke("text_core_status");
+}
+
+export async function textCoreUnload() {
+  return invoke("text_core_unload");
+}
+
+export async function textCoreCancel() {
+  return invoke("text_core_cancel");
+}
+
+export async function textCoreDetectLanguages(text, defaultLang = "de") {
+  return invoke("text_core_detect_languages", { text, defaultLang });
+}
+
+export async function textCoreCheckCommas(text, includeAi = true) {
+  return invoke("text_core_check_commas", { text, includeAi });
+}
+
+export async function textCoreCheckConfusables(text) {
+  return invoke("text_core_check_confusables", { text });
+}
+
+export async function textCoreExtractEntities(text, projectDir = null, labels = null) {
+  return invoke("text_core_extract_entities", { text, projectDir, labels });
+}
+
+export async function textCoreExtractTimes(text) {
+  return invoke("text_core_extract_times", { text });
+}
+
+export async function textCoreBuildTaxoDraft(projectDir, source) {
+  return invoke("text_core_build_taxo_draft", { projectDir, source });
+}
+
+export async function textCoreNoteEchoes(projectDir, queryText, limit = 8) {
+  return invoke("text_core_note_echoes", { projectDir, queryText, limit });
+}
+
+export async function textCoreFindDuplicates(projectDir, minScore = 0.55, limit = 15) {
+  return invoke("text_core_find_duplicates", { projectDir, minScore, limit });
+}
+
+export async function textCoreConsistencyCheck(projectDir, chapterPath, content) {
+  return invoke("text_core_consistency_check", { projectDir, chapterPath, content });
+}
+
+export async function textCoreListByomModels() {
+  return invoke("text_core_list_byom_models");
+}
+
+export async function textCoreOpenLlmFolder() {
+  return invoke("text_core_open_llm_folder");
+}
+
+export async function textCoreRunWorkshopTask({ requestId, request, projectDir = null, chapterPath = null }) {
+  return invoke("text_core_run_workshop_task", { requestId, request, projectDir, chapterPath });
+}

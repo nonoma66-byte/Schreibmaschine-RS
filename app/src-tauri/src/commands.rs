@@ -4074,6 +4074,7 @@ pub fn dictation_start(
     app: tauri::AppHandle,
     audio: tauri::State<'_, AudioEngine>,
     speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
     request: crate::dictation_state::DictationStartRequest,
 ) -> Result<(), String> {
     let data_dir = resolve_data_dir(&app)?;
@@ -4081,6 +4082,12 @@ pub fn dictation_start(
     let diktat = request.settings.unwrap_or_else(|| app_settings.diktat.clone());
     app_settings.diktat = diktat.clone();
     let _ = save_settings(&data_dir.path, &app_settings);
+
+    // RAM-Schutz-Koordination mit text_core (Spec 021)
+    let tc_settings = app_settings.text_core.clone();
+    if tc_settings.coordinate_with_dictation {
+        text_core.unload_all();
+    }
 
     let proj_path = request
         .project_dir
@@ -4097,6 +4104,17 @@ pub fn dictation_start(
         .quote_style
         .unwrap_or_else(|| "de-standard".to_string());
 
+    let polish_fn: Option<std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>> =
+        if tc_settings.t1_polish_dictation {
+            let tc = text_core.inner().clone();
+            let dd = data_dir.path.clone();
+            Some(std::sync::Arc::new(move |raw: &str| {
+                tc.polish_dictation_if_enabled(&dd, &tc_settings, raw)
+            }))
+        } else {
+            None
+        };
+
     speech.start_live(
         app,
         audio.inner().clone(),
@@ -4105,6 +4123,7 @@ pub fn dictation_start(
         hotwords,
         proj_path,
         quote_style,
+        polish_fn,
     )
 }
 
@@ -4134,10 +4153,14 @@ pub fn dictation_unload_model(
 pub async fn dictation_transcribe_file(
     app: tauri::AppHandle,
     speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
     request: crate::dictation_state::DictationFileRequest,
 ) -> Result<crate::dictation_state::DictationFileResult, String> {
     let data_dir = resolve_data_dir(&app)?;
     let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    if app_settings.text_core.coordinate_with_dictation {
+        text_core.unload_all();
+    }
     let diktat = request.settings.clone().unwrap_or(app_settings.diktat);
     let proj_path = request
         .project_dir
@@ -4164,4 +4187,324 @@ pub fn dictation_cancel_file(
     speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
 ) {
     speech.cancel_file();
+}
+
+// =============================================================================
+// Spec 021: Lokale KI (text_core T0–T6), ProjektGedächtnis & BYOM (.gguf)
+// =============================================================================
+
+#[tauri::command]
+pub fn get_text_core_settings(app: tauri::AppHandle) -> Result<sm_core::TextCoreSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.text_core)
+}
+
+#[tauri::command]
+pub fn save_text_core_settings(
+    app: tauri::AppHandle,
+    settings: sm_core::TextCoreSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    app_settings.text_core = settings;
+    save_settings(&data_dir.path, &app_settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn text_core_status(
+    app: tauri::AppHandle,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+) -> Result<text_core::TextCoreStatusReport, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    Ok(text_core.status(&data_dir.path))
+}
+
+#[tauri::command]
+pub fn text_core_unload(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+) -> usize {
+    text_core.unload_all()
+}
+
+#[tauri::command]
+pub fn text_core_cancel(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+) {
+    text_core.cancel();
+}
+
+#[tauri::command]
+pub async fn text_core_detect_languages(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    text: String,
+    default_lang: Option<String>,
+) -> Result<Vec<text_core::LanguageHit>, String> {
+    let tc = text_core.inner().clone();
+    let lang = default_lang.unwrap_or_else(|| "de".to_string());
+    tauri::async_runtime::spawn_blocking(move || Ok(tc.detect_languages(&text, &lang)))
+        .await
+        .map_err(|e| format!("Spracherkennung abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_check_commas(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    text: String,
+    include_ai: bool,
+) -> Result<Vec<CommaHint>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        tc.check_commas(&app, &data_dir.path, &sp, &app_settings.text_core, &text, include_ai)
+    })
+    .await
+    .map_err(|e| format!("KI-Kommaprüfung abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_check_confusables(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    text: String,
+) -> Result<Vec<text_core::ConfusableHit>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        tc.check_confusables(&app, &data_dir.path, &sp, &app_settings.text_core, &text)
+    })
+    .await
+    .map_err(|e| format!("Verwechslungs-Radar abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_extract_entities(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    text: String,
+    project_dir: Option<String>,
+    labels: Option<Vec<String>>,
+) -> Result<Vec<text_core::EntityHit>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    let proj_opt = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let label_vec = labels.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        tc.extract_entities(
+            &app,
+            &data_dir.path,
+            &sp,
+            &app_settings.text_core,
+            proj_opt.as_deref(),
+            &text,
+            &label_vec,
+        )
+    })
+    .await
+    .map_err(|e| format!("Begriffs-Radar abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_extract_times(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    text: String,
+) -> Result<Vec<text_core::TimeHit>, String> {
+    let tc = text_core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || Ok(tc.extract_times(&text)))
+        .await
+        .map_err(|e| format!("Zeit-Finder abgebrochen: {e}"))?
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TaxoDraftSource {
+    Entity { hit: text_core::EntityHit },
+    Time { hit: text_core::TimeHit, chapter_name: Option<String> },
+    Selection { text: String, context: Option<String> },
+}
+
+#[tauri::command]
+pub fn text_core_build_taxo_draft(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    project_dir: Option<String>,
+    source: TaxoDraftSource,
+) -> sm_core::TaxoDraft {
+    let proj_opt = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    match source {
+        TaxoDraftSource::Entity { hit } => {
+            text_core.build_taxo_draft_from_entity(proj_opt.as_deref(), &hit)
+        }
+        TaxoDraftSource::Time { hit, chapter_name } => text_core.build_taxo_draft_from_time(
+            proj_opt.as_deref(),
+            &hit,
+            chapter_name.as_deref().unwrap_or(""),
+        ),
+        TaxoDraftSource::Selection { text, context } => {
+            let trimmed = text.trim();
+            let entities = text_core.extract_times(trimmed);
+            if let Some(th) = entities.first() {
+                text_core.build_taxo_draft_from_time(proj_opt.as_deref(), th, "")
+            } else {
+                let fake_entity = text_core::EntityHit {
+                    from_utf16: 0,
+                    to_utf16: trimmed.encode_utf16().count(),
+                    line: 1,
+                    text: trimmed.to_string(),
+                    label: "Begriff".to_string(),
+                    score: 1.0,
+                    context: context.unwrap_or_else(|| trimmed.to_string()),
+                    in_taxo: false,
+                    in_vocab: false,
+                    source: "selection".to_string(),
+                };
+                text_core.build_taxo_draft_from_entity(proj_opt.as_deref(), &fake_entity)
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn text_core_note_echoes(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    project_dir: String,
+    query_text: String,
+    limit: Option<usize>,
+) -> Result<Vec<text_core::NoteEchoHit>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    let proj = PathBuf::from(project_dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(tc.note_echoes(
+            &app,
+            &data_dir.path,
+            &sp,
+            &app_settings.text_core,
+            &proj,
+            &query_text,
+            limit.unwrap_or(8),
+        ))
+    })
+    .await
+    .map_err(|e| format!("Notiz-Echo abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_find_duplicates(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    project_dir: String,
+    min_score: Option<f64>,
+    limit: Option<usize>,
+) -> Result<Vec<text_core::DuplicateHit>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    let proj = PathBuf::from(project_dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(tc.find_duplicates(
+            &app,
+            &data_dir.path,
+            &sp,
+            &app_settings.text_core,
+            &proj,
+            min_score.unwrap_or(0.55),
+            limit.unwrap_or(15),
+        ))
+    })
+    .await
+    .map_err(|e| format!("Doppelungs-Radar abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub async fn text_core_consistency_check(
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    project_dir: String,
+    chapter_path: Option<String>,
+    content: String,
+) -> Result<text_core::ConsistencyReport, String> {
+    let tc = text_core.inner().clone();
+    let proj = PathBuf::from(project_dir);
+    let ch = chapter_path.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || Ok(tc.consistency_check(&proj, &ch, &content)))
+        .await
+        .map_err(|e| format!("Konsistenz-Check abgebrochen: {e}"))?
+}
+
+#[tauri::command]
+pub fn text_core_list_byom_models(
+    app: tauri::AppHandle,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+) -> Result<Vec<text_core::ByomModelInfo>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    Ok(text_core.list_byom_models(&data_dir.path))
+}
+
+#[tauri::command]
+pub fn text_core_open_llm_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let llm_dir = text_core::llm_models_dir(&data_dir.path);
+    std::fs::create_dir_all(&llm_dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(llm_dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| format!("Modell-Ordner konnte nicht geöffnet werden: {e}"))
+}
+
+#[tauri::command]
+pub async fn text_core_run_workshop_task(
+    app: tauri::AppHandle,
+    speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
+    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
+    request_id: String,
+    request: text_core::LlmRequest,
+    project_dir: Option<String>,
+    chapter_path: Option<String>,
+) -> Result<String, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    let tc = text_core.inner().clone();
+    let sp = speech.inner().clone();
+    let proj_opt = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let ch = chapter_path.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        tc.run_workshop_task(
+            &app,
+            &data_dir.path,
+            &sp,
+            &app_settings.text_core,
+            proj_opt.as_deref(),
+            &ch,
+            request,
+            request_id,
+        )
+    })
+    .await
+    .map_err(|e| format!("KI-Werkstatt abgebrochen: {e}"))?
 }

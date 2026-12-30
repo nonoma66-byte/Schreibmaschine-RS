@@ -1,6 +1,6 @@
 # Spec 021: Lokale KI (`text_core`, T0–T6), ProjektGedächtnis & Bring-Your-Own-Model
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen  
 **Baut auf:** Spec 006 (`prosa_lexer.rs`), Spec 010 (Ressourcen-Downloader), Spec 011 (Korrekturmarkierungen), Spec 012 (Komma-Weiche), Spec 014 (TaxoLang-Hooks), Spec 020 (`hardware.rs` & `SpeechEngine` / `parakeet-rs`)  
 **Leitprinzip:** **Der Autor schreibt, die Technik prüft und ordnet.**  
 **Ziel:** Statt eines schweren, generativen 4B-LLMs als Pflicht-Download wird das bewährte, rein deterministische **`text_core`-Baukastensystem (T0–T6)** aus SchreibmaschinePY (Spec 022) direkt als natives Rust-Crate (`crates/text-core`) in den Workspace von **Schreibmaschine RS** portiert — komplett ohne PyO3 und ohne Sidecar-Prozess. Ergänzt wird es durch echtes Async-Streaming, das Scharfschalten der vorbereiteten Schnittstellen (T2/T3-Zettelentwürfe, T5-ProjektGedächtnis, KI-Kommaregeln, Prosa-Typst-Lektorat) sowie eine optionale **Bring-Your-Own-Model (BYOM)**-Eigenablage für nutzereigene `.gguf`-Dateien.

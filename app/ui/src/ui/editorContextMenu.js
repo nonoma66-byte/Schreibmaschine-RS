@@ -54,6 +54,8 @@ export function setupEditorContextMenu({
   onInsertInfobox,
   onImportSelectionToSources,
   onOpenSources,
+  onCreateTaxoDraftFromSelection,
+  onSendSelectionToAiWorkshop,
   notify,
 }) {
   let menuEl = null;
@@ -256,6 +258,12 @@ export function setupEditorContextMenu({
       }
       if (onImportSelectionToSources && !main.empty) {
         addItem(menu, "In Quellen-Werkstatt einlesen", () => onImportSelectionToSources(), { hint: "BibTeX" });
+      }
+      if (onCreateTaxoDraftFromSelection && !main.empty) {
+        addItem(menu, "Taxo-Zettelentwurf aus Auswahl (KI)…", () => onCreateTaxoDraftFromSelection(), { hint: "T2/T3" });
+      }
+      if (onSendSelectionToAiWorkshop && !main.empty) {
+        addItem(menu, "In KI-Werkstatt prüfen…", () => onSendSelectionToAiWorkshop(), { hint: "text_core" });
       }
       if (onOpenSources) {
         addItem(menu, "Quellen-Werkstatt öffnen", () => onOpenSources(), { hint: "literatur.bib" });

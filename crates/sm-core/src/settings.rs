@@ -346,6 +346,58 @@ impl Default for DictationSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextCoreSettings {
+    pub t6_enabled: bool,
+    pub t1_enabled: bool,
+    pub t4_enabled: bool,
+    pub t2_enabled: bool,
+    pub t3_enabled: bool,
+    pub t5_enabled: bool,
+    pub t1_polish_dictation: bool,
+    pub t1_min_confidence: f64,
+    pub t4_min_confidence: f64,
+    pub t4_min_margin: f64,
+    pub t2_labels: Vec<String>,
+    pub t2_threshold: f64,
+    pub t5_use_onnx: bool,
+    pub auto_unload_secs: u64,
+    pub coordinate_with_dictation: bool,
+    pub byom_selected_model: String,
+    pub byom_temperature: f32,
+}
+
+impl Default for TextCoreSettings {
+    fn default() -> Self {
+        Self {
+            t6_enabled: true,
+            t1_enabled: true,
+            t4_enabled: true,
+            t2_enabled: true,
+            t3_enabled: true,
+            t5_enabled: true,
+            t1_polish_dictation: false,
+            t1_min_confidence: 0.78,
+            t4_min_confidence: 0.82,
+            t4_min_margin: 0.45,
+            t2_labels: vec![
+                "Person".to_string(),
+                "Ort".to_string(),
+                "Fachterminus".to_string(),
+                "Institution".to_string(),
+                "Historisches Ereignis".to_string(),
+            ],
+            t2_threshold: 0.45,
+            t5_use_onnx: true,
+            auto_unload_secs: 600,
+            coordinate_with_dictation: true,
+            byom_selected_model: String::new(),
+            byom_temperature: 0.05,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -359,6 +411,7 @@ pub struct AppSettings {
     pub lektorat: LektoratSettings,
     pub tools: ToolsSettings,
     pub diktat: DictationSettings,
+    pub text_core: TextCoreSettings,
 }
 
 impl Default for AppSettings {
@@ -374,6 +427,7 @@ impl Default for AppSettings {
             lektorat: LektoratSettings::default(),
             tools: ToolsSettings::default(),
             diktat: DictationSettings::default(),
+            text_core: TextCoreSettings::default(),
         }
     }
 }

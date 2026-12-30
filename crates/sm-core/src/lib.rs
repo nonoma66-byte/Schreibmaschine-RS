@@ -171,8 +171,8 @@ pub use settings::{
     build_lookup_url, load_settings, push_recent_item, read_plugin_config, save_settings,
     validate_id, write_plugin_config, AppSettings, AtmosphereSettings, DictationSettings,
     EditorSettings, LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot,
-    RulerButtonsSettings, RulerSettings, ThemeSettings, ToolsSettings, UiSettings,
-    PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    RulerButtonsSettings, RulerSettings, TextCoreSettings, ThemeSettings, ToolsSettings,
+    UiSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,
