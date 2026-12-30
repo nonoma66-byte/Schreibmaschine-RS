@@ -33,6 +33,20 @@ pub struct ProjectLayoutOverrides {
     pub chapter_start: Option<String>,
     pub columns: Option<u8>,
     pub column_gutter: Option<String>,
+    // Spec 022: Hinweisblöcke 2.0 Defaults
+    pub infobox_stil: Option<String>,
+    pub infobox_radius: Option<String>,
+    pub infobox_sw: Option<bool>,
+    // Spec 022: Kochbuch-Werkstatt 1.1 Defaults
+    pub rezept_layout: Option<String>,
+    pub rezept_spalte: Option<String>,
+    pub rezept_akzent: Option<String>,
+    pub rezept_sw: Option<bool>,
+    pub rezept_bild_pos: Option<String>,
+    pub rezept_zeiten: Option<bool>,
+    pub rezept_geschirr: Option<bool>,
+    pub rezept_tags: Option<bool>,
+    pub rezept_hervorhebung: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

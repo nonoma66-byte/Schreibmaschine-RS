@@ -1195,7 +1195,140 @@
   }
 }
 
-#let csv-tabelle(pfad, titel: none, trenner: ";", spalten: "auto") = {
+#let _sm_table_align_token(tok) = {
+  let raw = str(tok)
+  if raw == "center" or raw == "mitte" or raw == "c" {
+    center
+  } else if raw == "right" or raw == "rechts" or raw == "r" {
+    right
+  } else {
+    left
+  }
+}
+
+#let _sm_table_align(spec, idx) = {
+  if spec == none {
+    left
+  } else if type(spec) == array {
+    if spec.len() == 0 {
+      left
+    } else {
+      let raw = if idx < spec.len() { spec.at(idx) } else { spec.last() }
+      _sm_table_align_token(raw)
+    }
+  } else {
+    let raw = str(spec)
+    let is_compact = raw.len() > 1 and raw.clusters().all(ch => ch == "l" or ch == "c" or ch == "r")
+    if is_compact {
+      let chars = raw.clusters()
+      _sm_table_align_token(chars.at(calc.min(idx, chars.len() - 1)))
+    } else {
+      _sm_table_align_token(raw)
+    }
+  }
+}
+
+#let _sm_table_stroke(stil, col_count) = {
+  if stil == "gitter" {
+    0.5pt + luma(165)
+  } else if stil == "aussen" {
+    (x, y) => (
+      left: if x == 0 { 0.8pt + luma(90) } else { none },
+      right: if x == col_count - 1 { 0.8pt + luma(90) } else { none },
+      top: if y == 0 { 0.8pt + luma(90) } else if y == 1 { 0.5pt + luma(150) } else { none },
+      bottom: 0.5pt + luma(190),
+    )
+  } else if stil == "minimal" {
+    (x, y) => (
+      top: none,
+      bottom: if y == 0 { 0.7pt + luma(120) } else { 0.35pt + luma(220) },
+      left: none,
+      right: none,
+    )
+  } else {
+    // booktabs (Standard)
+    (x, y) => (
+      top: if y == 0 { 1.1pt + luma(40) } else if y == 1 { 0.6pt + luma(90) } else { none },
+      bottom: if y == 0 { 0.6pt + luma(90) } else { none },
+      left: none,
+      right: none,
+    )
+  }
+}
+
+#let _sm_table_columns(col_count, breiten) = {
+  let n = calc.max(1, col_count)
+  if breiten == none {
+    (1fr,) * n
+  } else if type(breiten) == array {
+    if breiten.len() == 0 {
+      (1fr,) * n
+    } else if breiten.len() < n {
+      breiten + (1fr,) * (n - breiten.len())
+    } else if breiten.len() > n {
+      breiten.slice(0, n)
+    } else {
+      breiten
+    }
+  } else {
+    if n <= 1 {
+      (breiten,)
+    } else if breiten == auto or type(breiten) == fraction {
+      (breiten,) * n
+    } else {
+      (breiten,) + (1fr,) * (n - 1)
+    }
+  }
+}
+
+#let tabelle(columns: auto, breiten: none, ausrichtung: none, stil: "booktabs", zebra: false, titel: none, ..cells) = {
+  let col_count = if type(columns) == int {
+    columns
+  } else if type(columns) == array {
+    columns.len()
+  } else if type(breiten) == array and breiten.len() > 0 {
+    breiten.len()
+  } else {
+    2
+  }
+  let eff_cols = if breiten != none {
+    _sm_table_columns(col_count, breiten)
+  } else if type(columns) == array {
+    columns
+  } else {
+    (1fr,) * calc.max(1, col_count)
+  }
+  let eff_align = if ausrichtung != none {
+    (x, y) => _sm_table_align(ausrichtung, x)
+  } else {
+    auto
+  }
+  let eff_fill = if zebra {
+    (x, y) => if y > 0 and calc.rem(y, 2) == 0 { luma(245) } else { none }
+  } else {
+    none
+  }
+  let tbl = table(
+    columns: eff_cols,
+    align: eff_align,
+    stroke: _sm_table_stroke(stil, col_count),
+    fill: eff_fill,
+    ..cells.pos(),
+    ..cells.named(),
+  )
+  let wrapped = if stil == "booktabs" {
+    block(below: 0pt, stroke: (bottom: 1.1pt + luma(40)), tbl)
+  } else {
+    tbl
+  }
+  if titel != none and titel != "" {
+    figure(caption: titel, wrapped)
+  } else {
+    wrapped
+  }
+}
+
+#let csv-tabelle(pfad, titel: none, trenner: ";", spalten: "auto", breiten: none, ausrichtung: none, stil: "booktabs", zebra: false) = {
   let rows = csv(_resolve_asset(pfad), delimiter: trenner)
   if rows.len() == 0 {
     none
@@ -1210,13 +1343,32 @@
     } else {
       ()
     }
+    let eff_cols = if breiten != none { _sm_table_columns(col_count, breiten) } else { col_count }
+    let eff_align = if ausrichtung != none {
+      (x, y) => _sm_table_align(ausrichtung, x)
+    } else {
+      auto
+    }
+    let eff_fill = if zebra {
+      (x, y) => if y > 0 and calc.rem(y, 2) == 0 { luma(245) } else { none }
+    } else {
+      none
+    }
+    let inner_tbl = table(
+      columns: eff_cols,
+      align: eff_align,
+      stroke: _sm_table_stroke(stil, col_count),
+      fill: eff_fill,
+      table.header(..header_cells),
+      ..body_cells,
+    )
     let fig = figure(
       caption: titel,
-      table(
-        columns: col_count,
-        table.header(..header_cells),
-        ..body_cells,
-      ),
+      if stil == "booktabs" {
+        block(below: 0pt, stroke: (bottom: 1.1pt + luma(40)), inner_tbl)
+      } else {
+        inner_tbl
+      },
     )
     if spalten == "alle" {
       place(top, scope: "parent", float: true, clearance: 1.2em, block(width: 100%, fig))
@@ -1527,21 +1679,72 @@
 // Spec 014: Unsichtbare TaxoLang-Anker & gestylte Infobox im Manuskript
 #let anker(id) = none
 
-#let infobox(titel: none, body) = {
+#let infobox(
+  titel: none,
+  variante: "hinweis",
+  stil: none,
+  farbe: none,
+  hintergrund: none,
+  radius: none,
+  sw: none,
+  icon: true,
+  body,
+) = {
+  let eff_sw = if sw != none { sw } else { false }
+  let eff_stil = if stil != none and stil != "" { stil } else { "linie" }
+  let eff_radius = if radius != none { radius } else if eff_stil == "karte" { 5pt } else { 2pt }
+  let v_meta = if variante == "tipp" {
+    (accent: rgb("#15803d"), bg: rgb("#f0fdf4"), glyph: "✦ ")
+  } else if variante == "achtung" {
+    (accent: rgb("#b91c1c"), bg: rgb("#fef2f2"), glyph: "⚠ ")
+  } else if variante == "exkurs" {
+    (accent: rgb("#1d4ed8"), bg: rgb("#eff6ff"), glyph: "§ ")
+  } else if variante == "zitat" {
+    (accent: rgb("#6b7280"), bg: luma(248), glyph: "„ ")
+  } else {
+    (accent: luma(110), bg: luma(246), glyph: "ℹ ")
+  }
+  let eff_accent = if eff_sw {
+    luma(55)
+  } else if farbe != none and farbe != "" {
+    if type(farbe) == color { farbe } else { rgb(str(farbe)) }
+  } else {
+    v_meta.accent
+  }
+  let eff_bg = if eff_stil == "minimal" {
+    none
+  } else if eff_sw {
+    luma(246)
+  } else if hintergrund != none and hintergrund != "" {
+    if type(hintergrund) == color { hintergrund } else { rgb(str(hintergrund)) }
+  } else {
+    v_meta.bg
+  }
+  let eff_stroke = if eff_stil == "rahmen" {
+    0.85pt + eff_accent
+  } else if eff_stil == "karte" {
+    0.5pt + eff_accent.lighten(45%)
+  } else if eff_stil == "minimal" {
+    (left: 1.6pt + eff_accent)
+  } else {
+    (left: 2.5pt + eff_accent, rest: 0.4pt + luma(205))
+  }
+  let eff_glyph = if icon { v_meta.glyph } else { "" }
+
   block(
     width: 100%,
     above: 0.9em,
     below: 0.9em,
     inset: (x: 0.95em, y: 0.7em),
-    fill: luma(246),
-    stroke: (left: 2.5pt + luma(110), rest: 0.4pt + luma(205)),
-    radius: 2pt,
+    fill: eff_bg,
+    stroke: eff_stroke,
+    radius: eff_radius,
     breakable: true,
   )[
     #set par(first-line-indent: 0pt)
     #set text(size: 0.92em)
     #if titel != none and titel != "" [
-      #text(weight: "bold", titel)
+      #text(weight: "bold", fill: if eff_sw { luma(25) } else { eff_accent.darken(15%) })[#eff_glyph#titel]
       #v(0.25em)
     ]
     #body
@@ -1684,7 +1887,21 @@
 #let _sm_cw_accent = rgb(39, 103, 73)
 #let _sm_timer_accent = rgb(11, 95, 165)
 
-#let rezept(source, portionen: none, bild: none, titel: none, spalte: 34%) = {
+#let rezept(
+  source,
+  portionen: none,
+  bild: none,
+  titel: none,
+  spalte: 34%,
+  layout: "randspalte-links",
+  akzent: none,
+  sw: false,
+  bild_pos: "oben",
+  zeiten: true,
+  geschirr: true,
+  tags: true,
+  hervorhebung: true,
+) = {
   let raw_str = read(source)
   let r = json(bytes(raw_str))
   let r_err = r.at("error", default: none)
@@ -1693,6 +1910,17 @@
   } else {
     r.at("title", default: "Rezept")
   }
+  let eff_ing_accent = if sw {
+    luma(35)
+  } else if akzent != none and akzent != "" {
+    if type(akzent) == color { akzent } else { rgb(str(akzent)) }
+  } else {
+    _sm_ing_accent
+  }
+  let eff_cw_accent = if sw { luma(65) } else { _sm_cw_accent }
+  let eff_timer_accent = if sw { luma(50) } else { _sm_timer_accent }
+  let eff_box_fill = if sw { luma(247) } else { rgb(250, 248, 244) }
+  let eff_layout = if layout != none and layout != "" { layout } else { "randspalte-links" }
 
   if r_err != none {
     block(
@@ -1730,6 +1958,99 @@
       }
     }
 
+    let bild_block = if bild != none and bild != "" and bild_pos != "aus" {
+      let resolved_bild = if bild.starts-with("/") { bild } else { "/" + bild }
+      box(clip: true, radius: 4pt, width: 100%, image(resolved_bild, width: 100%))
+    } else {
+      none
+    }
+
+    let ing_box = block(
+      width: 100%,
+      inset: (x: 8pt, y: if eff_layout == "kompakt" { 5pt } else { 7pt }),
+      radius: 4pt,
+      fill: eff_box_fill,
+      stroke: (left: 1.8pt + eff_ing_accent),
+      breakable: true,
+    )[
+      #text(weight: "bold", size: 0.9em, tracking: 0.04em, upper("Zutaten"))
+      #v(0.4em)
+      #set text(size: if eff_layout == "kompakt" { 0.84em } else { 0.88em }, number-type: "lining", number-width: "tabular")
+      #set par(leading: 0.52em, spacing: if eff_layout == "kompakt" { 0.3em } else { 0.42em })
+      #if r_ings.len() == 0 [
+        #text(fill: luma(120), style: "italic")[Keine Zutaten angegeben.]
+      ] else {
+        for ing in r_ings [
+          #let qty = ing.at("quantity", default: "")
+          #let nm = ing.at("display_name", default: ing.at("name", default: ""))
+          #let nt = ing.at("note", default: "")
+          #let opt = ing.at("optional", default: false)
+          #if qty != "" [#text(weight: "bold", qty) ]#nm#if opt [ #text(size: 0.85em, fill: luma(110))[(opt.)]]#if nt != "" [ #text(size: 0.85em, style: "italic", fill: luma(95))[, #nt]] \
+        ]
+      }
+      #if geschirr and r_cws.len() > 0 [
+        #v(0.8em)
+        #line(length: 100%, stroke: 0.4pt + luma(215))
+        #v(0.5em)
+        #text(weight: "bold", size: 0.82em, tracking: 0.04em, upper("Kochgeschirr"))
+        #v(0.3em)
+        #for cw in r_cws [
+          #let cqty = cw.at("quantity", default: "")
+          #if cqty != "" [#text(weight: "bold", cqty) ]#text(fill: eff_cw_accent, cw.at("name", default: "")) \
+        ]
+      ]
+    ]
+
+    let steps_box = [
+      #set par(first-line-indent: 0pt, justify: false, leading: if eff_layout == "kompakt" { 0.48em } else { 0.58em }, spacing: if eff_layout == "kompakt" { 0.45em } else { 0.65em })
+      #for sec in r_secs {
+        let sname = sec.at("name", default: none)
+        if sname != none and sname != "" [
+          #v(0.25em)
+          #text(weight: "bold", size: 0.94em, fill: luma(40), sname)
+          #v(0.2em)
+        ]
+        for entry in sec.at("content", default: ()) {
+          let et = entry.at("type", default: "")
+          if et == "step" {
+            let snum = entry.at("number", default: 1)
+            let runs = entry.at("runs", default: ())
+            grid(
+              columns: (1.5em, 1fr),
+              column-gutter: 0.3em,
+              align: (top + right, top + left),
+              text(weight: "bold", fill: eff_ing_accent)[#snum.],
+              [
+                #for run in runs {
+                  let rk = run.at("kind", default: "text")
+                  let rt = run.at("text", default: "")
+                  if hervorhebung {
+                    if rk == "ingredient" {
+                      text(weight: "bold", fill: eff_ing_accent, rt)
+                    } else if rk == "cookware" {
+                      text(weight: "bold", fill: eff_cw_accent, rt)
+                    } else if rk == "timer" {
+                      text(weight: "bold", fill: eff_timer_accent, rt)
+                    } else if rk == "quantity" {
+                      text(weight: "bold", rt)
+                    } else {
+                      rt
+                    }
+                  } else {
+                    rt
+                  }
+                }
+              ],
+            )
+            v(if eff_layout == "kompakt" { 0.16em } else { 0.25em })
+          } else if et == "note" {
+            text(style: "italic", fill: luma(75), entry.at("text", default: ""))
+            v(0.35em)
+          }
+        }
+      }
+    ]
+
     block(width: 100%, above: 1.0em, below: 1.4em)[
       // Unbrechbarer Rezeptkopf inkl. Zeit-/Portions-Leiste & optionalem Gericht-Foto
       #block(width: 100%, breakable: false, below: 0.8em)[
@@ -1740,9 +2061,11 @@
         ]
         #let meta_parts = ()
         #if r_servings != none { meta_parts.push("Portionen: " + str(r_servings)) }
-        #if r_prep != "" { meta_parts.push("Vorbereitung: " + r_prep) }
-        #if r_cook != "" { meta_parts.push("Kochzeit: " + r_cook) }
-        #if r_total != "" and r_total != r_prep and r_total != r_cook { meta_parts.push("Gesamt: " + r_total) }
+        #if zeiten {
+          if r_prep != "" { meta_parts.push("Vorbereitung: " + r_prep) }
+          if r_cook != "" { meta_parts.push("Kochzeit: " + r_cook) }
+          if r_total != "" and r_total != r_prep and r_total != r_cook { meta_parts.push("Gesamt: " + r_total) }
+        }
         #if r_course != "" { meta_parts.push(r_course) }
         #if r_author != "" { meta_parts.push("von " + r_author) }
         #if meta_parts.len() > 0 [
@@ -1756,103 +2079,42 @@
             #text(size: 0.85em, fill: luma(55), meta_parts.join("  ·  "))
           ]
         ]
-        #if r_tags.len() > 0 [
+        #if tags and r_tags.len() > 0 [
           #v(0.25em)
           #text(size: 0.78em, fill: luma(105), r_tags.map(t => "#" + t).join("  "))
         ]
-        #if bild != none and bild != "" [
+        #if bild_pos == "oben" and bild_block != none [
           #v(0.6em)
-          #let resolved_bild = if bild.starts-with("/") { bild } else { "/" + bild }
-          #box(clip: true, radius: 4pt, width: 100%, image(resolved_bild, width: 100%))
+          #bild_block
         ]
       ]
 
-      // Zweispaltiger Rezeptkörper: Zutaten-Randspalte + Zubereitung
-      #grid(
-        columns: (spalte, 1fr),
-        column-gutter: 6mm,
-        align: (top + left, top + left),
-        block(
-          width: 100%,
-          inset: (x: 8pt, y: 7pt),
-          radius: 4pt,
-          fill: rgb(250, 248, 244),
-          stroke: (left: 1.8pt + _sm_ing_accent),
-          breakable: true,
-        )[
-          #text(weight: "bold", size: 0.9em, tracking: 0.04em, upper("Zutaten"))
-          #v(0.4em)
-          #set text(size: 0.88em, number-type: "lining", number-width: "tabular")
-          #set par(leading: 0.52em, spacing: 0.42em)
-          #if r_ings.len() == 0 [
-            #text(fill: luma(120), style: "italic")[Keine Zutaten angegeben.]
-          ] else {
-            for ing in r_ings [
-              #let qty = ing.at("quantity", default: "")
-              #let nm = ing.at("display_name", default: ing.at("name", default: ""))
-              #let nt = ing.at("note", default: "")
-              #let opt = ing.at("optional", default: false)
-              #if qty != "" [#text(weight: "bold", qty) ]#nm#if opt [ #text(size: 0.85em, fill: luma(110))[(opt.)]]#if nt != "" [ #text(size: 0.85em, style: "italic", fill: luma(95))[, #nt]] \
-            ]
-          }
-          #if r_cws.len() > 0 [
-            #v(0.8em)
-            #line(length: 100%, stroke: 0.4pt + luma(215))
-            #v(0.5em)
-            #text(weight: "bold", size: 0.82em, tracking: 0.04em, upper("Kochgeschirr"))
-            #v(0.3em)
-            #for cw in r_cws [
-              #let cqty = cw.at("quantity", default: "")
-              #if cqty != "" [#text(weight: "bold", cqty) ]#text(fill: _sm_cw_accent, cw.at("name", default: "")) \
-            ]
-          ]
-        ],
-        [
-          #set par(first-line-indent: 0pt, justify: false, leading: 0.58em, spacing: 0.65em)
-          #for sec in r_secs {
-            let sname = sec.at("name", default: none)
-            if sname != none and sname != "" [
-              #v(0.25em)
-              #text(weight: "bold", size: 0.94em, fill: luma(40), sname)
-              #v(0.2em)
-            ]
-            for entry in sec.at("content", default: ()) {
-              let et = entry.at("type", default: "")
-              if et == "step" {
-                let snum = entry.at("number", default: 1)
-                let runs = entry.at("runs", default: ())
-                grid(
-                  columns: (1.5em, 1fr),
-                  column-gutter: 0.3em,
-                  align: (top + right, top + left),
-                  text(weight: "bold", fill: _sm_ing_accent)[#snum.],
-                  [
-                    #for run in runs {
-                      let rk = run.at("kind", default: "text")
-                      let rt = run.at("text", default: "")
-                      if rk == "ingredient" {
-                        text(weight: "bold", fill: _sm_ing_accent, rt)
-                      } else if rk == "cookware" {
-                        text(weight: "bold", fill: _sm_cw_accent, rt)
-                      } else if rk == "timer" {
-                        text(weight: "bold", fill: _sm_timer_accent, rt)
-                      } else if rk == "quantity" {
-                        text(weight: "bold", rt)
-                      } else {
-                        rt
-                      }
-                    }
-                  ],
-                )
-                v(0.25em)
-              } else if et == "note" {
-                text(style: "italic", fill: luma(75), entry.at("text", default: ""))
-                v(0.35em)
-              }
-            }
-          }
-        ],
-      )
+      #if eff_layout == "klassisch" [
+        #ing_box
+        #v(0.75em)
+        #steps_box
+      ] else if eff_layout == "randspalte-rechts" [
+        #grid(
+          columns: (1fr, spalte),
+          column-gutter: 6mm,
+          align: (top + left, top + left),
+          steps_box,
+          ing_box,
+        )
+      ] else [
+        #grid(
+          columns: (spalte, 1fr),
+          column-gutter: if eff_layout == "kompakt" { 4mm } else { 6mm },
+          align: (top + left, top + left),
+          ing_box,
+          steps_box,
+        )
+      ]
+
+      #if bild_pos == "unten" and bild_block != none [
+        #v(0.7em)
+        #bild_block
+      ]
     ]
   }
 }
@@ -1943,6 +2205,7 @@
   reg: reg,
   anker: anker,
   infobox: infobox,
+  tabelle: tabelle,
   "_sm_chapter_bib": _sm_chapter_bib,
 )
 

@@ -4,19 +4,36 @@ import { isTauriRuntime } from "../api/tauri.js";
 
 /**
  * Steuert die eigene, theme-fähige HTML-Titelleiste (34 px) inkl.
- * Fenstersteuerung, Fokus-Modus-Auto-Hide, Speicher-Lämpchen und Tagesziel-Faden.
+ * Schnellaktionen, Fenstersteuerung, Fokus-Modus-Auto-Hide, Speicher-Lämpchen und Tagesziel-Faden.
  */
-export function setupTitlebar({ onOpenPalette } = {}) {
+export function setupTitlebar({
+  onNewFile,
+  onOpenFile,
+  onSaveFile,
+  onUndo,
+  onRedo,
+  onFind,
+  onTogglePreview,
+  onOpenPalette,
+  onToggleGhostwriter,
+  onToggleFocus,
+  onToggleAtmosphere,
+  onOpenHelp,
+  onOpenAbout,
+} = {}) {
   const bar = document.getElementById("titlebar");
   const titleEl = document.getElementById("tb-doc-title");
   const dirtyEl = document.getElementById("tb-dirty");
   const lampEl = document.getElementById("tb-save-lamp");
-  const cmdBtn = document.getElementById("tb-cmd-btn");
   const minBtn = document.getElementById("tb-min");
   const maxBtn = document.getElementById("tb-max");
   const closeBtn = document.getElementById("tb-close");
   const goalBar = document.getElementById("daily-goal-bar");
   const goalFill = document.getElementById("daily-goal-fill");
+
+  const gwBtn = document.getElementById("tb-ghostwriter-btn");
+  const focusBtn = document.getElementById("tb-focus-btn");
+  const atmoBtn = document.getElementById("tb-atmo-btn");
 
   let visible = true;
   let focusMode = false;
@@ -75,12 +92,29 @@ export function setupTitlebar({ onOpenPalette } = {}) {
     }
   }
 
-  if (cmdBtn) {
-    cmdBtn.addEventListener("click", (event) => {
+  function bindAction(id, handler) {
+    const el = document.getElementById(id);
+    if (!el || typeof handler !== "function") return;
+    el.addEventListener("click", (event) => {
       event.stopPropagation();
-      onOpenPalette?.();
+      handler();
     });
   }
+
+  bindAction("tb-brand-btn", onOpenAbout);
+  bindAction("tb-new-btn", onNewFile);
+  bindAction("tb-open-btn", onOpenFile);
+  bindAction("tb-save-btn", onSaveFile);
+  bindAction("tb-undo-btn", onUndo);
+  bindAction("tb-redo-btn", onRedo);
+  bindAction("tb-find-btn", onFind);
+  bindAction("tb-preview-btn", onTogglePreview);
+  bindAction("tb-cmd-btn", onOpenPalette);
+  bindAction("tb-ghostwriter-btn", onToggleGhostwriter);
+  bindAction("tb-focus-btn", onToggleFocus);
+  bindAction("tb-atmo-btn", onToggleAtmosphere);
+  bindAction("tb-help-btn", onOpenHelp);
+  bindAction("tb-about-btn", onOpenAbout);
 
   if (isTauriRuntime()) {
     try {
@@ -140,9 +174,35 @@ export function setupTitlebar({ onOpenPalette } = {}) {
 
   function setFocusMode(nextFocus) {
     const next = Boolean(nextFocus);
-    if (focusMode === next) return;
-    focusMode = next;
-    bindFocusListeners(focusMode && visible);
+    if (focusMode !== next) {
+      focusMode = next;
+      bindFocusListeners(focusMode && visible);
+    }
+    if (focusBtn) {
+      focusBtn.classList.toggle("is-active", focusMode);
+      focusBtn.setAttribute("aria-pressed", String(focusMode));
+    }
+  }
+
+  function setButtonStates({ ghostwriterEnabled, focusMode: fm, atmosphereEnabled } = {}) {
+    if (gwBtn && ghostwriterEnabled !== undefined) {
+      const on = Boolean(ghostwriterEnabled);
+      gwBtn.classList.toggle("is-active", on);
+      gwBtn.setAttribute("aria-pressed", String(on));
+    }
+    if (focusBtn && fm !== undefined) {
+      const on = Boolean(fm);
+      focusBtn.classList.toggle("is-active", on);
+      focusBtn.setAttribute("aria-pressed", String(on));
+    }
+    if (atmoBtn && atmosphereEnabled !== undefined) {
+      const on = Boolean(atmosphereEnabled);
+      atmoBtn.classList.toggle("is-muted", !on);
+      atmoBtn.setAttribute("aria-pressed", String(on));
+      atmoBtn.title = on
+        ? "Ton & Atmosphäre stummschalten (Strg+Alt+A)"
+        : "Ton & Atmosphäre aktivieren (Strg+Alt+A)";
+    }
   }
 
   function setTitle({ projectTitle, fileName, dirty } = {}) {
@@ -193,6 +253,7 @@ export function setupTitlebar({ onOpenPalette } = {}) {
   return {
     setVisible,
     setFocusMode,
+    setButtonStates,
     setTitle,
     flashSaveLamp,
     updateDailyGoal,

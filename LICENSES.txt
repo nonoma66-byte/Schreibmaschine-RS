@@ -34,8 +34,8 @@ Quelle:  https://github.com/vitejs/vite
 ## Rust- & Tauri-Abhängigkeiten (Cargo.toml / Cargo.lock)
 ------------------------------------------------------------------------
 
-tauri, tauri-build, tauri-plugin-dialog — MIT OR Apache-2.0
-Zweck:   Desktop-Framework (System-WebView2 / Wry / Tao)
+tauri, tauri-build, tauri-plugin-dialog, tauri-plugin-single-instance, tauri-plugin-opener — MIT OR Apache-2.0
+Zweck:   Desktop-Framework (System-WebView2 / Wry / Tao), Dateidialoge, Einzelinstanz & Datei-Öffnen
 Quelle:  https://github.com/tauri-apps/tauri
 
 serde, serde_json — MIT OR Apache-2.0
@@ -68,6 +68,20 @@ Quelle:  https://github.com/altunenes/parakeet-rs
 ONNX Runtime / ort — MIT / Apache-2.0
 Zweck:   Dynamisch geladene ONNX-Inferenzlaufzeit (load-dynamic, Opt-in-Download)
 Quelle:  https://github.com/pykeio/ort
+
+tokenizers (v0.22.2) — Apache-2.0 License
+Zweck:   Tokenizer für text-core (reines Rust mit fancy-regex, ohne C-Abhängigkeit)
+Quelle:  https://github.com/huggingface/tokenizers
+
+fancy-regex — MIT License
+Zweck:   Regex-Engine für den HuggingFace-Tokenizer in text-core
+Quelle:  https://github.com/fancy-regex/fancy-regex
+
+Opt-in-Sprachmodelle (text-core T1–T5, ONNX, erst bei aktivem Download geladen):
+- text-core-t1-punct (Zeichensetzung/Komma) — MIT / Apache-2.0
+- text-core-t4-confusables (Verwechselbare Wörter) — MIT / Apache-2.0
+- text-core-t2-ner (Eigennamen & Entitäten) — MIT / Apache-2.0
+- text-core-t5-embed (Semantische Suche / ProjektGedächtnis) — MIT / Apache-2.0
 
 Silero VAD v5 — MIT License
 Zweck:   Sprechpausen-Erkennung (Opt-in-Download)

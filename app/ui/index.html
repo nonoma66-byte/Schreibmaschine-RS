@@ -12,15 +12,58 @@
     <!-- Eigene, theme-fähige Titelleiste (Spec 008; abschaltbar in den Einstellungen) -->
     <header id="titlebar" class="sm-titlebar" data-tauri-drag-region>
       <div class="sm-tb-left" data-tauri-drag-region>
-        <span class="sm-tb-brand" aria-hidden="true">S</span>
+        <button id="tb-brand-btn" class="sm-tb-brand" type="button" title="Über Schreibmaschine RS" aria-label="Über Schreibmaschine RS">S</button>
+        <button id="tb-new-btn" class="sm-tb-iconbtn" type="button" title="Neues Dokument" aria-label="Neues Dokument">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5L9.5 2z"/>
+            <path d="M9.5 2v3.5H13M8 7.5v4M6 9.5h4"/>
+          </svg>
+        </button>
+        <button id="tb-open-btn" class="sm-tb-iconbtn" type="button" title="Datei öffnen (Strg+O)" aria-label="Datei öffnen">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-7.5z"/>
+          </svg>
+        </button>
+        <button id="tb-save-btn" class="sm-tb-iconbtn" type="button" title="Speichern (Strg+S)" aria-label="Speichern">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 2.5h8.2L13.5 4.8V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/>
+            <path d="M5.5 2.5v3h4.5v-3M5 13.5V9.5h6v4"/>
+          </svg>
+        </button>
+        <span class="sm-tb-sep" aria-hidden="true"></span>
+        <button id="tb-undo-btn" class="sm-tb-iconbtn" type="button" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3.5 2.5 7 6 10.5"/>
+            <path d="M2.5 7h6.5a4 4 0 0 1 0 8H7.5"/>
+          </svg>
+        </button>
+        <button id="tb-redo-btn" class="sm-tb-iconbtn" type="button" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3.5 13.5 7 10 10.5"/>
+            <path d="M13.5 7H7a4 4 0 0 0 0 8h1.5"/>
+          </svg>
+        </button>
+        <span class="sm-tb-sep" aria-hidden="true"></span>
+        <button id="tb-find-btn" class="sm-tb-iconbtn" type="button" title="Suchen (Strg+F)" aria-label="Suchen">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.2"/>
+            <path d="m10.2 10.2 3.3 3.3"/>
+          </svg>
+        </button>
+        <button id="tb-preview-btn" class="sm-tb-iconbtn" type="button" title="Papier-Lesevorschau (F5)" aria-label="Lesevorschau">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1.8 8s2.4-4.2 6.2-4.2S14.2 8 14.2 8s-2.4 4.2-6.2 4.2S1.8 8 1.8 8z"/>
+            <circle cx="8" cy="8" r="1.8"/>
+          </svg>
+        </button>
         <button
           id="tb-cmd-btn"
           class="sm-tb-quickbtn sm-btn"
           type="button"
-          title="Befehlspalette öffnen (Strg+P)"
+          title="Befehlspalette öffnen (Strg+K)"
           aria-label="Befehlspalette öffnen"
         >
-          ⌘P
+          ⌘K
         </button>
       </div>
 
@@ -31,6 +74,26 @@
       </div>
 
       <div class="sm-tb-right">
+        <button id="tb-ghostwriter-btn" class="sm-tb-iconbtn" type="button" aria-pressed="false" title="Hybrid-Ghostwriter umschalten (Strg+P)" aria-label="Hybrid-Ghostwriter umschalten">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2.2 9.4 6l3.8 1.4-3.8 1.4L8 12.6 6.6 8.8 2.8 7.4 6.6 6 8 2.2z"/>
+          </svg>
+        </button>
+        <button id="tb-focus-btn" class="sm-tb-iconbtn" type="button" aria-pressed="false" title="Fokus-Modus umschalten (F8)" aria-label="Fokus-Modus umschalten">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 5.5v-2a1 1 0 0 1 1-1h2M10.5 2.5h2a1 1 0 0 1 1 1v2M13.5 10.5v2a1 1 0 0 1-1 1h-2M5.5 13.5h-2a1 1 0 0 1-1-1v-2"/>
+            <circle cx="8" cy="8" r="1.4"/>
+          </svg>
+        </button>
+        <button id="tb-atmo-btn" class="sm-tb-iconbtn" type="button" aria-pressed="true" title="Ton &amp; Atmosphäre stummschalten (Strg+Alt+A)" aria-label="Ton und Atmosphäre umschalten">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 6.2H5l3.5-2.8v9.2L5 9.8H2.5z"/>
+            <path class="tb-sound-wave" d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.8 3.9a5.8 5.8 0 0 1 0 8.2"/>
+          </svg>
+        </button>
+        <span class="sm-tb-sep" aria-hidden="true"></span>
+        <button id="tb-help-btn" class="sm-tb-iconbtn sm-tb-glyphbtn" type="button" title="Hilfe, Kürzel &amp; Handbuch (F1)" aria-label="Hilfe öffnen">?</button>
+        <button id="tb-about-btn" class="sm-tb-iconbtn sm-tb-glyphbtn" type="button" title="Über Schreibmaschine RS" aria-label="Über Schreibmaschine RS">i</button>
         <div
           id="lock-keys"
           class="sm-lock-keys"
@@ -71,8 +134,12 @@
     <!-- Schwebende Suchen-&-Ersetzen-Leiste (Strg+F / Strg+H) -->
     <div id="find-bar" class="find-bar" role="search" aria-label="Suchen und Ersetzen" hidden>
       <div class="find-row">
-        <input id="find-input" class="field-control find-input" type="text" placeholder="Suchen…" autocomplete="off" />
+        <input id="find-input" class="field-control find-input" type="text" placeholder="Suchen…" autocomplete="off" list="find-history-datalist" />
+        <datalist id="find-history-datalist"></datalist>
         <button id="find-case-btn" class="sm-card-btn" type="button" aria-pressed="false" title="Groß-/Kleinschreibung beachten">Aa</button>
+        <button id="find-regex-btn" class="sm-card-btn" type="button" aria-pressed="false" title="Regulärer Ausdruck (Regex)">.*</button>
+        <select id="find-favorites-select" class="field-control sm-select-compact" style="max-width: 112px;" title="Gespeicherte Regex-Favoriten"></select>
+        <button id="find-fav-save-btn" class="sm-card-btn" type="button" title="Suche als Favorit speichern">★</button>
         <span id="find-count" class="find-count">—</span>
         <button id="find-prev-btn" class="sm-card-btn" type="button" title="Vorheriger Treffer (Umschalt+Enter)">↑</button>
         <button id="find-next-btn" class="sm-card-btn" type="button" title="Nächster Treffer (Enter)">↓</button>
@@ -265,7 +332,7 @@
           <span>Auto-Save (15 s)</span>
         </label>
         <button id="btn-open-palette" class="btn btn-full" type="button">
-          Befehlspalette (Strg+P)
+          Befehlspalette (Strg+K)
         </button>
       </section>
     </aside>
@@ -778,6 +845,8 @@
         <button id="ws-tab-tables" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="tables">Tabellen</button>
         <button id="ws-tab-formulas" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="formulas">Formeln</button>
         <button id="ws-tab-images" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="images">Bilder</button>
+        <button id="ws-tab-recipes" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="recipes">Rezepte</button>
+        <button id="ws-tab-blindtext" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="blindtext">Blindtext</button>
       </div>
 
       <!-- Unter-Tab: Diagramme -->
@@ -935,6 +1004,112 @@
           </label>
           <button id="ws-btn-insert-colbreak" class="btn" type="button">Spaltenumbruch (#spaltenumbruch)</button>
         </div>
+
+        <div class="section-label" style="margin-top: 12px;">Hinweisblöcke / Infoboxen 2.0</div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="ws-ib-variant">
+            <span>Typ</span>
+            <select id="ws-ib-variant" class="field-control sm-select-compact">
+              <option value="hinweis">Hinweis</option>
+              <option value="tipp">Tipp</option>
+              <option value="achtung">Achtung</option>
+              <option value="exkurs">Exkurs</option>
+              <option value="zitat">Zitat</option>
+            </select>
+          </label>
+          <label class="field-row" for="ws-ib-style">
+            <span>Stil</span>
+            <select id="ws-ib-style" class="field-control sm-select-compact">
+              <option value="linie">Akzentlinie</option>
+              <option value="rahmen">Voller Rahmen</option>
+              <option value="karte">Getönte Karte</option>
+              <option value="minimal">Minimalistisch</option>
+            </select>
+          </label>
+        </div>
+        <div class="sm-hours-row" style="margin-top: 4px;">
+          <label class="field-row" for="ws-ib-radius">
+            <span>Radius</span>
+            <input id="ws-ib-radius" class="field-control sm-select-compact" type="text" value="3pt" />
+          </label>
+          <label class="check-row" style="margin: 0;"><input id="ws-ib-sw" type="checkbox" /><span>Druck S/W</span></label>
+          <label class="check-row" style="margin: 0;"><input id="ws-ib-icon" type="checkbox" checked /><span>Icon</span></label>
+        </div>
+        <button id="ws-btn-insert-infobox2" class="btn btn-full" type="button" style="margin-top: 6px;">Hinweisblock einfügen</button>
+      </section>
+
+      <!-- Unter-Tab: Rezepte & Kochbuch-Werkstatt 1.1 (Spec 022) -->
+      <section id="ws-pane-recipes" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <div class="ws-template-list">
+          <button id="ws-btn-insert-cook-into-doc" class="btn btn-primary" type="button">Rezept ins Dokument einfügen…</button>
+          <button id="ws-btn-open-standalone-cook" class="btn" type="button">Rezept öffnen &amp; bearbeiten…</button>
+          <button id="ws-btn-new-cook-recipe" class="btn" type="button">Neues .cook-Rezept anlegen…</button>
+        </div>
+        <div class="section-label" style="margin-top: 10px;">Format-Feintuning</div>
+        <p class="field-hint" style="margin: 0 0 4px;">Gilt beim Einfügen von <code>#rezept(…)</code> sowie beim Einzelrezept-PDF-Export.</p>
+        <label class="field-row" for="ws-rezept-layout">
+          <span>Layout</span>
+          <select id="ws-rezept-layout" class="field-control sm-select-compact">
+            <option value="randspalte-links">Randspalte links</option>
+            <option value="randspalte-rechts">Randspalte rechts</option>
+            <option value="klassisch">Klassisch untereinander</option>
+            <option value="kompakt">Kompakt-Karte</option>
+          </select>
+        </label>
+        <div class="sm-hours-row" style="margin-top: 4px;">
+          <label class="field-row" for="ws-rezept-spalte">
+            <span>Spalte</span>
+            <input id="ws-rezept-spalte" class="field-control sm-select-compact" type="text" value="34%" />
+          </label>
+          <label class="field-row" for="ws-rezept-bild-pos">
+            <span>Bild</span>
+            <select id="ws-rezept-bild-pos" class="field-control sm-select-compact">
+              <option value="oben">Oben</option>
+              <option value="unten">Unten</option>
+              <option value="aus">Aus</option>
+            </select>
+          </label>
+        </div>
+        <div class="sm-hours-row" style="margin-top: 4px;">
+          <label class="field-row" for="ws-rezept-akzent">
+            <span>Akzent</span>
+            <input id="ws-rezept-akzent" type="color" value="#b54708" />
+          </label>
+          <label class="check-row" style="margin: 0;"><input id="ws-rezept-sw" type="checkbox" /><span>Druck S/W</span></label>
+        </div>
+        <label class="check-row" style="margin-top: 6px;"><input id="ws-rezept-zeiten" type="checkbox" checked /><span>Zeiten anzeigen</span></label>
+        <label class="check-row"><input id="ws-rezept-geschirr" type="checkbox" checked /><span>Kochgeschirr anzeigen</span></label>
+        <label class="check-row"><input id="ws-rezept-tags" type="checkbox" checked /><span>Tags anzeigen</span></label>
+        <label class="check-row"><input id="ws-rezept-hl" type="checkbox" checked /><span>Inline-Hervorhebungen</span></label>
+      </section>
+
+      <!-- Unter-Tab: Blindtext-Vorlagen (editierbar, plugin_configs/blindtext.toml) -->
+      <section id="ws-pane-blindtext" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <div class="sm-hours-row">
+          <select id="ws-bt-select" class="field-control sm-select-compact" aria-label="Blindtext-Vorlage"></select>
+          <div style="display: flex; gap: 4px;">
+            <button id="ws-bt-btn-new" class="btn sm-btn" type="button" style="flex: 1 1 0;">+ Neu</button>
+            <button id="ws-bt-btn-delete" class="btn sm-btn btn-danger" type="button" disabled>Löschen</button>
+          </div>
+        </div>
+        <div class="sm-hours-row">
+          <label class="field-row" for="ws-bt-name">
+            <span>Name</span>
+            <input id="ws-bt-name" class="field-control sm-select-compact" type="text" />
+          </label>
+          <label class="field-row" for="ws-bt-repeats">
+            <span>Wiederholungen</span>
+            <input id="ws-bt-repeats" class="field-control sm-select-compact" type="number" min="1" max="10" value="1" />
+          </label>
+        </div>
+        <label class="field-label" for="ws-bt-text">Text / Prosa-Typst</label>
+        <textarea id="ws-bt-text" class="field-control ws-bt-textarea" rows="11"></textarea>
+        <button id="ws-bt-btn-insert" class="btn btn-primary btn-full" type="button">Ins Dokument einfügen</button>
+        <div class="sm-hours-row">
+          <button id="ws-bt-btn-save" class="btn sm-btn" type="button">Vorlage speichern</button>
+          <button id="ws-bt-btn-reset" class="btn sm-btn" type="button">Standard wiederherstellen</button>
+        </div>
+        <p class="field-hint">Eigene Anpassungen werden als UTF-8-TOML in <code>plugin_configs/blindtext.toml</code> gespeichert.</p>
       </section>
     </aside>
 
@@ -1184,7 +1359,26 @@
       <section class="drawer-section">
         <div class="section-label">Themengalerie</div>
         <div id="theme-gallery" class="sm-theme-gallery" role="group" aria-label="Themes"></div>
+        <button id="btn-open-theme-studio" class="btn sm-btn btn-full" type="button" style="margin-top: 6px;">Theme-Studio öffnen…</button>
         <p id="theme-description" class="field-hint"></p>
+
+        <div class="section-label" style="margin-top: 8px;">Schreibhelfer</div>
+        <label class="field-row" for="page-guide-mode-select">
+          <span>Seitentrenner</span>
+          <select id="page-guide-mode-select" class="field-control sm-select-compact">
+            <option value="standard">Standard</option>
+            <option value="normseite">Normseite (30×60)</option>
+            <option value="brief">Brief</option>
+          </select>
+        </label>
+        <label class="check-row" style="margin-top: 4px;">
+          <input id="chk-ghostwriter-enabled" type="checkbox" checked />
+          <span>Hybrid-Ghostwriter (Strg+P)</span>
+        </label>
+        <div class="action-grid" style="margin-top: 6px;">
+          <button id="btn-open-help" class="btn sm-btn" type="button">Hilfe (F1)</button>
+          <button id="btn-open-about" class="btn sm-btn" type="button">Über…</button>
+        </div>
 
         <label class="field-label" for="theme-auto-mode">Tag-/Nacht-Wechsel</label>
         <select id="theme-auto-mode" class="field-control sm-input">
@@ -1661,7 +1855,7 @@
       </div>
     </aside>
 
-    <!-- Befehlspalette (Strg+P) -->
+    <!-- Befehlspalette (Strg+K / Strg+Umschalt+P) -->
     <div id="cmd-palette-backdrop" class="cmd-palette-backdrop" hidden>
       <div
         class="cmd-palette sm-palette"
@@ -1807,6 +2001,32 @@
           <button id="table-btn-paste" class="btn" type="button">Aus Zwischenablage (Excel/CSV/TSV)</button>
         </div>
 
+        <div class="ws-modal-meta-row" style="margin-bottom: 6px;">
+          <label class="ws-inline-field">
+            <span>Stil</span>
+            <select id="table-style-select" class="field-control">
+              <option value="default">Standard</option>
+              <option value="booktabs">Booktabs</option>
+              <option value="gitter">Klassisches Gitter</option>
+              <option value="aussen">Außenrahmen</option>
+              <option value="minimal">Minimalistisch</option>
+            </select>
+          </label>
+          <label class="ws-inline-field">
+            <span>Ausrichtung</span>
+            <select id="table-align-select" class="field-control">
+              <option value="">Auto</option>
+              <option value="left">Links</option>
+              <option value="center">Zentriert</option>
+              <option value="right">Rechts</option>
+            </select>
+          </label>
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Breiten</span>
+            <input id="table-widths-input" class="field-control" type="text" placeholder="z. B. 20%, 1fr, 1fr" />
+          </label>
+          <label class="check-row" style="margin: 0;"><input id="table-zebra-cb" type="checkbox" /><span>Zebra</span></label>
+        </div>
         <div id="table-modal-hint" class="field-hint">Tipp: Klick wählt eine Zelle, Umschalt+Klick spannt eine Auswahl auf, Rechtsklick öffnet „Untertabelle bearbeiten…“.</div>
         <div id="table-modal-grid-host" class="csv-modal-table-host"></div>
 
@@ -1895,7 +2115,7 @@
           <button id="proj-search-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
         </div>
         <div class="psearch-form">
-          <input id="proj-search-query" class="field-control sm-input" type="text" placeholder="Suchbegriff oder Regex…" />
+          <input id="proj-search-query" class="field-control sm-input" type="text" placeholder="Suchbegriff oder Regex…" list="find-history-datalist" />
           <input id="proj-search-replace" class="field-control sm-input" type="text" placeholder="Ersetzen durch…" />
           <div class="psearch-flags">
             <label class="check-row"><input id="proj-search-case" class="sm-checkbox" type="checkbox" /><span>Groß/Klein</span></label>
@@ -2308,6 +2528,7 @@
         </div>
         <div class="csv-modal-footer">
           <button id="re-btn-insert" class="btn sm-btn" type="button" style="margin-right: auto;">Als #rezept einfügen</button>
+          <button id="re-btn-export-pdf" class="btn sm-btn" type="button">Einzelrezept-PDF…</button>
           <button id="re-btn-cancel" class="btn sm-btn" type="button">Schließen</button>
           <button id="re-btn-save" class="btn btn-primary sm-btn" type="button">Speichern (Strg+S)</button>
         </div>
@@ -2315,6 +2536,209 @@
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Spec 022: Grafisches Theme-Studio -->
+    <div id="theme-studio-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ts-modal" role="dialog" aria-modal="true" aria-label="Theme-Studio">
+        <div class="csv-modal-header">
+          <h2 class="drawer-title">Theme-Studio</h2>
+          <button id="ts-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="ts-grid">
+          <div class="ts-controls">
+            <div class="ts-row-3">
+              <label class="field-row"><span>ID</span><input id="ts-id" class="field-control" type="text" value="mein-theme" /></label>
+              <label class="field-row"><span>Name</span><input id="ts-name" class="field-control" type="text" value="Mein Theme" /></label>
+              <label class="field-row"><span>Modus</span><select id="ts-mode" class="field-control"><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
+            </div>
+            <div class="ts-color-grid">
+              <label>Schreibtisch <input id="ts-desk" type="color" value="#2f2b27" /></label>
+              <label>Papier <input id="ts-paper" type="color" value="#fbf8f1" /></label>
+              <label>Text <input id="ts-text" type="color" value="#23201c" /></label>
+              <label>Akzent <input id="ts-accent" type="color" value="#8a5a2b" /></label>
+              <label>Material <input id="ts-material" type="color" value="#f4efe6" /></label>
+            </div>
+            <div class="ts-row-3">
+              <label class="field-row"><span>Radius (<span id="ts-radius-val">6 px</span>)</span><input id="ts-radius" type="range" min="0" max="20" value="6" /></label>
+              <label class="field-row"><span>Blur (<span id="ts-blur-val">10 px</span>)</span><input id="ts-blur" type="range" min="0" max="24" value="10" /></label>
+              <label class="field-row"><span>Motion (<span id="ts-motion-val">180 ms</span>)</span><input id="ts-motion" type="range" min="0" max="500" step="20" value="180" /></label>
+            </div>
+            <div class="ts-row-3">
+              <label class="field-row"><span>Schatten</span><select id="ts-shadow" class="field-control"><option value="none">Keiner</option><option value="soft">Weich</option><option value="medium" selected>Mittel</option><option value="strong">Stark</option></select></label>
+              <label class="field-row"><span>Lock-Key</span><select id="ts-indicator" class="field-control"><option value="led">LED</option><option value="pill">Pill</option><option value="minimal">Minimal</option><option value="vintage">Vintage</option></select></label>
+              <label class="field-row"><span>Lineal</span><select id="ts-ruler" class="field-control"><option value="brass">Messing</option><option value="steel">Stahl</option><option value="wood">Holz</option></select></label>
+            </div>
+            <div class="ts-row-2">
+              <label class="field-row"><span>UI-Schrift</span><input id="ts-font-ui" class="field-control" type="text" value='"Segoe UI", system-ui, sans-serif' /></label>
+              <label class="field-row"><span>Editor-Schrift</span><input id="ts-font-editor" class="field-control" type="text" value='"Courier Prime", "Courier New", monospace' /></label>
+            </div>
+            <div class="ts-row-2">
+              <div class="field-row">
+                <label for="ts-sound">Tipp-Sound</label>
+                <div class="ts-audio-pair">
+                  <select id="ts-sound" class="field-control"></select>
+                  <button id="ts-btn-test-sound" class="btn sm-btn" type="button">Probehören</button>
+                </div>
+              </div>
+              <div class="field-row">
+                <label for="ts-ambience">Ambience</label>
+                <div class="ts-audio-pair">
+                  <select id="ts-ambience" class="field-control"></select>
+                  <button id="ts-btn-test-amb" class="btn sm-btn" type="button">Probehören</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ts-preview-col">
+            <div id="ts-wcag-paper" class="ts-wcag-badge is-aaa">Text / Papier: —</div>
+            <div id="ts-wcag-ui" class="ts-wcag-badge is-aaa">UI / Material: —</div>
+            <div id="ts-preview" class="ts-preview-desk">
+              <div id="ts-preview-bar" class="ts-preview-bar">Werkbank · Panel-Vorschau</div>
+              <div id="ts-preview-sheet" class="ts-preview-sheet">
+                <strong>Kapitel 1</strong>
+                <p>Ein ruhiger Satz auf deinem eigenen Papier zeigt Kontrast, Schrift und Radius in Echtzeit.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="csv-modal-footer">
+          <button id="ts-btn-import" class="btn sm-btn" type="button">Import…</button>
+          <button id="ts-btn-export" class="btn sm-btn" type="button">Export…</button>
+          <button id="ts-btn-link-project" class="btn sm-btn" type="button" style="margin-right: auto;">Als Projekt-Theme</button>
+          <button id="ts-btn-cancel" class="btn sm-btn" type="button">Abbrechen</button>
+          <button id="ts-btn-save" class="btn btn-primary sm-btn" type="button">Speichern (Strg+S)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spec 022: Einheitliches 3-Reiter-F1-Hilfe-Overlay -->
+    <div id="help-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Hilfe und Handbuch">
+        <div class="csv-modal-header">
+          <h2 class="drawer-title">Hilfe (F1)</h2>
+          <button id="help-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+        <div class="ws-tabs" role="tablist">
+          <button class="ws-tab is-active" type="button" data-help-tab="shortcuts">Tastenkürzel</button>
+          <button class="ws-tab" type="button" data-help-tab="cheatsheet">Prosa-Typst-Spickzettel</button>
+          <button class="ws-tab" type="button" data-help-tab="handbook">Handbuch</button>
+        </div>
+        <input id="help-search-input" class="field-control" type="text" placeholder="Durchsuchen…" style="margin: 6px 0;" />
+        <div id="help-pane-shortcuts" class="help-pane"><div id="help-shortcuts-list" class="help-list"></div></div>
+        <div id="help-pane-cheatsheet" class="help-pane" hidden><div id="help-cheat-list" class="help-list"></div></div>
+        <div id="help-pane-handbook" class="help-pane" hidden><div id="help-handbook-content" class="md-doc help-handbook"></div></div>
+      </div>
+    </div>
+
+    <!-- Spec 022: Über Schreibmaschine RS -->
+    <div id="about-modal-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal about-modal" role="dialog" aria-modal="true" aria-label="Über Schreibmaschine RS">
+        <div class="csv-modal-header about-header">
+          <div class="about-title-row">
+            <h2 class="about-title">Schreibmaschine RS</h2>
+            <span id="about-version" class="about-version-badge">v1.0.0</span>
+          </div>
+          <button id="about-btn-close" class="pin-btn sm-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+
+        <div class="about-duo" aria-label="Developed by Gemini and a Human">
+          <div class="about-person">
+            <svg class="about-medallion" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Sternbild Gemini (Zwillinge)">
+              <defs>
+                <radialGradient id="gem-sky" cx="42%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#223A6B"/>
+                  <stop offset="55%" stop-color="#121E3D"/>
+                  <stop offset="100%" stop-color="#090F22"/>
+                </radialGradient>
+                <radialGradient id="gem-halo-gold">
+                  <stop offset="0%" stop-color="#FFE8A5" stop-opacity="0.92"/>
+                  <stop offset="45%" stop-color="#FFD273" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#FFD273" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="gem-halo-blue">
+                  <stop offset="0%" stop-color="#EBF5FF" stop-opacity="0.9"/>
+                  <stop offset="45%" stop-color="#96C3FF" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#96C3FF" stop-opacity="0"/>
+                </radialGradient>
+                <clipPath id="gem-clip"><circle cx="48" cy="48" r="44"/></clipPath>
+              </defs>
+              <g clip-path="url(#gem-clip)">
+                <rect x="0" y="0" width="96" height="96" fill="url(#gem-sky)"/>
+                <g fill="#D7E4FF" opacity="0.55">
+                  <circle cx="17.3" cy="23.0" r="1.0"/><circle cx="78.7" cy="19.2" r="1.1"/>
+                  <circle cx="13.4" cy="53.8" r="0.9"/><circle cx="82.6" cy="59.5" r="1.0"/>
+                  <circle cx="48.0" cy="13.4" r="0.9"/><circle cx="46.1" cy="80.6" r="0.8"/>
+                  <circle cx="23.0" cy="78.7" r="1.0"/><circle cx="74.9" cy="80.6" r="0.9"/>
+                  <circle cx="49.9" cy="44.2" r="0.8"/>
+                </g>
+                <g stroke="#E1C882" stroke-opacity="0.62" stroke-width="1.35" stroke-linecap="round">
+                  <line x1="34.6" y1="23.0" x2="61.4" y2="26.9"/>
+                  <line x1="34.6" y1="23.0" x2="27.8" y2="44.2"/>
+                  <line x1="27.8" y1="44.2" x2="25.0" y2="69.1"/>
+                  <line x1="27.8" y1="44.2" x2="36.5" y2="72.0"/>
+                  <line x1="27.8" y1="44.2" x2="52.8" y2="48.0"/>
+                  <line x1="61.4" y1="26.9" x2="52.8" y2="48.0"/>
+                  <line x1="61.4" y1="26.9" x2="72.0" y2="40.3"/>
+                  <line x1="52.8" y1="48.0" x2="65.3" y2="53.8"/>
+                  <line x1="65.3" y1="53.8" x2="57.6" y2="74.9"/>
+                </g>
+                <!-- Halos -->
+                <circle cx="34.6" cy="23.0" r="9.5" fill="url(#gem-halo-blue)"/>
+                <circle cx="61.4" cy="26.9" r="11.0" fill="url(#gem-halo-gold)"/>
+                <circle cx="57.6" cy="74.9" r="6.2" fill="url(#gem-halo-blue)"/>
+                <circle cx="25.0" cy="69.1" r="4.8" fill="url(#gem-halo-blue)"/>
+                <circle cx="52.8" cy="48.0" r="4.5" fill="url(#gem-halo-blue)"/>
+                <!-- Sterne -->
+                <g fill="#EEF4FF">
+                  <circle cx="27.8" cy="44.2" r="1.7"/><circle cx="52.8" cy="48.0" r="1.8"/>
+                  <circle cx="65.3" cy="53.8" r="1.7"/><circle cx="25.0" cy="69.1" r="1.9"/>
+                  <circle cx="36.5" cy="72.0" r="1.5"/><circle cx="57.6" cy="74.9" r="2.3"/>
+                  <circle cx="72.0" cy="40.3" r="1.4"/>
+                </g>
+                <!-- Castor & Pollux + Funken -->
+                <g stroke="#FFF6D7" stroke-opacity="0.82" stroke-width="1" stroke-linecap="round">
+                  <line x1="27.0" y1="23.0" x2="42.2" y2="23.0"/>
+                  <line x1="34.6" y1="15.4" x2="34.6" y2="30.6"/>
+                  <line x1="52.9" y1="26.9" x2="69.9" y2="26.9"/>
+                  <line x1="61.4" y1="18.4" x2="61.4" y2="35.4"/>
+                </g>
+                <circle cx="34.6" cy="23.0" r="2.8" fill="#FFF8E1"/>
+                <circle cx="61.4" cy="26.9" r="3.1" fill="#FFF8E1"/>
+              </g>
+              <circle cx="48" cy="48" r="44" fill="none" stroke="#C9A24B" stroke-width="2.4"/>
+            </svg>
+            <div class="about-person-label">
+              <strong>Gemini</strong>
+              <span>KI-Co-Pilot</span>
+            </div>
+          </div>
+
+          <span class="about-amp" aria-hidden="true">✦</span>
+
+          <div class="about-person">
+            <div class="about-avatar-ring">
+              <img id="about-human-avatar" class="about-avatar-img" alt="Human Avatar" />
+            </div>
+            <div class="about-person-label">
+              <strong>Human</strong>
+              <span>nonoma66-byte</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="about-credit" class="about-motto">„Developed by Gemini and a Human“</div>
+
+        <div class="about-meta">
+          <div class="about-meta-row">
+            <span class="field-hint">Features: <strong id="about-features">—</strong></span>
+            <button id="about-btn-open-dir" class="btn sm-btn" type="button">Datenordner öffnen</button>
+          </div>
+          <div class="field-hint">Datenordner: <code id="about-data-dir">—</code></div>
+        </div>
+
+        <div id="about-licenses" class="md-doc about-licenses"></div>
+      </div>
+    </div>
 
     <!-- Universelles Dialog-Modal (Projekt anlegen, Umbenennen, Ungespeichert-Schutz) -->
     <div id="app-modal-backdrop" class="app-modal-backdrop" hidden>

@@ -2142,13 +2142,14 @@ pub fn render_preview_svgs(
         if let Ok(ex) = load_hyphenation_exceptions(root) {
             final_content = apply_hyphenation_exceptions(&final_content, &ex);
         }
-        final_content = sm_core::sm_cooklang::stage_recipes_for_text(
-            &final_content,
-            root,
-            &mut generated_assets,
-            &mut recipe_warnings,
-        );
     }
+    final_content = sm_core::sm_cooklang::stage_recipes_for_text_with_options(
+        &final_content,
+        source_root.as_deref(),
+        request.project_path.is_none(),
+        &mut generated_assets,
+        &mut recipe_warnings,
+    );
     let mut config = preset.to_effective_config(&overrides);
     apply_effective_letter_config(
         &preset,
@@ -2548,14 +2549,13 @@ pub fn export_pdf(
             }
         }
         let mut generated_assets = base_template_assets;
-        if let Some(ref root) = source_root {
-            final_content = sm_core::sm_cooklang::stage_recipes_for_text(
-                &final_content,
-                root,
-                &mut generated_assets,
-                &mut extra_warnings,
-            );
-        }
+        final_content = sm_core::sm_cooklang::stage_recipes_for_text_with_options(
+            &final_content,
+            source_root.as_deref(),
+            request.project_path.is_none(),
+            &mut generated_assets,
+            &mut extra_warnings,
+        );
         let mut config = preset.to_effective_config(&overrides);
         apply_effective_letter_config(
             &preset,
@@ -2702,10 +2702,19 @@ fn is_safe_splash_filename(name: &str) -> bool {
 fn find_splash_image(
     assets_dir: &Path,
     data_dir: &Path,
+    theme_dir: Option<&Path>,
     theme_id: &str,
     explicit_name: Option<&str>,
 ) -> Option<PathBuf> {
-    let dirs = [data_dir.join("splash"), assets_dir.join("splash")];
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(td) = theme_dir {
+        if td.is_dir() {
+            dirs.push(td.to_path_buf());
+        }
+    }
+    dirs.push(data_dir.join("splash"));
+    dirs.push(assets_dir.join("splash"));
+
     let try_name = |name: &str| -> Option<PathBuf> {
         if !is_safe_splash_filename(name) {
             return None;
@@ -2742,12 +2751,44 @@ fn find_splash_image(
         }
     }
 
-    for ext in ["png", "jpg", "jpeg", "webp"] {
-        if let Some(found) = try_name(&format!("splash.{ext}")) {
-            return Some(found);
+    for base in ["splash", "preview"] {
+        for ext in ["png", "jpg", "jpeg", "webp"] {
+            if base == "preview" {
+                if let Some(td) = theme_dir {
+                    let cand = td.join(format!("{base}.{ext}"));
+                    if cand.is_file() {
+                        return Some(cand);
+                    }
+                }
+            } else if let Some(found) = try_name(&format!("{base}.{ext}")) {
+                return Some(found);
+            }
         }
     }
     None
+}
+
+fn resolve_effective_theme_id_for_splash(settings: &sm_core::AppSettings) -> String {
+    if settings.theme.auto_mode.eq_ignore_ascii_case("schedule") {
+        use chrono::Timelike;
+        let hour = chrono::Local::now().hour() as u8;
+        let day_s = settings.theme.day_start_hour % 24;
+        let night_s = settings.theme.night_start_hour % 24;
+        let is_day = if day_s <= night_s {
+            hour >= day_s && hour < night_s
+        } else {
+            hour >= day_s || hour < night_s
+        };
+        let picked = if is_day {
+            settings.theme.day_theme.trim()
+        } else {
+            settings.theme.night_theme.trim()
+        };
+        if !picked.is_empty() {
+            return picked.to_string();
+        }
+    }
+    settings.active_theme.clone()
 }
 
 pub fn reveal_main_and_close_splash(app: &tauri::AppHandle) {
@@ -2767,11 +2808,15 @@ pub fn get_splash_info(app: tauri::AppHandle) -> Result<SplashInfoDto, String> {
     let settings = load_settings(&data_dir.path).unwrap_or_default();
     let themes = scan_themes(&assets_dir.join("themes"), &data_dir.path.join("themes"))
         .unwrap_or_default();
-    let active = themes.iter().find(|t| t.id == settings.active_theme);
+    let effective_theme_id = resolve_effective_theme_id_for_splash(&settings);
+    let active = themes
+        .iter()
+        .find(|t| t.id == effective_theme_id)
+        .or_else(|| themes.iter().find(|t| t.id == settings.active_theme));
 
     let theme_id = active
         .map(|t| t.id.clone())
-        .unwrap_or_else(|| settings.active_theme.clone());
+        .unwrap_or_else(|| effective_theme_id.clone());
     let theme_name = active
         .map(|t| t.name.clone())
         .unwrap_or_else(|| "Papier Hell".to_string());
@@ -2779,8 +2824,15 @@ pub fn get_splash_info(app: tauri::AppHandle) -> Result<SplashInfoDto, String> {
         .map(|t| t.mode.clone())
         .unwrap_or_else(|| "light".to_string());
     let explicit = active.and_then(|t| t.atmosphere.splash_image.as_deref());
+    let theme_dir_path = active.map(|t| PathBuf::from(&t.dir));
 
-    let image_data_url = find_splash_image(&assets_dir, &data_dir.path, &theme_id, explicit)
+    let image_data_url = find_splash_image(
+        &assets_dir,
+        &data_dir.path,
+        theme_dir_path.as_deref(),
+        &theme_id,
+        explicit,
+    )
         .and_then(|path| {
             let mime = image_mime_for_path(&path)?;
             let bytes = std::fs::read(&path).ok()?;
@@ -4074,7 +4126,6 @@ pub fn dictation_start(
     app: tauri::AppHandle,
     audio: tauri::State<'_, AudioEngine>,
     speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
-    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
     request: crate::dictation_state::DictationStartRequest,
 ) -> Result<(), String> {
     let data_dir = resolve_data_dir(&app)?;
@@ -4085,8 +4136,13 @@ pub fn dictation_start(
 
     // RAM-Schutz-Koordination mit text_core (Spec 021)
     let tc_settings = app_settings.text_core.clone();
+    #[cfg(feature = "local-ai")]
+    let text_core_opt = tauri::Manager::try_state::<crate::text_core_state::TextCoreCoordinator>(&app);
+    #[cfg(feature = "local-ai")]
     if tc_settings.coordinate_with_dictation {
-        text_core.unload_all();
+        if let Some(ref tc) = text_core_opt {
+            tc.unload_all();
+        }
     }
 
     let proj_path = request
@@ -4104,16 +4160,24 @@ pub fn dictation_start(
         .quote_style
         .unwrap_or_else(|| "de-standard".to_string());
 
+    #[cfg(feature = "local-ai")]
     let polish_fn: Option<std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>> =
         if tc_settings.t1_polish_dictation {
-            let tc = text_core.inner().clone();
-            let dd = data_dir.path.clone();
-            Some(std::sync::Arc::new(move |raw: &str| {
-                tc.polish_dictation_if_enabled(&dd, &tc_settings, raw)
-            }))
+            text_core_opt.map(|text_core| {
+                let tc = text_core.inner().clone();
+                let dd = data_dir.path.clone();
+                std::sync::Arc::new(move |raw: &str| {
+                    tc.polish_dictation_if_enabled(&dd, &tc_settings, raw)
+                }) as std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>
+            })
         } else {
             None
         };
+    #[cfg(not(feature = "local-ai"))]
+    let polish_fn: Option<std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>> = {
+        let _ = tc_settings;
+        None
+    };
 
     speech.start_live(
         app,
@@ -4153,13 +4217,15 @@ pub fn dictation_unload_model(
 pub async fn dictation_transcribe_file(
     app: tauri::AppHandle,
     speech: tauri::State<'_, crate::dictation_state::SpeechCoordinator>,
-    text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
     request: crate::dictation_state::DictationFileRequest,
 ) -> Result<crate::dictation_state::DictationFileResult, String> {
     let data_dir = resolve_data_dir(&app)?;
     let app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    #[cfg(feature = "local-ai")]
     if app_settings.text_core.coordinate_with_dictation {
-        text_core.unload_all();
+        if let Some(text_core) = tauri::Manager::try_state::<crate::text_core_state::TextCoreCoordinator>(&app) {
+            text_core.unload_all();
+        }
     }
     let diktat = request.settings.clone().unwrap_or(app_settings.diktat);
     let proj_path = request
@@ -4211,6 +4277,7 @@ pub fn save_text_core_settings(
     save_settings(&data_dir.path, &app_settings).map_err(|e| e.to_string())
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_status(
     app: tauri::AppHandle,
@@ -4220,6 +4287,7 @@ pub fn text_core_status(
     Ok(text_core.status(&data_dir.path))
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_unload(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4227,6 +4295,7 @@ pub fn text_core_unload(
     text_core.unload_all()
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_cancel(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4234,6 +4303,7 @@ pub fn text_core_cancel(
     text_core.cancel();
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_detect_languages(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4247,6 +4317,7 @@ pub async fn text_core_detect_languages(
         .map_err(|e| format!("Spracherkennung abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_check_commas(
     app: tauri::AppHandle,
@@ -4266,6 +4337,7 @@ pub async fn text_core_check_commas(
     .map_err(|e| format!("KI-Kommaprüfung abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_check_confusables(
     app: tauri::AppHandle,
@@ -4284,6 +4356,7 @@ pub async fn text_core_check_confusables(
     .map_err(|e| format!("Verwechslungs-Radar abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_extract_entities(
     app: tauri::AppHandle,
@@ -4318,6 +4391,7 @@ pub async fn text_core_extract_entities(
     .map_err(|e| format!("Begriffs-Radar abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_extract_times(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4329,6 +4403,7 @@ pub async fn text_core_extract_times(
         .map_err(|e| format!("Zeit-Finder abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TaxoDraftSource {
@@ -4337,6 +4412,7 @@ pub enum TaxoDraftSource {
     Selection { text: String, context: Option<String> },
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_build_taxo_draft(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4381,6 +4457,7 @@ pub fn text_core_build_taxo_draft(
     }
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_note_echoes(
     app: tauri::AppHandle,
@@ -4410,6 +4487,7 @@ pub async fn text_core_note_echoes(
     .map_err(|e| format!("Notiz-Echo abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_find_duplicates(
     app: tauri::AppHandle,
@@ -4439,6 +4517,7 @@ pub async fn text_core_find_duplicates(
     .map_err(|e| format!("Doppelungs-Radar abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_consistency_check(
     text_core: tauri::State<'_, crate::text_core_state::TextCoreCoordinator>,
@@ -4454,6 +4533,7 @@ pub async fn text_core_consistency_check(
         .map_err(|e| format!("Konsistenz-Check abgebrochen: {e}"))?
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_list_byom_models(
     app: tauri::AppHandle,
@@ -4463,6 +4543,7 @@ pub fn text_core_list_byom_models(
     Ok(text_core.list_byom_models(&data_dir.path))
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub fn text_core_open_llm_folder(app: tauri::AppHandle) -> Result<(), String> {
     let data_dir = resolve_data_dir(&app)?;
@@ -4473,6 +4554,7 @@ pub fn text_core_open_llm_folder(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Modell-Ordner konnte nicht geöffnet werden: {e}"))
 }
 
+#[cfg(feature = "local-ai")]
 #[tauri::command]
 pub async fn text_core_run_workshop_task(
     app: tauri::AppHandle,
@@ -4507,4 +4589,343 @@ pub async fn text_core_run_workshop_task(
     })
     .await
     .map_err(|e| format!("KI-Werkstatt abgebrochen: {e}"))?
+}
+
+// Kompakte No-Op-Stubs für Builds ohne `--features local-ai` (Spec 022 DoD)
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_status() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({
+        "runtime_installed": false,
+        "state_label": "Deaktiviert (ohne local-ai gebaut)",
+        "busy": false,
+        "loaded_count": 0,
+        "modules": [],
+        "byom_models_dir": "",
+        "byom_models_count": 0,
+        "byom_cli_available": false
+    }))
+}
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_unload() -> usize { 0 }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_cancel() {}
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_detect_languages() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_check_commas(text: String) -> Result<Vec<CommaHint>, String> {
+    Ok(core_analyze_commas(&text))
+}
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_check_confusables() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_extract_entities() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_extract_times() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_build_taxo_draft() -> sm_core::TaxoDraft { sm_core::TaxoDraft::default() }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_note_echoes() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_find_duplicates() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_consistency_check() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({ "findings": [], "summary": "local-ai ist in diesem Build deaktiviert." }))
+}
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_list_byom_models() -> Result<Vec<serde_json::Value>, String> { Ok(Vec::new()) }
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub fn text_core_open_llm_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let llm_dir = data_dir.path.join("models").join("llm");
+    std::fs::create_dir_all(&llm_dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(llm_dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| format!("Modell-Ordner konnte nicht geöffnet werden: {e}"))
+}
+
+#[cfg(not(feature = "local-ai"))]
+#[tauri::command]
+pub async fn text_core_run_workshop_task() -> Result<String, String> {
+    Err("Dieses Build wurde ohne Feature 'local-ai' erstellt.".to_string())
+}
+
+// =============================================================================
+// Spec 022: Theme-Studio, Hybrid-Ghostwriter, Alltagshelfer & v1.0-Finish
+// =============================================================================
+
+pub struct StartupOpenPathState(pub std::sync::Mutex<Option<String>>);
+
+#[tauri::command]
+pub fn get_startup_open_path(
+    state: tauri::State<'_, StartupOpenPathState>,
+) -> Option<String> {
+    state.0.lock().ok().and_then(|mut g| g.take())
+}
+
+#[tauri::command]
+pub async fn ghostwriter_suggest(
+    app: tauri::AppHandle,
+    prefix: String,
+    text: String,
+    project_dir: Option<String>,
+    min_chars: Option<usize>,
+) -> Result<Option<String>, String> {
+    let data_dir = resolve_data_dir(&app).ok().map(|d| d.path);
+    let proj_opt = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let min_c = min_chars.unwrap_or(4);
+    tauri::async_runtime::spawn_blocking(move || {
+        let idx = sm_core::GhostwriterIndex::build(&text, proj_opt.as_deref(), data_dir.as_deref());
+        Ok(idx.suggest(&prefix, min_c))
+    })
+    .await
+    .map_err(|e| format!("Ghostwriter-Fehler: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_ghostwriter_settings(app: tauri::AppHandle) -> Result<sm_core::GhostwriterSettings, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let settings = load_settings(&data_dir.path).map_err(|e| e.to_string())?;
+    Ok(settings.ghostwriter)
+}
+
+#[tauri::command]
+pub fn save_ghostwriter_settings(
+    app: tauri::AppHandle,
+    settings: sm_core::GhostwriterSettings,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut app_settings = load_settings(&data_dir.path).unwrap_or_default();
+    app_settings.ghostwriter = settings;
+    save_settings(&data_dir.path, &app_settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn load_search_store_cmd(app: tauri::AppHandle) -> Result<sm_core::SearchHistoryStore, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::load_search_store(&data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_search_store_cmd(
+    app: tauri::AppHandle,
+    store: sm_core::SearchHistoryStore,
+) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::save_search_store(&data_dir.path, &store).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn push_search_history_cmd(
+    app: tauri::AppHandle,
+    query: String,
+) -> Result<sm_core::SearchHistoryStore, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut store = sm_core::load_search_store(&data_dir.path).unwrap_or_default();
+    sm_core::push_search_history(&mut store, &query, 20);
+    sm_core::save_search_store(&data_dir.path, &store).map_err(|e| e.to_string())?;
+    Ok(store)
+}
+
+#[tauri::command]
+pub fn save_user_theme_cmd(
+    app: tauri::AppHandle,
+    payload: sm_core::ThemeStudioPayload,
+) -> Result<sm_core::DiscoveredTheme, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::save_user_theme(&data_dir.path, &payload).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_theme_bundle_cmd(
+    app: tauri::AppHandle,
+    theme_id: String,
+    dest_path: String,
+) -> Result<(), String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::export_theme_bundle(
+        &assets_dir.join("themes"),
+        &data_dir.path.join("themes"),
+        &theme_id,
+        Path::new(&dest_path),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_theme_bundle_cmd(
+    app: tauri::AppHandle,
+    src_path: String,
+) -> Result<sm_core::DiscoveredTheme, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    sm_core::import_theme_bundle(Path::new(&src_path), &data_dir.path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn read_standalone_recipe_cmd(abs_path: String) -> Result<String, String> {
+    sm_core::read_standalone_recipe_file(Path::new(&abs_path)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_standalone_recipe_cmd(
+    abs_path: String,
+    content: String,
+) -> Result<sm_core::RecipePreviewPayload, String> {
+    sm_core::save_standalone_recipe_file(Path::new(&abs_path), &content).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn parse_standalone_recipe_cmd(
+    abs_path: Option<String>,
+    raw_source: Option<String>,
+    target_servings: Option<u32>,
+) -> Result<sm_core::RecipePreviewPayload, String> {
+    let path_opt = abs_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(Path::new);
+    sm_core::parse_standalone_recipe_preview(path_opt, raw_source.as_deref(), target_servings)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_single_recipe_pdf_cmd(
+    app: tauri::AppHandle,
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    cook_path: String,
+    output_pdf: String,
+    options: sm_core::RecipeFormatOptions,
+) -> Result<String, String> {
+    let assets_dir = resolve_assets_dir(&app)?;
+    let data_dir = resolve_data_dir(&app)?;
+    let raw_cook = sm_core::read_standalone_recipe_file(Path::new(&cook_path)).map_err(|e| e.to_string())?;
+    let fallback_title = Path::new(&cook_path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace(['_', '-'], " "));
+    let preview = sm_core::parse_recipe_with_warenkunde(
+        None,
+        &raw_cook,
+        fallback_title.as_deref(),
+        options.portionen,
+    )
+    .map_err(|e| e.to_string())?;
+    let json_bytes = serde_json::to_vec(&preview.recipe).map_err(|e| e.to_string())?;
+    let mut generated_assets: HashMap<String, Vec<u8>> = HashMap::new();
+    generated_assets.insert("rezept_single.json".to_string(), json_bytes);
+
+    let presets = load_all_presets(&assets_dir, &data_dir.path).map_err(|e| e.to_string())?;
+    let preset = presets
+        .iter()
+        .find(|p| p.id == "kochbuch")
+        .or_else(|| presets.first())
+        .ok_or_else(|| "Kein Export-Preset gefunden.".to_string())?;
+    let template_path = sm_core::resolve_preset_template_path(preset, &assets_dir, &data_dir.path)
+        .map_err(|e| e.to_string())?;
+    sm_core::stage_template_media(&template_path, &mut generated_assets).map_err(|e| e.to_string())?;
+
+    let mut cfg = preset.to_effective_config(&ExportOverrides {
+        proof_mode: Some("clean".to_string()),
+        ..Default::default()
+    });
+    cfg.meta.title = preview.recipe.title.clone();
+    let config_json = serde_json::to_string(&cfg).map_err(|e| e.to_string())?;
+    let body = sm_core::build_standalone_recipe_typst("rezept_single.json", &options);
+    let out_path = PathBuf::from(&output_pdf);
+    if let Some(parent) = out_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
+    let _res = compile_staged(
+        compiler.inner(),
+        &StagedCompileRequest {
+            template_path,
+            output_pdf: out_path.clone(),
+            source_root: Path::new(&cook_path).parent().map(Path::to_path_buf),
+            chapters: vec![("manuscript.typ".to_string(), body)],
+            generated_assets,
+            config_json,
+            book_plan_json: None,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(out_path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn get_handbook_markdown() -> String {
+    include_str!("../../../docs/ANLEITUNG.md").to_string()
+}
+
+#[derive(serde::Serialize)]
+pub struct AppAboutInfoDto {
+    pub version: String,
+    pub features: Vec<String>,
+    pub data_dir: String,
+    pub portable: bool,
+    pub licenses_text: String,
+    pub credit: String,
+}
+
+#[tauri::command]
+pub fn get_app_about_info(app: tauri::AppHandle) -> Result<AppAboutInfoDto, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let mut features = Vec::new();
+    #[cfg(feature = "local-ai")]
+    features.push("local-ai".to_string());
+    if sm_core::taxo_engine_name() == "taxolang-native" {
+        features.push("taxolang-native".to_string());
+    } else {
+        features.push("taxolang-fallback".to_string());
+    }
+    Ok(AppAboutInfoDto {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        features,
+        data_dir: data_dir.path.to_string_lossy().into_owned(),
+        portable: data_dir.portable,
+        licenses_text: include_str!("../../../LICENSES.txt").to_string(),
+        credit: "Developed by Gemini and a Human".to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn open_data_dir_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let data_dir = resolve_data_dir(&app)?;
+    std::fs::create_dir_all(&data_dir.path).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(data_dir.path.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| format!("Datenordner konnte nicht geöffnet werden: {e}"))
 }

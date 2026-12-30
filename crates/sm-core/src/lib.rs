@@ -10,6 +10,7 @@ pub mod diff;
 pub mod doc_header;
 pub mod document;
 pub mod error;
+pub mod ghostwriter;
 pub mod ghostscript;
 pub mod hardware;
 pub mod import;
@@ -95,9 +96,12 @@ pub use tools::{
     IccProfileInfo, ToolStatus, ToolsStatusReport,
 };
 pub use cooklang_bridge::{
-    create_recipe_file, list_project_recipes, parse_recipe_with_warenkunde, read_recipe_file,
-    write_recipe_file, RecipeFileEntry, RecipePreviewPayload,
+    build_standalone_recipe_typst, create_recipe_file, list_project_recipes,
+    parse_recipe_with_warenkunde, parse_standalone_recipe_preview, read_recipe_file,
+    read_standalone_recipe_file, save_standalone_recipe_file, write_recipe_file,
+    RecipeFileEntry, RecipeFormatOptions, RecipePreviewPayload,
 };
+pub use ghostwriter::GhostwriterIndex;
 pub use sm_cooklang;
 pub use comma_check::{analyze_commas, CommaHint, HintSource};
 pub use compiler::{
@@ -168,11 +172,13 @@ pub use hardware::{
     HardwareRecommendations,
 };
 pub use settings::{
-    build_lookup_url, load_settings, push_recent_item, read_plugin_config, save_settings,
-    validate_id, write_plugin_config, AppSettings, AtmosphereSettings, DictationSettings,
-    EditorSettings, LektoratSettings, LookupSource, RecentEntry, RulerButtonSlot,
-    RulerButtonsSettings, RulerSettings, TextCoreSettings, ThemeSettings, ToolsSettings,
-    UiSettings, PLUGIN_CONFIGS_DIR_NAME, SETTINGS_FILE_NAME,
+    build_lookup_url, load_search_store, load_settings, push_recent_item, push_search_history,
+    read_plugin_config, save_search_store, save_settings, validate_id, write_plugin_config,
+    AppSettings, AtmosphereSettings, DictationSettings, EditorSettings, GhostwriterSettings,
+    LektoratSettings, LookupSource, RecentEntry, RegexFavorite, RulerButtonSlot,
+    RulerButtonsSettings, RulerSettings, SearchHistoryStore, TextCoreSettings, ThemeSettings,
+    ToolsSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME, REGEX_PATTERNS_FILE_NAME,
+    SETTINGS_FILE_NAME,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,
@@ -196,9 +202,11 @@ pub use taxo::{
     TAXO_PROFILE_FILE_NAME,
 };
 pub use theme::{
-    load_theme_css, resolve_theme_asset, rewrite_theme_css_urls, scan_themes, DiscoveredTheme,
+    export_theme_bundle, import_theme_bundle, load_theme_css, resolve_theme_asset,
+    rewrite_theme_css_urls, save_user_theme, scan_themes, wcag_contrast_ratio, DiscoveredTheme,
     ThemeAtmosphere, ThemeDesk, ThemeDeskCorners, ThemeDeskProp, ThemeGear, ThemeManifest,
-    ThemeMechanics, ThemePreview, ThemeRuler, THEME_CSS_NAME, THEME_MANIFEST_NAME,
+    ThemeMechanics, ThemePreview, ThemeRuler, ThemeStudioPayload, THEME_CSS_NAME,
+    THEME_MANIFEST_NAME,
 };
 pub use thesaurus::{find_thesaurus_file, SynonymEntry, SynonymGroup, ThesaurusIndex};
 pub use vocabulary::{

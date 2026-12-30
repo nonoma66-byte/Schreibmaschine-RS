@@ -76,9 +76,33 @@ export function createMechanicsEngine(canvasEl, paperEl) {
     return gears.some((g) => Number(g.idle_rpm) > 0);
   }
 
+  function getChassisRect(width, height) {
+    const rel = themeSpec?.mechanicsConfig?.chassis_image;
+    if (!rel) return null;
+    const url = buildThemeAssetUrl(themeSpec.themeBaseUrl, themeSpec.themeId, rel);
+    const img = loadImage(url, drawSingleFrame);
+    if (!img) return null;
+    // Verzerrungsfreie Skalierung: Seitenverhältnis exakt bewahren (auch im Vollbildmodus!)
+    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    let drawH = Math.min(height, 200);
+    let drawW = drawH * aspect;
+    if (drawW > width * 1.04) {
+      drawW = width * 1.04;
+      drawH = drawW / Math.max(0.01, aspect);
+    }
+    const dx = (width - drawW) * 0.5;
+    const dy = height - drawH;
+    return { img, dx, dy, drawW, drawH };
+  }
+
   function drawGearsLayer(ctx, width, height, layerName) {
     const gears = themeSpec?.mechanicsConfig?.gears;
     if (!Array.isArray(gears) || gears.length === 0) return;
+
+    const hasChassis = Boolean(themeSpec?.mechanicsConfig?.chassis_image);
+    const chassis = hasChassis ? getChassisRect(width, height) : null;
+    if (hasChassis && !chassis) return;
+    const ref = chassis || { dx: 0, dy: 0, drawW: width, drawH: height };
 
     for (const gear of gears) {
       const targetLayer = gear.layer === "front" ? "front" : "behind";
@@ -87,14 +111,17 @@ export function createMechanicsEngine(canvasEl, paperEl) {
       const img = loadImage(url, drawSingleFrame);
       if (!img) continue;
 
-      const cx = (Number(gear.x) || 0.5) * width;
-      const cy = (Number(gear.y) || 0.9) * height;
+      const cx = ref.dx + (Number(gear.x) || 0.5) * ref.drawW;
+      const cy = ref.dy + (Number(gear.y) || 0.9) * ref.drawH;
       const scale = Number(gear.scale) || 1.0;
       const teeth = Math.max(4, Number(gear.teeth) || 24);
       const dir = Number(gear.direction) < 0 ? -1 : 1;
       const ratio = 24 / teeth;
       const angle = gearBaseAngle * ratio * dir;
-      const drawSize = Math.min(160, Math.max(40, Math.min(width, height) * 0.68)) * scale;
+      const baseSize = Math.min(180, Math.max(36, Math.min(ref.drawW, ref.drawH) * 0.68)) * scale;
+      const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+      const drawW = imgAspect >= 1 ? baseSize : baseSize * imgAspect;
+      const drawH = imgAspect >= 1 ? baseSize / imgAspect : baseSize;
 
       // Physikalischer Schatten wird vor dem Rotieren gesetzt (dreht sich nicht mit!)
       ctx.save();
@@ -104,24 +131,16 @@ export function createMechanicsEngine(canvasEl, paperEl) {
       ctx.shadowOffsetY = 5;
       ctx.translate(cx, cy);
       ctx.rotate(angle);
-      ctx.drawImage(img, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+      ctx.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       ctx.restore();
     }
   }
 
   function drawChassis(ctx, width, height) {
-    const rel = themeSpec?.mechanicsConfig?.chassis_image;
-    if (!rel) return;
-    const url = buildThemeAssetUrl(themeSpec.themeBaseUrl, themeSpec.themeId, rel);
-    const img = loadImage(url, drawSingleFrame);
-    if (!img) return;
-    const drawH = Math.min(height, 200);
-    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-    const drawW = Math.min(width * 1.06, Math.max(width, drawH * aspect * 0.7));
-    const dx = (width - drawW) * 0.5;
-    const dy = height - drawH;
+    const rect = getChassisRect(width, height);
+    if (!rect) return;
     ctx.save();
-    ctx.drawImage(img, dx, dy, drawW, drawH);
+    ctx.drawImage(rect.img, rect.dx, rect.dy, rect.drawW, rect.drawH);
     ctx.restore();
   }
 
@@ -512,9 +531,18 @@ export function createMechanicsEngine(canvasEl, paperEl) {
     };
   }
 
-  window.addEventListener("resize", () => {
+  const redrawAfterResize = () => {
+    resize();
     drawSingleFrame();
+  };
+  window.addEventListener("resize", redrawAfterResize);
+  document.addEventListener("fullscreenchange", () => {
+    requestAnimationFrame(redrawAfterResize);
   });
+  if (canvasEl && typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(redrawAfterResize);
+    ro.observe(canvasEl);
+  }
 
   return {
     triggerKey,

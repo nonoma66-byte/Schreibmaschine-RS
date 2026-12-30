@@ -1,0 +1,7 @@
+id = "daisy_wheel"
+name = "Typenrad-Renderer (Daisy Wheel)"
+version = "1.0.0"
+description = "Drehendes Typenrad mit Speichen und Hammer-Anschlag als Alternative zu klassischen Typenhebeln (0 % Idle-Last)."
+author = "Schreibmaschine RS"
+default_enabled = false
+api_version = "3.0"

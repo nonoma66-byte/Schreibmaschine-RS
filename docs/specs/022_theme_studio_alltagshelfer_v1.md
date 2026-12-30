@@ -1,6 +1,6 @@
 # Spec 022: Theme-Studio, Ghostwriter, Alltagshelfer & v1.0-Finish
 
-**Status:** Bereit zur Umsetzung  
+**Status:** Abgeschlossen (v1.0.0)  
 **Baut auf:** Spec 001–021 (insb. Material-Theming Spec 008/009 inkl. Lock-Key-Indikator, `ProjectVocabulary` Spec 011/014, bestehendes `pageGuides.js` aus Spec 003, `audio-core`, Release-Build `build.ps1`)  
 **Ziel:** Das große Finale zur **Version 1.0**: grafisches **Theme-Studio** mit WCAG-Kontrast-Ampel, ruhiger Offline-**Hybrid-Ghostwriter**, bewährte Alltagshelfer (Normseiten-Delta, Suchverlauf, Regex-Favoriten, Blindtext-Generator, Typenrad-Renderer, einheitliches **`F1`-Overlay** inkl. Handbuch), Windows-Dateiverknüpfungen und vollständige v1.0-Abnahme.
 

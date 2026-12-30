@@ -16,6 +16,8 @@ pub struct RecipeCall {
     pub bild: Option<String>,
     pub titel: Option<String>,
     pub spalte: Option<String>,
+    #[serde(default)]
+    pub extra_named: Vec<(String, String)>,
 }
 
 fn stable_hash_hex(input: &str) -> String {
@@ -28,26 +30,45 @@ fn stable_hash_hex(input: &str) -> String {
     format!("{hash:016x}")
 }
 
-fn resolve_safe_recipe_path(root_dir: &Path, rel: &str) -> Option<std::path::PathBuf> {
+fn resolve_safe_recipe_path_with_options(
+    root_dir: Option<&Path>,
+    rel: &str,
+    allow_absolute_cook: bool,
+) -> Option<std::path::PathBuf> {
     let trimmed = rel.trim().replace('\\', "/");
     if trimmed.is_empty() || trimmed.contains('\0') {
         return None;
     }
     let p = Path::new(&trimmed);
-    if p.is_absolute() {
+    // `..` ist auch bei absoluten Pfaden verboten
+    if p.components().any(|c| matches!(c, Component::ParentDir)) {
         return None;
     }
+    if p.is_absolute() {
+        if !allow_absolute_cook {
+            return None;
+        }
+        let is_cook = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("cook"));
+        if !is_cook || !p.is_file() {
+            return None;
+        }
+        return p.canonicalize().ok();
+    }
+    let root = root_dir?;
     for comp in p.components() {
         match comp {
             Component::CurDir | Component::Normal(_) => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
         }
     }
-    let candidate = root_dir.join(p);
+    let candidate = root.join(p);
     if !candidate.is_file() {
         return None;
     }
-    let canon_root = root_dir.canonicalize().ok()?;
+    let canon_root = root.canonicalize().ok()?;
     let canon_cand = candidate.canonicalize().ok()?;
     if !canon_cand.starts_with(&canon_root) {
         return None;
@@ -184,11 +205,21 @@ fn parse_rezept_args(inner: &str) -> Option<RecipeCall> {
     let mut bild: Option<String> = None;
     let mut titel: Option<String> = None;
     let mut spalte: Option<String> = None;
+    let mut extra_named: Vec<(String, String)> = Vec::new();
 
     for arg in args {
-        if let Some((k, v)) = arg.split_once(':') {
+        let named_pair = arg.split_once(':').and_then(|(k, v)| {
             let key = k.trim();
-            let val = v.trim();
+            if !key.is_empty()
+                && (key.as_bytes()[0].is_ascii_alphabetic() || key.as_bytes()[0] == b'_')
+                && key.bytes().all(is_ident_char)
+            {
+                Some((key, v.trim()))
+            } else {
+                None
+            }
+        });
+        if let Some((key, val)) = named_pair {
             match key {
                 "portionen" | "servings" => {
                     if let Ok(n) = val.parse::<u32>() {
@@ -215,6 +246,12 @@ fn parse_rezept_args(inner: &str) -> Option<RecipeCall> {
                         spalte = Some(s.to_string());
                     }
                 }
+                "layout" | "akzent" | "sw" | "bild_pos" | "zeiten" | "geschirr" | "tags"
+                | "hervorhebung" => {
+                    if !val.is_empty() {
+                        extra_named.push((key.to_string(), val.to_string()));
+                    }
+                }
                 _ => {}
             }
         } else if path.is_none() {
@@ -231,6 +268,7 @@ fn parse_rezept_args(inner: &str) -> Option<RecipeCall> {
         bild,
         titel,
         spalte,
+        extra_named,
     })
 }
 
@@ -240,9 +278,21 @@ fn is_ident_char(b: u8) -> bool {
 
 /// Parst alle `#rezept(...)`-Aufrufe in Prosa-Typst, schreibt das JSON nach `__sm_recipes__/`
 /// in `extra_assets` und gibt den umgeschriebenen Typst-Quelltext für das Staging zurück.
+/// In Projekt-Exports bleiben relative Pfade strikt auf `root_dir` beschränkt (`allow_absolute_cook = false`).
 pub fn stage_recipes_for_text(
     text: &str,
     root_dir: &Path,
+    extra_assets: &mut HashMap<String, Vec<u8>>,
+    warnings: &mut Vec<String>,
+) -> String {
+    stage_recipes_for_text_with_options(text, Some(root_dir), false, extra_assets, warnings)
+}
+
+/// Wie [`stage_recipes_for_text`], erlaubt optional absolute `.cook`-Dateipfade für lose Dokumente außerhalb eines Projekts.
+pub fn stage_recipes_for_text_with_options(
+    text: &str,
+    root_dir: Option<&Path>,
+    allow_absolute_cook: bool,
     extra_assets: &mut HashMap<String, Vec<u8>>,
     warnings: &mut Vec<String>,
 ) -> String {
@@ -327,7 +377,11 @@ pub fn stage_recipes_for_text(
                             .and_then(|s| s.to_str())
                             .map(|s| s.replace(['_', '-'], " "));
 
-                        let json_bytes = match resolve_safe_recipe_path(root_dir, &call.path) {
+                        let json_bytes = match resolve_safe_recipe_path_with_options(
+                            root_dir,
+                            &call.path,
+                            allow_absolute_cook,
+                        ) {
                             Some(abs_path) => match fs::read_to_string(&abs_path) {
                                 Ok(raw_cook) => {
                                     let clean = raw_cook.strip_prefix('\u{feff}').unwrap_or(&raw_cook);
@@ -394,6 +448,9 @@ pub fn stage_recipes_for_text(
                         }
                         if let Some(ref sp) = call.spalte {
                             rebuilt.push_str(&format!(", spalte: {sp}"));
+                        }
+                        for (k, v) in &call.extra_named {
+                            rebuilt.push_str(&format!(", {k}: {v}"));
                         }
                         rebuilt.push(')');
 

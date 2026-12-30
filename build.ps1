@@ -69,11 +69,15 @@ try {
 
     $AssetsDst = Join-Path $StageDir "assets"
     New-Item -ItemType Directory -Force -Path $AssetsDst | Out-Null
-    foreach ($sub in @("templates", "presets", "themes", "plugins", "sounds", "splash")) {
+    foreach ($sub in @("templates", "presets", "themes", "plugins", "sounds", "splash", "dicts", "csl")) {
         $srcSub = Join-Path $Root "assets\$sub"
         if (Test-Path $srcSub) {
             Copy-Item -Path $srcSub -Destination (Join-Path $AssetsDst $sub) -Recurse -Force
         }
+    }
+    $resourcesToml = Join-Path $Root "assets\resources.toml"
+    if (Test-Path $resourcesToml) {
+        Copy-Item -Path $resourcesToml -Destination (Join-Path $AssetsDst "resources.toml") -Force
     }
 
     foreach ($docFile in @("LICENSE", "LICENSES.txt", "README.md")) {

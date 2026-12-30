@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sm_cooklang::{
     format_quantity_de, match_ingredients_to_warenkunde, normalize_unit, parse_cooklang_recipe,
-    stage_recipes_for_text, WarenkundeEntry,
+    stage_recipes_for_text, stage_recipes_for_text_with_options, WarenkundeEntry,
 };
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -159,6 +159,56 @@ fn stages_recipes_skips_comments_and_blocks_traversal() {
     let valid_str = String::from_utf8_lossy(valid_json);
     assert!(valid_str.contains("\"servings\":4"), "got {valid_str}");
     assert!(valid_str.contains("1\u{00a0}l") || valid_str.contains("1000"), "got {valid_str}");
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn stages_absolute_cook_only_when_enabled_and_preserves_extra_args() {
+    let root = make_temp_dir("sm022_stage_abs");
+    let cook_file = root.join("eierkuchen.cook");
+    fs::write(
+        &cook_file,
+        "---\ntitle: Eierkuchen\nservings: 2\n---\n\n@Mehl{120%g} mit @Milch{200%ml} verquirlen.\n",
+    )
+    .unwrap();
+    let abs_fwd = cook_file.to_string_lossy().replace('\\', "/");
+    let text = format!(
+        "#rezept(\"{abs_fwd}\", portionen: 4, layout: \"klassisch\", sw: true, zeiten: false)\n\
+         #rezept(\"../escape.cook\")\n"
+    );
+
+    // 1. In Projekt-Exports (allow_absolute_cook = false): absoluter Pfad wird geblockt
+    let mut assets_strict = HashMap::new();
+    let mut warn_strict = Vec::new();
+    let _ = stage_recipes_for_text_with_options(
+        &text,
+        Some(&root),
+        false,
+        &mut assets_strict,
+        &mut warn_strict,
+    );
+    assert_eq!(warn_strict.len(), 2, "expected both blocked: {warn_strict:?}");
+
+    // 2. In losen Dokumenten (allow_absolute_cook = true): absoluter .cook-Pfad klappt, `..` bleibt geblockt, Extras erhalten
+    let mut assets_free = HashMap::new();
+    let mut warn_free = Vec::new();
+    let staged = stage_recipes_for_text_with_options(
+        &text,
+        None,
+        true,
+        &mut assets_free,
+        &mut warn_free,
+    );
+    assert!(staged.contains("portionen: 4"), "got {staged}");
+    assert!(staged.contains("layout: \"klassisch\""), "got {staged}");
+    assert!(staged.contains("sw: true"), "got {staged}");
+    assert!(staged.contains("zeiten: false"), "got {staged}");
+    assert_eq!(warn_free.len(), 1, "only ../escape.cook should warn: {warn_free:?}");
+    let valid_found = assets_free
+        .values()
+        .any(|b| String::from_utf8_lossy(b).contains("Eierkuchen"));
+    assert!(valid_found, "expected staged Eierkuchen JSON");
 
     let _ = fs::remove_dir_all(&root);
 }

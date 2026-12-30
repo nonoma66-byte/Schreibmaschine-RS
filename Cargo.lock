@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "audio-core"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "hound",
  "nnnoiseless",
@@ -5376,9 +5376,10 @@ dependencies = [
 
 [[package]]
 name = "schreibmaschine-rs"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "audio-core",
+ "chrono",
  "reqwest",
  "serde",
  "serde_json",
@@ -5389,6 +5390,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
  "text-core",
 ]
 
@@ -5722,7 +5724,7 @@ dependencies = [
 
 [[package]]
 name = "sm-cooklang"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "cooklang",
  "serde",
@@ -5732,7 +5734,7 @@ dependencies = [
 
 [[package]]
 name = "sm-core"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "citationberg",
@@ -5758,7 +5760,7 @@ dependencies = [
 
 [[package]]
 name = "sm-speech"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "audio-core",
  "cpal",
@@ -5773,7 +5775,7 @@ dependencies = [
 
 [[package]]
 name = "sm-typst"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "hayagriva",
  "serde",
@@ -6512,6 +6514,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-single-instance"
+version = "2.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "thiserror 2.0.23",
+ "tokio",
+ "tracing",
+ "windows-sys 0.61.2",
+ "zbus",
+]
+
+[[package]]
 name = "tauri-runtime"
 version = "2.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6653,7 +6671,7 @@ dependencies = [
 
 [[package]]
 name = "text-core"
-version = "0.5.0-beta.1"
+version = "1.0.0"
 dependencies = [
  "ort",
  "regex",

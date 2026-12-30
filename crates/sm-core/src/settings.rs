@@ -133,6 +133,8 @@ pub struct EditorSettings {
     pub last_export_preset: Option<String>,
     pub last_export_overrides: Option<crate::preset::ExportOverrides>,
     pub recent_items: Vec<RecentEntry>,
+    pub page_guide_mode: String,
+    pub normseite_chars: u32,
 }
 
 impl Default for EditorSettings {
@@ -149,6 +151,8 @@ impl Default for EditorSettings {
             last_export_preset: None,
             last_export_overrides: None,
             recent_items: Vec::new(),
+            page_guide_mode: "standard".to_string(),
+            normseite_chars: 1800,
         }
     }
 }
@@ -398,6 +402,86 @@ impl Default for TextCoreSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GhostwriterSettings {
+    pub enabled: bool,
+    pub min_chars: usize,
+    pub debounce_ms: u32,
+    pub disable_in_focus: bool,
+}
+
+impl Default for GhostwriterSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            min_chars: 4,
+            debounce_ms: 150,
+            disable_in_focus: true,
+        }
+    }
+}
+
+pub const REGEX_PATTERNS_FILE_NAME: &str = "regex_patterns.toml";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RegexFavorite {
+    pub name: String,
+    pub pattern: String,
+    pub replacement: String,
+    pub case_sensitive: bool,
+    pub use_regex: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SearchHistoryStore {
+    pub history: Vec<String>,
+    pub favorites: Vec<RegexFavorite>,
+}
+
+/// Fügt einen Suchbegriff dedupliziert vorne in den Verlauf ein (Standard max. 20 Einträge).
+pub fn push_search_history(store: &mut SearchHistoryStore, query: &str, max_items: usize) {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    store.history.retain(|h| h != trimmed);
+    store.history.insert(0, trimmed.to_string());
+    let limit = max_items.max(1);
+    if store.history.len() > limit {
+        store.history.truncate(limit);
+    }
+}
+
+/// Lädt Suchverlauf & Regex-Favoriten aus `<data_dir>/regex_patterns.toml` (Portable-sicher).
+pub fn load_search_store(data_dir: &Path) -> Result<SearchHistoryStore, CoreError> {
+    let path = data_dir.join(REGEX_PATTERNS_FILE_NAME);
+    if !path.exists() {
+        return Ok(SearchHistoryStore::default());
+    }
+    let raw = fs::read_to_string(&path).map_err(|source| CoreError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    toml::from_str(clean).map_err(|source| CoreError::TomlParse { path, source })
+}
+
+/// Speichert Suchverlauf & Regex-Favoriten in `<data_dir>/regex_patterns.toml`.
+pub fn save_search_store(data_dir: &Path, store: &SearchHistoryStore) -> Result<(), CoreError> {
+    if !data_dir.exists() {
+        fs::create_dir_all(data_dir).map_err(|source| CoreError::Io {
+            path: data_dir.to_path_buf(),
+            source,
+        })?;
+    }
+    let path = data_dir.join(REGEX_PATTERNS_FILE_NAME);
+    let content = toml::to_string_pretty(store)?;
+    fs::write(&path, content.as_bytes()).map_err(|source| CoreError::Io { path, source })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -412,6 +496,7 @@ pub struct AppSettings {
     pub tools: ToolsSettings,
     pub diktat: DictationSettings,
     pub text_core: TextCoreSettings,
+    pub ghostwriter: GhostwriterSettings,
 }
 
 impl Default for AppSettings {
@@ -428,6 +513,7 @@ impl Default for AppSettings {
             tools: ToolsSettings::default(),
             diktat: DictationSettings::default(),
             text_core: TextCoreSettings::default(),
+            ghostwriter: GhostwriterSettings::default(),
         }
     }
 }

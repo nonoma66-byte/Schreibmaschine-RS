@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
@@ -42,13 +43,16 @@ import {
   getAtmosphereSettings,
   getDataDirInfo,
   getEditorSettings,
+  getGhostwriterSettings,
   getLektoratSettings,
   getRulerButtons,
+  getStartupOpenPath,
   getThemeBaseUrl,
   getThemeScheduleSettings,
   getToolsSettings,
   getUiSettings,
   getVocabulary,
+  ghostwriterSuggest,
   importCsv,
   importExternalDocument,
   importImage,
@@ -61,6 +65,7 @@ import {
   listPlugins,
   listProjectRecipes,
   parseRecipePreview,
+  parseStandaloneRecipe,
   listPresets,
   listSnapshots,
   listThemes,
@@ -87,7 +92,9 @@ import {
   pickSaveFile,
   pickSaveFormat,
   pickSavePdf,
+  pickSaveStandaloneCookFile,
   pickSaveZip,
+  pickStandaloneCookFile,
   pickTaxoFiles,
   computeDiffAgainstFile,
   computeDiffAgainstSnapshot,
@@ -108,10 +115,12 @@ import {
   runProjectPreflight,
   saveAtmosphereSettings,
   saveEditorSettings,
+  saveGhostwriterSettings,
   saveLektoratSettings,
   saveManuscriptFile,
   saveProjectSettings,
   saveRulerButtons,
+  saveStandaloneRecipe,
   saveThemeScheduleSettings,
   saveToolsSettings,
   saveUiSettings,
@@ -143,24 +152,35 @@ import {
   refreshEditorBlockWidgets,
   refreshInteractiveCards,
   refreshMathWidgets,
+  redoEditor,
   replaceEditorContent,
   setEditorFocusDimming,
   setEditorBibEntries,
   setFootnoteOffset,
+  setGhostwriterConfig,
   setShowInvisibleChars,
   toggleInlineWrap,
+  undoEditor,
 } from "./editor/editor.js";
 import { scanFootnotes } from "./editor/bookProsa.js";
 import {
   serializeBild,
   serializeBildreihe,
   serializeCsvTabelle,
+  serializeRezept,
   serializeTable,
 } from "./editor/prosaBlocks.js";
 import { setupDeskDecor } from "./desk.js";
 import { parseDocHeader, upsertDocHeader } from "./editor/docHeader.js";
 import { createMechanicsEngine } from "./mechanics.js";
 import { createPluginHost } from "./plugin-api.js";
+import { setupAboutModal } from "./ui/aboutModal.js";
+import {
+  BLINDTEXT_GERMAN,
+  BLINDTEXT_LOREM,
+  BLINDTEXT_PROSA_TYPST,
+  createBlindtextStore,
+} from "./ui/blindtext.js";
 import { setupCommandPalette } from "./ui/commandPalette.js";
 import { createAutoThemeController } from "./ui/autoTheme.js";
 import { setupCsvModal } from "./ui/csvModal.js";
@@ -174,6 +194,7 @@ import {
 } from "./ui/bookBlueprint.js";
 import { setupFindBar } from "./ui/findBar.js";
 import { setupFootnoteApparatus } from "./ui/footnoteApparatus.js";
+import { setupHelpModal } from "./ui/helpModal.js";
 import { setupLektoratDrawer } from "./ui/lektoratDrawer.js";
 import { setupLockKeys } from "./ui/lockKeys.js";
 import { setupNotesDrawer } from "./ui/notesDrawer.js";
@@ -205,6 +226,7 @@ import { setupSourcesEditorModal } from "./ui/sourcesEditorModal.js";
 import { setupTaxoDrawer } from "./ui/taxoDrawer.js";
 import { setupTaxoEditorModal } from "./ui/taxoEditorModal.js";
 import { renderThemeGallery } from "./ui/themeGallery.js";
+import { setupThemeStudioModal } from "./ui/themeStudioModal.js";
 import { setupTitlebar } from "./ui/titlebar.js";
 import { setupWorkshopsDrawer } from "./ui/workshopsDrawer.js";
 
@@ -249,7 +271,9 @@ Hier steht nichts zwischen dir und deinem Text: ein ruhiges Blatt Papier, gedäm
 
 == So startest du
 
-- Drücke _Strg+P_ für die Befehlspalette (Kern- und Plugin-Befehle).
+- Drücke _Strg+K_ (oder _Strg+Umschalt+P_) für die Befehlspalette (Kern- und Plugin-Befehle).
+- Drücke _F1_ für Hilfe, Tastenkürzel, Prosa-Typst-Spickzettel und Handbuch.
+- Mit _Strg+P_ schaltest du den *Hybrid-Ghostwriter* ein/aus (Übernahme mit _Tab_).
 - Mit _F8_ schaltest du den *Fokus-Modus*, mit _F9_ den *Schreibmaschinen-Modus* und mit _Strg+Alt+A_ alle Atmosphäre-Effekte stumm.
 - Ziehe ein Bild oder eine CSV-Datei direkt aufs Papier (oder nutze _Strg+Alt+B_).
 - Fahre an den *rechten Rand* (_Export_, _Plugins_, _Ton & Ruhe_), um Presets, Themes, Sound-Profile und Erweiterungen zu steuern.
@@ -277,7 +301,14 @@ const state = {
     show_invisible_chars: false,
     nbsp_mode: "tilde",
     soft_hyphen_mode: "typst",
+    page_guide_mode: "standard",
+    normseite_chars: 1800,
     recent_items: [],
+  },
+  ghostwriter: {
+    enabled: false,
+    min_chars: 4,
+    debounce_ms: 150,
   },
   ui: {
     custom_titlebar: true,
@@ -324,6 +355,7 @@ let bibAssistantModal = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
+let blindtextStore = null;
 let previewOverlay = null;
 let preflightPane = null;
 let importAssistantModal = null;
@@ -341,6 +373,10 @@ let resourcesModal = null;
 let snapshotsModal = null;
 let projectSearchModal = null;
 let lektoratDrawer = null;
+let themeStudioModal = null;
+let helpModal = null;
+let aboutModal = null;
+let pageGuides = null;
 let pendingPasteTable = null;
 let allowWindowClose = false;
 
@@ -482,6 +518,11 @@ function syncAtmosphereToUiAndEngines() {
       : "off";
   setEditorFocusDimming(editorView, dimMode);
   titlebar?.setFocusMode(Boolean(a.focus_mode));
+  titlebar?.setButtonStates({
+    focusMode: Boolean(a.focus_mode),
+    atmosphereEnabled: Boolean(a.master_enabled),
+    ghostwriterEnabled: Boolean(state.ghostwriter.enabled),
+  });
   lektoratDrawer?.setFocusMode(Boolean(a.focus_mode));
   lockKeys?.setConfig({
     style: state.ui.lock_key_style,
@@ -559,9 +600,106 @@ function persistAtmosphere(debounced = false) {
   }
 }
 
+function syncGhostwriter() {
+  const chk = document.getElementById("chk-ghostwriter-enabled");
+  if (chk) chk.checked = Boolean(state.ghostwriter.enabled);
+  titlebar?.setButtonStates({ ghostwriterEnabled: Boolean(state.ghostwriter.enabled) });
+  if (!editorView) return;
+  setGhostwriterConfig(editorView, {
+    isEnabled: () => Boolean(state.ghostwriter.enabled) && !state.atmosphere.focus_mode,
+    getMinChars: () => state.ghostwriter.min_chars || 4,
+    getDebounceMs: () => state.ghostwriter.debounce_ms || 150,
+    suggestFn: async (prefix, text, minChars) => {
+      if (!isTauriRuntime()) return null;
+      return ghostwriterSuggest(prefix, text, getActiveProjectDir(), minChars);
+    },
+  });
+}
+
+function toggleGhostwriter() {
+  state.ghostwriter.enabled = !state.ghostwriter.enabled;
+  syncGhostwriter();
+  if (isTauriRuntime()) {
+    saveGhostwriterSettings({ ...state.ghostwriter }).catch(() => {});
+  }
+  showToast(
+    state.ghostwriter.enabled
+      ? "Hybrid-Ghostwriter aktiv (Übernahme per Tab)."
+      : "Hybrid-Ghostwriter ausgeschaltet.",
+  );
+}
+
+function resolveRecipeRefPath(rawPath) {
+  const clean = String(rawPath || "").trim().replace(/\\/g, "/");
+  if (!clean) return "";
+  const baseDir = (state.project?.root_dir || state.fileDir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  if (baseDir && clean.toLowerCase().startsWith(`${baseDir.toLowerCase()}/`)) {
+    return clean.slice(baseDir.length + 1);
+  }
+  return clean;
+}
+
+async function handleInsertCookIntoDoc(formatOpts = {}) {
+  if (!isTauriRuntime()) {
+    showToast("Rezepte einfügen erfordert die Desktop-App.", true);
+    return;
+  }
+  const selected = await pickStandaloneCookFile();
+  if (!selected) return;
+  const refPath = resolveRecipeRefPath(selected);
+  const snippet = serializeRezept({ path: refPath, portionen: 4, ...formatOpts });
+  insertBlockSnippet(snippet);
+  showToast(`Rezept eingefügt: ${refPath}`);
+}
+
+async function handleNewCookRecipe() {
+  if (state.project?.root_dir) {
+    await handleCreateRecipe();
+    return;
+  }
+  if (!isTauriRuntime()) {
+    showToast("Neue .cook-Rezepte erfordern die Desktop-App.", true);
+    return;
+  }
+  const dest = await pickSaveStandaloneCookFile("neues_rezept.cook");
+  if (!dest) return;
+  const title = dest.split(/[\\/]/).pop().replace(/\.cook$/i, "").replace(/[_-]+/g, " ") || "Neues Rezept";
+  const template = `---\ntitle: ${title}\nservings: 4\nprep time: 15 min\ncook time: 20 min\n---\n\n@Zutat{200%g} vorbereiten und im #Topf{} ~{15%min} garen.\n`;
+  try {
+    await saveStandaloneRecipe(dest, template);
+    recipeEditorModal?.openStandalone(dest);
+    showToast(`Rezept angelegt: ${dest}`);
+  } catch (err) {
+    showToast(`Rezept konnte nicht angelegt werden: ${err}`, true);
+  }
+}
+
+async function handleOpenStandaloneCook(absPath = null) {
+  if (!isTauriRuntime()) {
+    showToast("Einzelrezepte (.cook) erfordern die Desktop-App.", true);
+    return;
+  }
+  const target = absPath || (await pickStandaloneCookFile());
+  if (!target) return;
+  recipeEditorModal?.openStandalone(target);
+}
+
+async function handleExternalOpenPath(rawPath) {
+  if (!rawPath) return;
+  const lower = String(rawPath).toLowerCase();
+  if (lower.endsWith(".cook")) {
+    await handleOpenStandaloneCook(rawPath);
+  } else if (lower.endsWith(".smproj") || lower.endsWith("projekt.toml")) {
+    await handleOpenProjectByPath(rawPath);
+  } else if (lower.endsWith(".typ")) {
+    await handleOpenSpecificFile(rawPath, { checkDirty: true, clearProject: true });
+  }
+}
+
 function toggleFocusMode() {
   state.atmosphere.focus_mode = !state.atmosphere.focus_mode;
   persistAtmosphere(false);
+  syncGhostwriter();
   showToast(state.atmosphere.focus_mode ? "Fokus-Modus aktiv (F8)" : "Fokus-Modus beendet");
 }
 
@@ -892,7 +1030,18 @@ function updateOutlineAndStats() {
   );
   const stats = computeTextStats(docText);
   state.lastWordCount = stats.words;
-  renderStatsBar(document.getElementById("stats-bar"), stats);
+  const statsBar = document.getElementById("stats-bar");
+  renderStatsBar(statsBar, stats);
+  const pageMetric = pageGuides?.getPageMetrics(docText, editorView.state.selection.main.head);
+  if (statsBar && pageMetric?.label) {
+    const sep = document.createElement("span");
+    sep.className = "stats-sep";
+    sep.textContent = " · ";
+    const pg = document.createElement("span");
+    pg.className = "stats-page";
+    pg.textContent = pageMetric.label;
+    statsBar.prepend(pg, sep);
+  }
   titlebar?.updateDailyGoal(stats.words, state.ui.daily_word_goal);
 }
 
@@ -950,6 +1099,14 @@ function syncEditorSettingsToUi() {
   if (openAfterEl) {
     openAfterEl.checked = state.editorSettings.open_pdf_after_export !== false;
   }
+  const pgModeEl = document.getElementById("page-guide-mode-select");
+  if (pgModeEl) {
+    pgModeEl.value = state.editorSettings.page_guide_mode || "standard";
+  }
+  pageGuides?.setMode(
+    state.editorSettings.page_guide_mode || "standard",
+    state.editorSettings.normseite_chars || 1800,
+  );
   setShowInvisibleChars(editorView, Boolean(state.editorSettings.show_invisible_chars));
   renderRecentList();
 }
@@ -1018,6 +1175,10 @@ async function loadInitialEditorSettings() {
       show_invisible_chars: Boolean(loaded?.show_invisible_chars),
       nbsp_mode: loaded?.nbsp_mode === "unicode" ? "unicode" : "tilde",
       soft_hyphen_mode: loaded?.soft_hyphen_mode === "unicode" ? "unicode" : "typst",
+      page_guide_mode: ["standard", "normseite", "brief"].includes(loaded?.page_guide_mode)
+        ? loaded.page_guide_mode
+        : "standard",
+      normseite_chars: Number(loaded?.normseite_chars) || 1800,
       recent_items: Array.isArray(loaded?.recent_items) ? loaded.recent_items : [],
     };
     syncEditorSettingsToUi();
@@ -2874,6 +3035,16 @@ function registerCoreCommands() {
       }
     },
   });
+  pluginHost.registerCoreCommand({ id: "core.openPalette", title: "Befehlspalette öffnen", shortcut: "Mod-K", run: () => palette?.toggle() });
+  pluginHost.registerCoreCommand({ id: "core.toggleGhostwriter", title: "Hybrid-Ghostwriter umschalten", shortcut: "Mod-P", run: toggleGhostwriter });
+  pluginHost.registerCoreCommand({ id: "core.openHelp", title: "Hilfe, Kürzel & Handbuch öffnen", shortcut: "F1", run: () => helpModal?.toggle() });
+  pluginHost.registerCoreCommand({ id: "core.openThemeStudio", title: "Theme-Studio öffnen…", run: () => themeStudioModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.openAbout", title: "Über Schreibmaschine RS…", run: () => aboutModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.openStandaloneCook", title: "Einzelrezept (.cook) öffnen…", run: () => handleOpenStandaloneCook() });
+  pluginHost.registerCoreCommand({ id: "core.openBlindtextWorkshop", title: "Blindtext-Werkstatt öffnen", run: () => { drawers.open("workshops"); workshopsDrawer?.setTab("blindtext"); } });
+  pluginHost.registerCoreCommand({ id: "core.blindtextLorem", title: "Blindtext einfügen: Lorem Ipsum", run: () => insertBlockSnippet(blindtextStore?.get("lorem")?.text || BLINDTEXT_LOREM) });
+  pluginHost.registerCoreCommand({ id: "core.blindtextGerman", title: "Blindtext einfügen: Deutscher Fließtext", run: () => insertBlockSnippet(blindtextStore?.get("german")?.text || BLINDTEXT_GERMAN) });
+  pluginHost.registerCoreCommand({ id: "core.blindtextTypst", title: "Blindtext einfügen: Prosa-Typst-Muster", run: () => insertBlockSnippet(blindtextStore?.get("typst")?.text || BLINDTEXT_PROSA_TYPST) });
   pluginHost.registerCoreCommand({ id: "core.newFile", title: "Neues Dokument", run: handleNewFile });
   pluginHost.registerCoreCommand({ id: "core.newProject", title: "Neues Projekt anlegen…", run: handleNewProject });
   pluginHost.registerCoreCommand({ id: "core.openFile", title: "Datei öffnen…", shortcut: "Mod-O", run: handleOpenFile });
@@ -3173,7 +3344,15 @@ async function init() {
     openCsvEditor: (relPath) => csvModal.open(getActiveProjectDir(), relPath),
     openTableEditor: (tableData, onApply) => tableModal.open({ tableData, onApply }),
     parseRecipePreview: isTauriRuntime() ? parseRecipePreview : null,
-    openRecipeEditor: (relPath, servings) => recipeEditorModal?.open(relPath, servings),
+    parseStandaloneRecipe: isTauriRuntime() ? parseStandaloneRecipe : null,
+    openRecipeEditor: (path, servings, opts = {}) => {
+      const isAbs = /^([a-zA-Z]:[\\/]|\/)/.test(path || "");
+      if (opts?.isStandalone || isAbs || !state.project?.root_dir) {
+        recipeEditorModal?.openStandalone(path);
+      } else {
+        recipeEditorModal?.open(path, servings);
+      }
+    },
     openTaxoCardById: (cardId) => {
       if (!cardId) return;
       const cards = taxoDrawer?.getCards() || [];
@@ -3260,6 +3439,11 @@ async function init() {
     onDrawerToggle: () => playUiClick(),
   });
 
+  blindtextStore = createBlindtextStore({
+    readConfig: isTauriRuntime() ? (id) => readPluginConfig(id) : null,
+    writeConfig: isTauriRuntime() ? (id, cfg) => writePluginConfig(id, cfg) : null,
+  });
+
   workshopsDrawer = setupWorkshopsDrawer({
     openDrawer: (id) => drawers.open(id),
     openDiagramModal: (opts) => diagramModal.open(opts),
@@ -3277,6 +3461,19 @@ async function init() {
     insertVakat: handleInsertVakat,
     insertTwoColumns: handleInsertTwoColumns,
     insertColumnBreak: handleInsertColumnBreak,
+    insertInfobox2: ({ variant = "hinweis", style = "linie", radius = "3pt", sw = false, icon = true } = {}) => {
+      const opts = [`variante: "${variant}"`, `stil: "${style}"`];
+      if (radius && radius !== "3pt") opts.push(`radius: ${radius}`);
+      if (sw) opts.push("sw: true");
+      if (icon === false) opts.push("icon: false");
+      insertBlockSnippet(`#infobox(${opts.join(", ")})[\n  \n]`);
+    },
+    insertCookIntoDoc: handleInsertCookIntoDoc,
+    openStandaloneCook: () => handleOpenStandaloneCook(),
+    newCookRecipe: handleNewCookRecipe,
+    blindtextStore,
+    insertBlindtext: (txt) => insertBlockSnippet(txt),
+    promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,
     notify: showToast,
@@ -3361,8 +3558,11 @@ async function init() {
       refreshProjectRecipes();
       refreshInteractiveCards(editorView);
     },
-    onInsertRezept: (relPath, servings) => {
-      insertBlockSnippet(`#rezept("${relPath}", portionen: ${servings || 4})`);
+    onInsertRezept: (rawPath, servings, formatOpts = {}) => {
+      const refPath = resolveRecipeRefPath(rawPath);
+      const snippet = serializeRezept({ path: refPath, portionen: servings || 4, ...formatOpts });
+      insertBlockSnippet(snippet);
+      showToast(`Rezept eingefügt: ${refPath}`);
     },
     onOpenTaxoCardById: (cardId) => {
       const cards = taxoDrawer?.getCards() || [];
@@ -3819,8 +4019,74 @@ async function init() {
     onCloseFocus: () => editorView.focus(),
   });
 
+  themeStudioModal = setupThemeStudioModal({
+    getActiveTheme: () => getActiveThemeMeta(),
+    getSoundProfiles: () => state.soundProfiles,
+    getAmbiencePresets: () => getAmbiencePresetList(),
+    onPreviewSound: (profId) => {
+      if (!isTauriRuntime() || !profId) return;
+      const prev = state.atmosphere.sound_profile;
+      state.atmosphere.sound_profile = profId;
+      saveAtmosphereSettings({ ...state.atmosphere })
+        .then(() => audioTriggerKey("char"))
+        .finally(() => {
+          state.atmosphere.sound_profile = prev;
+        });
+    },
+    onPreviewAmbience: (ambId) => {
+      if (!ambId) return;
+      state.atmosphere.ambience_preset = ambId;
+      state.atmosphere.ambience_enabled = true;
+      persistAtmosphere(false);
+    },
+    onThemeSaved: async (saved) => {
+      if (isTauriRuntime()) {
+        try {
+          const data = await listThemes();
+          state.themes = data.themes || [];
+        } catch {
+          // keep cached list
+        }
+      }
+      if (saved?.id) {
+        await applyThemeById(saved.id, true);
+      }
+    },
+    onLinkProjectTheme: async (themeId) => {
+      if (!state.project?.manifest_path || !isTauriRuntime()) return;
+      state.project = await saveProjectSettings({
+        manifestPath: state.project.manifest_path,
+        projectUi: { theme: themeId },
+      });
+      showToast(`Projekt-Theme gespeichert: ${themeId}`);
+    },
+    hasProject: () => Boolean(state.project?.manifest_path),
+    notify: showToast,
+  });
+
+  helpModal = setupHelpModal({
+    getCommands: () => pluginHost.listAllCommands(),
+    notify: showToast,
+  });
+
+  aboutModal = setupAboutModal({
+    notify: showToast,
+  });
+
   titlebar = setupTitlebar({
+    onNewFile: () => handleNewFile(),
+    onOpenFile: () => handleOpenFile(),
+    onSaveFile: () => handleSaveFile(),
+    onUndo: () => undoEditor(editorView),
+    onRedo: () => redoEditor(editorView),
+    onFind: () => findBar?.open({ withReplace: false }),
+    onTogglePreview: () => previewOverlay?.toggle(),
     onOpenPalette: () => palette?.open(),
+    onToggleGhostwriter: () => toggleGhostwriter(),
+    onToggleFocus: () => toggleFocusMode(),
+    onToggleAtmosphere: () => toggleMasterAtmosphere(),
+    onOpenHelp: () => helpModal?.toggle(),
+    onOpenAbout: () => aboutModal?.open(),
   });
 
   lockKeys = setupLockKeys();
@@ -3843,7 +4109,47 @@ async function init() {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (mod && !event.altKey && !event.shiftKey && key === "s") {
+        if (themeStudioModal?.isOpen()) {
+          event.preventDefault();
+          event.stopPropagation();
+          themeStudioModal.save();
+          return;
+        }
         if (recipeEditorModal?.isOpen()) return;
+        if (tableModal?.isOpen()) {
+          event.preventDefault();
+          event.stopPropagation();
+          tableModal.save();
+          return;
+        }
+        const taxoBd = document.getElementById("taxo-editor-backdrop");
+        if (taxoBd && !taxoBd.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          document.getElementById("taxo-btn-save")?.click();
+          return;
+        }
+        const srcBd = document.getElementById("sources-editor-backdrop");
+        if (srcBd && !srcBd.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          document.getElementById("src-btn-save")?.click();
+          return;
+        }
+        const lpBd = document.getElementById("letter-profile-backdrop");
+        if (lpBd && !lpBd.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          document.getElementById("lp-btn-save")?.click();
+          return;
+        }
+        const notesDrawerEl = document.getElementById("drawer-notes");
+        if (notesDrawerEl && notesDrawerEl.contains(document.activeElement)) {
+          event.preventDefault();
+          event.stopPropagation();
+          notesDrawer?.flushSave().then(() => showToast("Notiz gespeichert."));
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         handleSaveFile();
@@ -3855,10 +4161,21 @@ async function init() {
         event.preventDefault();
         event.stopPropagation();
         dictationDrawer?.toggle();
-      } else if (mod && !event.altKey && key === "p") {
+      } else if (mod && !event.altKey && !event.shiftKey && key === "p") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleGhostwriter();
+      } else if (
+        (mod && !event.altKey && !event.shiftKey && key === "k") ||
+        (mod && !event.altKey && event.shiftKey && key === "p")
+      ) {
         event.preventDefault();
         event.stopPropagation();
         palette.toggle();
+      } else if (event.key === "F1") {
+        event.preventDefault();
+        event.stopPropagation();
+        helpModal?.toggle();
       } else if (mod && !event.altKey && key === "f") {
         event.preventDefault();
         event.stopPropagation();
@@ -4157,15 +4474,40 @@ async function init() {
     state.ui.reduced_effects = event.target.checked;
     persistUiSettings(false);
   });
+  document.getElementById("btn-open-theme-studio")?.addEventListener("click", () => {
+    themeStudioModal?.open();
+  });
+  document.getElementById("btn-open-help")?.addEventListener("click", () => {
+    helpModal?.open();
+  });
+  document.getElementById("btn-open-about")?.addEventListener("click", () => {
+    aboutModal?.open();
+  });
+  document.getElementById("page-guide-mode-select")?.addEventListener("change", (event) => {
+    state.editorSettings.page_guide_mode = event.target.value;
+    pageGuides?.setMode(
+      state.editorSettings.page_guide_mode,
+      state.editorSettings.normseite_chars || 1800,
+    );
+    updateOutlineAndStats();
+    persistEditorSettings();
+  });
+  document.getElementById("chk-ghostwriter-enabled")?.addEventListener("change", (event) => {
+    state.ghostwriter.enabled = event.target.checked;
+    syncGhostwriter();
+    if (isTauriRuntime()) {
+      saveGhostwriterSettings({ ...state.ghostwriter }).catch(() => {});
+    }
+  });
 
   bindAtmosphereControls();
   updateDocIndicator();
   renderChapterList();
-  updateOutlineAndStats();
-  setupPageGuides(
+  pageGuides = setupPageGuides(
     document.getElementById("paper"),
     document.getElementById("page-guides"),
   );
+  updateOutlineAndStats();
   setupNativeDragDrop();
 
   if (isTauriRuntime()) {
@@ -4215,8 +4557,39 @@ async function init() {
 
     report("Initialisiere Plugins & Notizen…", 0.85);
     registerThemeCommands();
-    await Promise.all([reloadPlugins(), notesDrawer.refresh(), taxoDrawer.refresh(), sourcesDrawer.refresh(), lektoratDrawer.init(), refreshExternalToolsAndIcc()]);
+    if (isTauriRuntime()) {
+      try {
+        const gw = await getGhostwriterSettings();
+        if (gw) state.ghostwriter = { ...state.ghostwriter, ...gw };
+      } catch {
+        // default disabled
+      }
+    }
+    syncGhostwriter();
+    await Promise.all([
+      reloadPlugins(),
+      blindtextStore?.load().then(() => workshopsDrawer?.refreshBlindtext()),
+      notesDrawer.refresh(),
+      taxoDrawer.refresh(),
+      sourcesDrawer.refresh(),
+      lektoratDrawer.init(),
+      refreshExternalToolsAndIcc(),
+    ]);
     lektoratDrawer.refreshDocument();
+
+    if (isTauriRuntime()) {
+      try {
+        await listen("sm://open-file", (event) => {
+          handleExternalOpenPath(event.payload);
+        });
+        const startupPath = await getStartupOpenPath();
+        if (startupPath) {
+          await handleExternalOpenPath(startupPath);
+        }
+      } catch {
+        // optional
+      }
+    }
 
     report("Bereit zum Schreiben", 1.0);
   } finally {

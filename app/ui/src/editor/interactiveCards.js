@@ -483,16 +483,33 @@ class InlineTableWidget extends WidgetType {
 
   renderTablePreview(tableData, isNested = false) {
     const table = document.createElement("table");
-    table.className = isNested ? "sm-preview-table sm-preview-table-nested" : "sm-preview-table";
+    const stil = tableData.stil || "default";
+    table.className = isNested
+      ? "sm-preview-table sm-preview-table-nested"
+      : `sm-preview-table is-style-${stil}${tableData.zebra ? " is-zebra" : ""}`;
+    const rawAlign = String(tableData.ausrichtung || "").trim();
+    const cellAlign =
+      rawAlign === "center" || rawAlign === "mitte"
+        ? "center"
+        : rawAlign === "right" || rawAlign === "rechts"
+          ? "right"
+          : rawAlign === "left" || rawAlign === "links"
+            ? "left"
+            : "";
+
+    const thead = document.createElement("thead");
+    const tbody = document.createElement("tbody");
     const grid = tableData.grid;
 
     if (grid && Array.isArray(grid)) {
       grid.forEach((row, rIdx) => {
+        const isHead = rIdx === 0 && !isNested;
         const tr = document.createElement("tr");
         for (let cIdx = 0; cIdx < tableData.columns; cIdx += 1) {
           const cell = row[cIdx];
           if (!cell || cell.coveredBy) continue;
-          const el = document.createElement(rIdx === 0 && !isNested ? "th" : "td");
+          const el = document.createElement(isHead ? "th" : "td");
+          if (cellAlign) el.style.textAlign = cellAlign;
           if (cell.colspan > 1) el.colSpan = cell.colspan;
           if (cell.rowspan > 1) el.rowSpan = cell.rowspan;
           if (cell.nested) {
@@ -502,20 +519,26 @@ class InlineTableWidget extends WidgetType {
           }
           tr.append(el);
         }
-        table.append(tr);
+        (isHead ? thead : tbody).append(tr);
       });
+      if (thead.childNodes.length > 0) table.append(thead);
+      if (tbody.childNodes.length > 0) table.append(tbody);
       return table;
     }
 
     (tableData.rows || []).forEach((row, rIdx) => {
+      const isHead = rIdx === 0 && !isNested;
       const tr = document.createElement("tr");
       row.forEach((cell) => {
-        const el = document.createElement(rIdx === 0 && !isNested ? "th" : "td");
+        const el = document.createElement(isHead ? "th" : "td");
+        if (cellAlign) el.style.textAlign = cellAlign;
         el.textContent = String(cell || "").replace(/^\*|\*$/g, "");
         tr.append(el);
       });
-      table.append(tr);
+      (isHead ? thead : tbody).append(tr);
     });
+    if (thead.childNodes.length > 0) table.append(thead);
+    if (tbody.childNodes.length > 0) table.append(tbody);
     return table;
   }
 
@@ -744,8 +767,12 @@ class RezeptCardWidget extends WidgetType {
     }, "Portionen erhöhen");
     servWrap.append(btnMinus, servLabel, btnPlus);
 
+    const isAbsPath = /^([a-zA-Z]:[\\/]|\/)/.test(data.path || "");
+    const projDir = this.cardCtx.getProjectDir?.();
+    const useStandalone = isAbsPath || !projDir;
+
     const btnEdit = makeToolbarBtn("Bearbeiten", false, () => {
-      this.cardCtx.openRecipeEditor?.(data.path, curServings);
+      this.cardCtx.openRecipeEditor?.(data.path, curServings, { isStandalone: useStandalone });
     }, "Rezept im .cook-Editor öffnen");
     const btnRaw = makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Als Typst-Quelltext anzeigen");
     const btnNotiz = makeToolbarBtn("Notiz", Boolean(this.attachedNotiz), () => {
@@ -780,14 +807,22 @@ class RezeptCardWidget extends WidgetType {
     body.append(info);
     card.append(body);
 
-    const projDir = this.cardCtx.getProjectDir?.();
-    if (this.cardCtx.parseRecipePreview && projDir) {
-      this.cardCtx
-        .parseRecipePreview({
-          projectDir: projDir,
-          relPath: data.path,
-          targetServings: data.portionen || null,
-        })
+    const previewPromise =
+      useStandalone && this.cardCtx.parseStandaloneRecipe
+        ? this.cardCtx.parseStandaloneRecipe({
+            absPath: data.path,
+            targetServings: data.portionen || null,
+          })
+        : !useStandalone && this.cardCtx.parseRecipePreview
+          ? this.cardCtx.parseRecipePreview({
+              projectDir: projDir,
+              relPath: data.path,
+              targetServings: data.portionen || null,
+            })
+          : null;
+
+    if (previewPromise) {
+      previewPromise
         .then((payload) => {
           if (!card.isConnected) return;
           const r = payload?.recipe;

@@ -1,8 +1,13 @@
 import {
+  exportSingleRecipePdf,
   isTauriRuntime,
   parseRecipePreview,
+  parseStandaloneRecipe,
+  pickRecipePdfOutput,
   readRecipeFile,
+  readStandaloneRecipe,
   saveRecipeFile,
+  saveStandaloneRecipe,
 } from "../api/tauri.js";
 
 function escapeHtml(raw) {
@@ -90,6 +95,7 @@ export function setupRecipeEditorModal({
   const btnCancel = document.getElementById("re-btn-cancel");
   const btnSave = document.getElementById("re-btn-save");
   const btnInsert = document.getElementById("re-btn-insert");
+  const btnExportPdf = document.getElementById("re-btn-export-pdf");
 
   const btnAddIng = document.getElementById("re-tool-ing");
   const btnAddTimer = document.getElementById("re-tool-timer");
@@ -98,6 +104,7 @@ export function setupRecipeEditorModal({
   const btnAddMeta = document.getElementById("re-tool-meta");
 
   let activeRelPath = "";
+  let isStandalone = false;
   let targetServings = null;
   let debounceTimer = null;
   let previewToken = 0;
@@ -253,12 +260,18 @@ export function setupRecipeEditorModal({
     }
     const token = ++previewToken;
     try {
-      const payload = await parseRecipePreview({
-        projectDir: getProjectDir?.() || null,
-        relPath: activeRelPath || null,
-        rawSource: textarea.value,
-        targetServings,
-      });
+      const payload = isStandalone
+        ? await parseStandaloneRecipe({
+            absPath: activeRelPath || null,
+            rawSource: textarea.value,
+            targetServings,
+          })
+        : await parseRecipePreview({
+            projectDir: getProjectDir?.() || null,
+            relPath: activeRelPath || null,
+            rawSource: textarea.value,
+            targetServings,
+          });
       if (token !== previewToken) return;
       renderPreviewPayload(payload);
     } catch (err) {
@@ -273,12 +286,14 @@ export function setupRecipeEditorModal({
   }
 
   async function save() {
-    const projDir = getProjectDir?.();
-    if (!isTauriRuntime() || !projDir || !activeRelPath) return;
+    if (!isTauriRuntime() || !activeRelPath) return;
+    if (!isStandalone && !getProjectDir?.()) return;
     try {
-      const payload = await saveRecipeFile(projDir, activeRelPath, textarea.value);
+      const payload = isStandalone
+        ? await saveStandaloneRecipe(activeRelPath, textarea.value)
+        : await saveRecipeFile(getProjectDir(), activeRelPath, textarea.value);
       renderPreviewPayload(payload);
-      onSaved?.(activeRelPath, payload);
+      if (!isStandalone) onSaved?.(activeRelPath, payload);
       notify?.(`Rezept gespeichert: ${activeRelPath}`);
     } catch (err) {
       notify?.(`Rezept konnte nicht gespeichert werden: ${err}`, true);
@@ -288,10 +303,12 @@ export function setupRecipeEditorModal({
   async function open(relPath, initialServings = null) {
     const projDir = getProjectDir?.();
     if (!projDir || !relPath) return;
+    isStandalone = false;
     activeRelPath = relPath;
     targetServings = initialServings && initialServings > 0 ? initialServings : null;
     titleEl.textContent = `Rezept-Editor (.cook)`;
     pathEl.textContent = relPath;
+    if (btnInsert) btnInsert.hidden = false;
     backdrop.hidden = false;
     try {
       const raw = await readRecipeFile(projDir, relPath);
@@ -302,6 +319,70 @@ export function setupRecipeEditorModal({
     } catch (err) {
       notify?.(`Rezept konnte nicht geladen werden: ${err}`, true);
       close();
+    }
+  }
+
+  function collectRecipeFormatOptions() {
+    return {
+      layout: document.getElementById("ws-rezept-layout")?.value || "randspalte-links",
+      spalte: document.getElementById("ws-rezept-spalte")?.value || "34%",
+      akzent: document.getElementById("ws-rezept-akzent")?.value || "",
+      sw: Boolean(document.getElementById("ws-rezept-sw")?.checked),
+      bild_pos: document.getElementById("ws-rezept-bild-pos")?.value || "oben",
+      zeiten: document.getElementById("ws-rezept-zeiten")?.checked ?? true,
+      geschirr: document.getElementById("ws-rezept-geschirr")?.checked ?? true,
+      tags: document.getElementById("ws-rezept-tags")?.checked ?? true,
+      hervorhebung: document.getElementById("ws-rezept-hl")?.checked ?? true,
+    };
+  }
+
+  async function openStandalone(absPath) {
+    if (!absPath) return;
+    isStandalone = true;
+    activeRelPath = absPath;
+    targetServings = null;
+    titleEl.textContent = `Einzelrezept-Editor (.cook)`;
+    pathEl.textContent = absPath;
+    if (btnInsert) btnInsert.hidden = false;
+    backdrop.hidden = false;
+    try {
+      const raw = await readStandaloneRecipe(absPath);
+      textarea.value = raw;
+      syncHighlight();
+      await refreshPreview();
+      textarea.focus();
+    } catch (err) {
+      notify?.(`Einzelrezept konnte nicht geladen werden: ${err}`, true);
+      close();
+    }
+  }
+
+  async function exportCurrentAsPdf() {
+    if (!isTauriRuntime() || !activeRelPath) return;
+    await save();
+    const cookAbs = isStandalone
+      ? activeRelPath
+      : `${(getProjectDir() || "").replace(/[\\/]+$/, "")}/${activeRelPath}`;
+    const baseName = cookAbs.split(/[\\/]/).pop().replace(/\.cook$/i, ".pdf");
+    const dest = await pickRecipePdfOutput(baseName);
+    if (!dest) return;
+    try {
+      const opts = {
+        portionen: targetServings || null,
+        layout: document.getElementById("ws-rezept-layout")?.value || "randspalte-links",
+        spalte: document.getElementById("ws-rezept-spalte")?.value || "34%",
+        akzent: document.getElementById("ws-rezept-akzent")?.value || "",
+        sw: Boolean(document.getElementById("ws-rezept-sw")?.checked),
+        bild_pos: document.getElementById("ws-rezept-bild-pos")?.value || "oben",
+        zeiten: document.getElementById("ws-rezept-zeiten")?.checked ?? true,
+        geschirr: document.getElementById("ws-rezept-geschirr")?.checked ?? true,
+        tags: document.getElementById("ws-rezept-tags")?.checked ?? true,
+        hervorhebung: document.getElementById("ws-rezept-hl")?.checked ?? true,
+      };
+      const out = await exportSingleRecipePdf({ cookPath: cookAbs, outputPdf: dest, options: opts });
+      notify?.(`Einzelrezept-PDF erstellt: ${out}`);
+    } catch (err) {
+      notify?.(`PDF-Export fehlgeschlagen: ${err}`, true);
     }
   }
 
@@ -351,9 +432,15 @@ export function setupRecipeEditorModal({
   });
 
   btnSave?.addEventListener("click", save);
+  btnExportPdf?.addEventListener("click", exportCurrentAsPdf);
   btnInsert?.addEventListener("click", () => {
     if (!activeRelPath) return;
-    onInsertRezept?.(activeRelPath, targetServings || 4);
+    onInsertRezept?.(
+      activeRelPath.replace(/\\/g, "/"),
+      targetServings || 4,
+      collectRecipeFormatOptions(),
+      { isStandalone },
+    );
     close();
   });
   btnClose?.addEventListener("click", close);
@@ -378,6 +465,9 @@ export function setupRecipeEditorModal({
   return {
     isOpen: () => !backdrop.hidden,
     open,
+    openStandalone,
+    save,
+    exportCurrentAsPdf,
     close,
   };
 }

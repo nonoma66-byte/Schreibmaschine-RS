@@ -932,3 +932,130 @@ export async function textCoreOpenLlmFolder() {
 export async function textCoreRunWorkshopTask({ requestId, request, projectDir = null, chapterPath = null }) {
   return invoke("text_core_run_workshop_task", { requestId, request, projectDir, chapterPath });
 }
+
+// =============================================================================
+// Spec 022: Theme-Studio, Hybrid-Ghostwriter, Alltagshelfer & v1.0-Finish
+// =============================================================================
+
+export async function ghostwriterSuggest(prefix, text, projectDir = null, minChars = 4) {
+  return invoke("ghostwriter_suggest", { prefix, text, projectDir, minChars });
+}
+
+export async function getGhostwriterSettings() {
+  return invoke("get_ghostwriter_settings");
+}
+
+export async function saveGhostwriterSettings(settings) {
+  return invoke("save_ghostwriter_settings", { settings });
+}
+
+export async function loadSearchStore() {
+  return invoke("load_search_store_cmd");
+}
+
+export async function saveSearchStore(store) {
+  return invoke("save_search_store_cmd", { store });
+}
+
+export async function pushSearchHistory(query) {
+  return invoke("push_search_history_cmd", { query });
+}
+
+export async function saveUserTheme(payload) {
+  return invoke("save_user_theme_cmd", { payload });
+}
+
+export async function exportThemeBundle(themeId, destPath) {
+  return invoke("export_theme_bundle_cmd", { themeId, destPath });
+}
+
+export async function importThemeBundle(srcPath) {
+  return invoke("import_theme_bundle_cmd", { srcPath });
+}
+
+export async function pickThemeImportFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Theme-Paket importieren (.zip / .json)",
+    filters: [{ name: "Theme-Paket", extensions: ["zip", "json"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickThemeExportFile(defaultName = "theme.zip") {
+  if (!isTauriRuntime()) return null;
+  const selected = await saveDialog({
+    defaultPath: defaultName,
+    title: "Theme-Paket exportieren",
+    filters: [
+      { name: "Theme-ZIP", extensions: ["zip"] },
+      { name: "Theme-JSON", extensions: ["json"] },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function readStandaloneRecipe(absPath) {
+  return invoke("read_standalone_recipe_cmd", { absPath });
+}
+
+export async function saveStandaloneRecipe(absPath, content) {
+  return invoke("save_standalone_recipe_cmd", { absPath, content });
+}
+
+export async function parseStandaloneRecipe({ absPath = null, rawSource = null, targetServings = null } = {}) {
+  return invoke("parse_standalone_recipe_cmd", { absPath, rawSource, targetServings });
+}
+
+export async function exportSingleRecipePdf({ cookPath, outputPdf, options = {} }) {
+  return invoke("export_single_recipe_pdf_cmd", { cookPath, outputPdf, options });
+}
+
+export async function pickStandaloneCookFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Cooklang-Rezept öffnen (.cook)",
+    filters: [{ name: "Cooklang Rezept (.cook)", extensions: ["cook"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickSaveStandaloneCookFile(defaultName = "neues_rezept.cook") {
+  if (!isTauriRuntime()) return null;
+  const selected = await saveDialog({
+    defaultPath: defaultName,
+    title: "Neues Cooklang-Rezept anlegen (.cook)",
+    filters: [{ name: "Cooklang Rezept (.cook)", extensions: ["cook"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickRecipePdfOutput(defaultName = "rezept.pdf") {
+  if (!isTauriRuntime()) return null;
+  const selected = await saveDialog({
+    defaultPath: defaultName,
+    title: "Einzelrezept als PDF speichern",
+    filters: [{ name: "PDF-Dokument", extensions: ["pdf"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function getHandbookMarkdown() {
+  return invoke("get_handbook_markdown");
+}
+
+export async function getAppAboutInfo() {
+  return invoke("get_app_about_info");
+}
+
+export async function openDataDirFolder() {
+  return invoke("open_data_dir_folder");
+}
+
+export async function getStartupOpenPath() {
+  return invoke("get_startup_open_path");
+}

@@ -16,6 +16,7 @@ text_color = "#e0f7fa"
 sound_profile = "historiker"
 ruler_style = "steel"
 ambience_preset = "scifi_hum"
+splash_image = "splash_scifi.jpg"
 ui_click_style = "scifi"
 
 [desk.corners]

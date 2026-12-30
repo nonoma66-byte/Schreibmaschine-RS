@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap } from "@codemirror/view";
 
@@ -15,6 +15,7 @@ import {
   setFootnoteOffsetEffect,
 } from "./bookProsa.js";
 import { createFloatingToolbarExtension } from "./floatingToolbar.js";
+import { createGhostwriterExtension } from "./ghostwriter.js";
 import {
   createInvisibleCharsExtension,
   setShowInvisibleChars,
@@ -81,6 +82,7 @@ export function refreshMathWidgets(view) {
 
 const focusDimCompartment = new Compartment();
 const searchHighlightCompartment = new Compartment();
+const ghostwriterCompartment = new Compartment();
 const dimLineDeco = Decoration.line({ class: "cm-focus-dim" });
 const spotlightDimLineDeco = Decoration.line({ class: "cm-spotlight-dim" });
 const searchMatchDeco = Decoration.mark({ class: "cm-search-match" });
@@ -154,6 +156,17 @@ export function setEditorFocusDimming(view, mode) {
   });
 }
 
+export function setGhostwriterConfig(view, config) {
+  if (!view) return;
+  if (!config || !config.enabled) {
+    view.dispatch({ effects: ghostwriterCompartment.reconfigure([]) });
+    return;
+  }
+  view.dispatch({
+    effects: ghostwriterCompartment.reconfigure(createGhostwriterExtension(config)),
+  });
+}
+
 export function setSearchHighlights(view, matches, activeIndex = -1) {
   if (!view) return;
   if (!matches || matches.length === 0) {
@@ -191,6 +204,20 @@ function classifyKeyStroke(event) {
   if (event.key === " ") return "space";
   if (event.key.length === 1) return "char";
   return null;
+}
+
+export function undoEditor(view) {
+  if (!view) return false;
+  const ok = undo(view);
+  view.focus();
+  return ok;
+}
+
+export function redoEditor(view) {
+  if (!view) return false;
+  const ok = redo(view);
+  view.focus();
+  return ok;
 }
 
 export function toggleInlineWrap(view, marker) {
@@ -426,6 +453,7 @@ export function createProsaEditor({
   if (mathConfig) {
     extensions.push(createMathWidgetsExtension(mathConfig));
   }
+  extensions.push(ghostwriterCompartment.of([]));
 
   const state = EditorState.create({
     doc: initialContent,

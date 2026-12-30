@@ -1,4 +1,5 @@
 import { parseDelimitedText } from "../editor/prosaBlocks.js";
+import { repeatBlindtext } from "./blindtext.js";
 
 const DIAGRAM_TEMPLATES = {
   flowchart: `%% sm: style=neutral width=85%
@@ -130,6 +131,13 @@ export function setupWorkshopsDrawer({
   insertVakat,
   insertTwoColumns,
   insertColumnBreak,
+  insertInfobox2,
+  insertCookIntoDoc,
+  openStandaloneCook,
+  newCookRecipe,
+  blindtextStore,
+  insertBlindtext,
+  promptForName,
   renderMathSvg,
   getMathColor,
   notify,
@@ -140,6 +148,8 @@ export function setupWorkshopsDrawer({
     tables: document.getElementById("ws-pane-tables"),
     formulas: document.getElementById("ws-pane-formulas"),
     images: document.getElementById("ws-pane-images"),
+    recipes: document.getElementById("ws-pane-recipes"),
+    blindtext: document.getElementById("ws-pane-blindtext"),
   };
 
   const formulaInput = document.getElementById("ws-formula-input");
@@ -376,13 +386,139 @@ export function setupWorkshopsDrawer({
     });
   });
   document.getElementById("ws-btn-insert-colbreak")?.addEventListener("click", () => insertColumnBreak?.());
+  document.getElementById("ws-btn-insert-infobox2")?.addEventListener("click", () => {
+    insertInfobox2?.({
+      variant: document.getElementById("ws-ib-variant")?.value || "hinweis",
+      style: document.getElementById("ws-ib-style")?.value || "linie",
+      radius: document.getElementById("ws-ib-radius")?.value || "3pt",
+      sw: Boolean(document.getElementById("ws-ib-sw")?.checked),
+      icon: document.getElementById("ws-ib-icon")?.checked ?? true,
+    });
+  });
+  document.getElementById("ws-btn-insert-cook-into-doc")?.addEventListener("click", () => {
+    insertCookIntoDoc?.({
+      layout: document.getElementById("ws-rezept-layout")?.value || "randspalte-links",
+      spalte: document.getElementById("ws-rezept-spalte")?.value || "34%",
+      akzent: document.getElementById("ws-rezept-akzent")?.value || "",
+      sw: Boolean(document.getElementById("ws-rezept-sw")?.checked),
+      bild_pos: document.getElementById("ws-rezept-bild-pos")?.value || "oben",
+      zeiten: document.getElementById("ws-rezept-zeiten")?.checked ?? true,
+      geschirr: document.getElementById("ws-rezept-geschirr")?.checked ?? true,
+      tags: document.getElementById("ws-rezept-tags")?.checked ?? true,
+      hervorhebung: document.getElementById("ws-rezept-hl")?.checked ?? true,
+    });
+  });
+  document.getElementById("ws-btn-open-standalone-cook")?.addEventListener("click", () => openStandaloneCook?.());
+  document.getElementById("ws-btn-new-cook-recipe")?.addEventListener("click", () => newCookRecipe?.());
+
+  // Blindtext-Tab (editierbar, gespeichert in plugin_configs/blindtext.toml)
+  const btSelect = document.getElementById("ws-bt-select");
+  const btName = document.getElementById("ws-bt-name");
+  const btRepeats = document.getElementById("ws-bt-repeats");
+  const btText = document.getElementById("ws-bt-text");
+  const btBtnNew = document.getElementById("ws-bt-btn-new");
+  const btBtnDelete = document.getElementById("ws-bt-btn-delete");
+  const btBtnSave = document.getElementById("ws-bt-btn-save");
+  const btBtnReset = document.getElementById("ws-bt-btn-reset");
+  const btBtnInsert = document.getElementById("ws-bt-btn-insert");
+
+  let activeBtId = "";
+
+  function syncBlindtextForm(id = activeBtId) {
+    if (!blindtextStore || !btSelect) return;
+    const items = blindtextStore.list();
+    if (items.length === 0) return;
+    const selected = items.find((p) => p.id === id) || items[0];
+    activeBtId = selected.id;
+    btSelect.innerHTML = "";
+    for (const p of items) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.builtin ? p.name : `${p.name} (Eigene)`;
+      btSelect.append(opt);
+    }
+    btSelect.value = selected.id;
+    if (btName) {
+      btName.value = selected.name;
+      btName.disabled = Boolean(selected.builtin);
+    }
+    if (btText) btText.value = selected.text;
+    if (btBtnDelete) btBtnDelete.disabled = Boolean(selected.builtin);
+    if (btBtnReset) btBtnReset.hidden = !selected.builtin;
+  }
+
+  btSelect?.addEventListener("change", () => syncBlindtextForm(btSelect.value));
+  btBtnSave?.addEventListener("click", async () => {
+    if (!blindtextStore || !activeBtId) return;
+    try {
+      await blindtextStore.savePreset({
+        id: activeBtId,
+        name: btName?.value || "",
+        text: btText?.value || "",
+      });
+      syncBlindtextForm(activeBtId);
+      notify?.("Blindtext-Vorlage gespeichert.");
+    } catch (err) {
+      notify?.(`Speichern fehlgeschlagen: ${err}`, true);
+    }
+  });
+  btBtnReset?.addEventListener("click", async () => {
+    if (!blindtextStore || !activeBtId) return;
+    try {
+      await blindtextStore.resetPreset(activeBtId);
+      syncBlindtextForm(activeBtId);
+      notify?.("Standardvorlage wiederhergestellt.");
+    } catch (err) {
+      notify?.(`Zurücksetzen fehlgeschlagen: ${err}`, true);
+    }
+  });
+  btBtnNew?.addEventListener("click", async () => {
+    if (!blindtextStore) return;
+    const title = (await promptForName?.({
+      title: "Neue Blindtext-Vorlage",
+      label: "Name der Vorlage",
+      initialValue: "",
+      placeholder: "z. B. Dialogprobe",
+      confirmLabel: "Anlegen",
+    })) || "";
+    if (!title.trim()) return;
+    try {
+      const created = await blindtextStore.createPreset(title.trim(), btText?.value || "");
+      syncBlindtextForm(created.id);
+      notify?.(`Vorlage angelegt: ${created.name}`);
+    } catch (err) {
+      notify?.(`Anlegen fehlgeschlagen: ${err}`, true);
+    }
+  });
+  btBtnDelete?.addEventListener("click", async () => {
+    if (!blindtextStore || !activeBtId) return;
+    try {
+      const ok = await blindtextStore.deletePreset(activeBtId);
+      if (ok) {
+        syncBlindtextForm("");
+        notify?.("Eigene Blindtext-Vorlage gelöscht.");
+      }
+    } catch (err) {
+      notify?.(`Löschen fehlgeschlagen: ${err}`, true);
+    }
+  });
+  btBtnInsert?.addEventListener("click", () => {
+    const raw = repeatBlindtext(btText?.value || "", btRepeats?.value || 1);
+    if (!raw) {
+      notify?.("Kein Blindtext zum Einfügen vorhanden.", true);
+      return;
+    }
+    insertBlindtext?.(raw);
+  });
 
   renderSymbolPalette();
+  syncBlindtextForm("");
   formulaNumWrap.hidden = !getFormulaDisplay();
 
   return {
     setTab,
     openFormulaEditor,
     refreshFormulaPreview: scheduleFormulaPreview,
+    refreshBlindtext: () => syncBlindtextForm(activeBtId),
   };
 }

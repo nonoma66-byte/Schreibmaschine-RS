@@ -453,6 +453,457 @@ fn rewrite_single_css_url(url: &str, theme_id: &str, origin: &str) -> String {
     format!("{origin}/{theme_id}/{rel}")
 }
 
+/// Eingabe-Payload für das grafische Theme-Studio (Spec 022 §1).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeStudioPayload {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub mode: String, // "light" | "dark"
+    pub tags: Vec<String>,
+    pub desk_color: String,
+    pub paper_color: String,
+    pub text_color: String,
+    pub accent_color: String,
+    pub material_bg: String,
+    pub radius: u32,
+    pub shadow: String,          // "soft" | "medium" | "strong" | "none"
+    pub backdrop_blur: u32,      // px
+    pub font_ui: String,
+    pub font_editor: String,
+    pub motion_duration: u32,    // ms
+    pub indicator_style: String, // "led" | "pill" | "minimal" | "vintage"
+    pub sound_profile: Option<String>,
+    pub ambience_preset: Option<String>,
+    pub ruler_style: Option<String>,
+    pub splash_image: Option<String>,
+}
+
+impl Default for ThemeStudioPayload {
+    fn default() -> Self {
+        Self {
+            id: "mein-theme".to_string(),
+            name: "Mein Theme".to_string(),
+            description: "Eigenes Theme aus dem Schreibmaschine-Theme-Studio.".to_string(),
+            mode: "light".to_string(),
+            tags: vec!["Eigenes".to_string()],
+            desk_color: "#2f2b27".to_string(),
+            paper_color: "#fbf8f1".to_string(),
+            text_color: "#23201c".to_string(),
+            accent_color: "#8a5a2b".to_string(),
+            material_bg: "#f4efe6".to_string(),
+            radius: 6,
+            shadow: "medium".to_string(),
+            backdrop_blur: 10,
+            font_ui: "\"Segoe UI\", system-ui, sans-serif".to_string(),
+            font_editor: "\"Courier Prime\", \"Courier New\", monospace".to_string(),
+            motion_duration: 180,
+            indicator_style: "led".to_string(),
+            sound_profile: Some("mechanisch_klassisch".to_string()),
+            ambience_preset: Some("soft_room".to_string()),
+            ruler_style: Some("brass".to_string()),
+            splash_image: None,
+        }
+    }
+}
+
+fn parse_hex_rgb(raw: &str) -> Option<(u8, u8, u8)> {
+    let s = raw.trim().strip_prefix('#').unwrap_or(raw.trim());
+    if s.len() == 3 && s.chars().all(|c| c.is_ascii_hexdigit()) {
+        let mut chars = s.chars();
+        let r = u8::from_str_radix(&format!("{0}{0}", chars.next()?), 16).ok()?;
+        let g = u8::from_str_radix(&format!("{0}{0}", chars.next()?), 16).ok()?;
+        let b = u8::from_str_radix(&format!("{0}{0}", chars.next()?), 16).ok()?;
+        return Some((r, g, b));
+    }
+    if s.len() >= 6 && s[..6].chars().all(|c| c.is_ascii_hexdigit()) {
+        let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+        let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+        let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+        return Some((r, g, b));
+    }
+    None
+}
+
+fn relative_luminance(rgb: (u8, u8, u8)) -> f64 {
+    let chan = |c: u8| {
+        let s = c as f64 / 255.0;
+        if s <= 0.03928 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * chan(rgb.0) + 0.7152 * chan(rgb.1) + 0.0722 * chan(rgb.2)
+}
+
+/// Berechnet das exakte WCAG-2.1-Kontrastverhältnis zweier Hex-Farben (`1.0` bis `21.0`).
+pub fn wcag_contrast_ratio(hex_a: &str, hex_b: &str) -> Option<f64> {
+    let la = relative_luminance(parse_hex_rgb(hex_a)?);
+    let lb = relative_luminance(parse_hex_rgb(hex_b)?);
+    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+    Some((((hi + 0.05) / (lo + 0.05)) * 100.0).round() / 100.0)
+}
+
+fn safe_css_color(raw: &str, fallback: &str) -> String {
+    let trimmed = raw.trim();
+    if parse_hex_rgb(trimmed).is_some() {
+        trimmed.to_string()
+    } else {
+        fallback.to_string()
+    }
+}
+
+fn safe_css_font(raw: &str, fallback: &str) -> String {
+    let clean: String = raw
+        .chars()
+        .filter(|c| !matches!(c, ';' | '{' | '}' | '\r' | '\n'))
+        .collect();
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn render_studio_css(payload: &ThemeStudioPayload) -> String {
+    let desk = safe_css_color(&payload.desk_color, "#2f2b27");
+    let paper = safe_css_color(&payload.paper_color, "#fbf8f1");
+    let text = safe_css_color(&payload.text_color, "#23201c");
+    let accent = safe_css_color(&payload.accent_color, "#8a5a2b");
+    let mat = safe_css_color(&payload.material_bg, "#f4efe6");
+    let ui_text = if payload.mode.eq_ignore_ascii_case("dark") {
+        "#ece6db"
+    } else {
+        "#23201c"
+    };
+    let shadow_css = match payload.shadow.trim().to_ascii_lowercase().as_str() {
+        "none" => "none",
+        "soft" => "0 8px 24px rgba(0, 0, 0, 0.16)",
+        "strong" => "0 22px 56px rgba(0, 0, 0, 0.48)",
+        _ => "0 14px 38px rgba(0, 0, 0, 0.30)",
+    };
+    let blur_px = payload.backdrop_blur.min(32);
+    let radius_px = payload.radius.min(24);
+    let motion_ms = payload.motion_duration.clamp(0, 800);
+    let font_ui = safe_css_font(&payload.font_ui, "\"Segoe UI\", system-ui, sans-serif");
+    let font_ed = safe_css_font(&payload.font_editor, "\"Courier Prime\", \"Courier New\", monospace");
+    let ind_style = match payload.indicator_style.trim().to_ascii_lowercase().as_str() {
+        "pill" | "minimal" | "vintage" => payload.indicator_style.trim().to_ascii_lowercase(),
+        _ => "led".to_string(),
+    };
+
+    let (r, g, b) = parse_hex_rgb(&mat).unwrap_or((244, 239, 230));
+    let drawer_bg = format!("rgba({r}, {g}, {b}, 0.88)");
+
+    format!(
+        ":root {{\n\
+  --desk-bg: {desk};\n\
+  --paper-bg: {paper};\n\
+  --paper-text: {text};\n\
+  --paper-accent: {accent};\n\
+  --accent: {accent};\n\
+  --surface: {mat};\n\
+  --drawer-bg: {drawer_bg};\n\
+  --drawer-text: {ui_text};\n\
+  --control-bg: color-mix(in srgb, {mat} 72%, {paper});\n\
+  --drawer-border: color-mix(in srgb, {ui_text} 16%, transparent);\n\
+  --drawer-hover: color-mix(in srgb, {accent} 14%, transparent);\n\
+  --paper-shadow: {shadow_css};\n\
+  --radius: {radius_px}px;\n\
+  --backdrop-blur: {blur_px}px;\n\
+  --font-ui: {font_ui};\n\
+  --font-editor: {font_ed};\n\
+  --motion-duration: {motion_ms}ms;\n\
+  --indicator-style: {ind_style};\n\
+}}\n\
+\n\
+.sm-drawer,\n\
+.sm-modal {{\n\
+  backdrop-filter: blur(var(--backdrop-blur));\n\
+}}\n"
+    )
+}
+
+/// Speichert ein autarkes Theme-Paket (`theme.toml` + `style.css`) nach `<data_dir>/themes/<id>/`.
+pub fn save_user_theme(
+    data_dir: &Path,
+    payload: &ThemeStudioPayload,
+) -> Result<DiscoveredTheme, CoreError> {
+    let id = payload.id.trim().to_ascii_lowercase();
+    validate_id(&id)?;
+    let theme_dir = data_dir.join("themes").join(&id);
+    fs::create_dir_all(&theme_dir).map_err(|source| CoreError::Io {
+        path: theme_dir.clone(),
+        source,
+    })?;
+
+    let mode = if payload.mode.eq_ignore_ascii_case("dark") {
+        "dark".to_string()
+    } else {
+        "light".to_string()
+    };
+    let manifest = ThemeManifest {
+        id: id.clone(),
+        name: if payload.name.trim().is_empty() {
+            id.clone()
+        } else {
+            payload.name.trim().to_string()
+        },
+        description: payload.description.trim().to_string(),
+        mode: mode.clone(),
+        author: "Nutzer (Theme-Studio)".to_string(),
+        version: "1.0.0".to_string(),
+        tags: if payload.tags.is_empty() {
+            vec!["Eigenes".to_string()]
+        } else {
+            payload.tags.clone()
+        },
+        preview: ThemePreview {
+            image: None,
+            desk_color: Some(safe_css_color(&payload.desk_color, "#2f2b27")),
+            paper_color: Some(safe_css_color(&payload.paper_color, "#fbf8f1")),
+            accent_color: Some(safe_css_color(&payload.accent_color, "#8a5a2b")),
+            text_color: Some(safe_css_color(&payload.text_color, "#23201c")),
+        },
+        atmosphere: ThemeAtmosphere {
+            sound_profile: payload.sound_profile.clone().filter(|s| !s.trim().is_empty()),
+            ruler_style: payload.ruler_style.clone().filter(|s| !s.trim().is_empty()),
+            ambience_preset: payload.ambience_preset.clone().filter(|s| !s.trim().is_empty()),
+            splash_image: payload.splash_image.clone().filter(|s| !s.trim().is_empty()),
+            ui_click_style: None,
+        },
+        desk: ThemeDesk::default(),
+        ruler: ThemeRuler::default(),
+        mechanics: ThemeMechanics::default(),
+    };
+
+    let toml_str = toml::to_string_pretty(&manifest)?;
+    let css_str = render_studio_css(payload);
+
+    let manifest_path = theme_dir.join(THEME_MANIFEST_NAME);
+    let css_path = theme_dir.join(THEME_CSS_NAME);
+    fs::write(&manifest_path, toml_str.as_bytes()).map_err(|source| CoreError::Io {
+        path: manifest_path,
+        source,
+    })?;
+    fs::write(&css_path, css_str.as_bytes()).map_err(|source| CoreError::Io {
+        path: css_path.clone(),
+        source,
+    })?;
+
+    Ok(DiscoveredTheme {
+        id: manifest.id,
+        name: manifest.name,
+        description: manifest.description,
+        mode: manifest.mode,
+        author: manifest.author,
+        version: manifest.version,
+        source: "user".to_string(),
+        tags: manifest.tags,
+        preview: manifest.preview,
+        atmosphere: manifest.atmosphere,
+        desk: manifest.desk,
+        ruler: manifest.ruler,
+        mechanics: manifest.mechanics,
+        dir: theme_dir,
+        css_path,
+    })
+}
+
+/// Exportiert ein Theme-Paket als `.zip` (kompletter Theme-Ordner) oder `.json`.
+pub fn export_theme_bundle(
+    assets_themes_dir: &Path,
+    user_themes_dir: &Path,
+    theme_id: &str,
+    dest_path: &Path,
+) -> Result<(), CoreError> {
+    validate_id(theme_id)?;
+    let user_dir = user_themes_dir.join(theme_id);
+    let builtin_dir = assets_themes_dir.join(theme_id);
+    let src_dir = if user_dir.is_dir() {
+        user_dir
+    } else if builtin_dir.is_dir() {
+        builtin_dir
+    } else {
+        return Err(CoreError::InvalidPath(format!(
+            "Theme '{theme_id}' nicht gefunden."
+        )));
+    };
+
+    let ext = dest_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    if ext == "json" {
+        let toml_raw = fs::read_to_string(src_dir.join(THEME_MANIFEST_NAME)).unwrap_or_default();
+        let css_raw = fs::read_to_string(src_dir.join(THEME_CSS_NAME)).unwrap_or_default();
+        let bundle = serde_json::json!({
+            "format": "schreibmaschine-rs-theme-v1",
+            "id": theme_id,
+            "theme_toml": toml_raw,
+            "style_css": css_raw,
+        });
+        let encoded = serde_json::to_string_pretty(&bundle)?;
+        fs::write(dest_path, encoded.as_bytes()).map_err(|source| CoreError::Io {
+            path: dest_path.to_path_buf(),
+            source,
+        })?;
+        return Ok(());
+    }
+
+    crate::archive::create_zip_from_dir(&src_dir, dest_path, &[])?;
+    Ok(())
+}
+
+/// Importiert ein Theme-Paket aus `.zip` (Zip-Slip-sicher) oder `.json` nach `<data_dir>/themes/<id>/`.
+pub fn import_theme_bundle(src_path: &Path, data_dir: &Path) -> Result<DiscoveredTheme, CoreError> {
+    let ext = src_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    let themes_root = data_dir.join("themes");
+    fs::create_dir_all(&themes_root).map_err(|source| CoreError::Io {
+        path: themes_root.clone(),
+        source,
+    })?;
+
+    if ext == "json" {
+        let raw = fs::read_to_string(src_path).map_err(|source| CoreError::Io {
+            path: src_path.to_path_buf(),
+            source,
+        })?;
+        let val: serde_json::Value = serde_json::from_str(&raw)?;
+        let id = val
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        validate_id(&id)?;
+        let toml_raw = val
+            .get("theme_toml")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| CoreError::InvalidPath("JSON-Theme enthält kein 'theme_toml'.".to_string()))?;
+        let css_raw = val
+            .get("style_css")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let manifest: ThemeManifest = toml::from_str(toml_raw).map_err(|source| CoreError::TomlParse {
+            path: src_path.to_path_buf(),
+            source,
+        })?;
+        let target_dir = themes_root.join(&id);
+        fs::create_dir_all(&target_dir).map_err(|source| CoreError::Io {
+            path: target_dir.clone(),
+            source,
+        })?;
+        fs::write(target_dir.join(THEME_MANIFEST_NAME), toml_raw.as_bytes()).map_err(|source| {
+            CoreError::Io {
+                path: target_dir.join(THEME_MANIFEST_NAME),
+                source,
+            }
+        })?;
+        fs::write(target_dir.join(THEME_CSS_NAME), css_raw.as_bytes()).map_err(|source| {
+            CoreError::Io {
+                path: target_dir.join(THEME_CSS_NAME),
+                source,
+            }
+        })?;
+        return Ok(DiscoveredTheme {
+            id: manifest.id,
+            name: manifest.name,
+            description: manifest.description,
+            mode: manifest.mode,
+            author: manifest.author,
+            version: manifest.version,
+            source: "user".to_string(),
+            tags: manifest.tags,
+            preview: manifest.preview,
+            atmosphere: manifest.atmosphere,
+            desk: manifest.desk,
+            ruler: manifest.ruler,
+            mechanics: manifest.mechanics,
+            css_path: target_dir.join(THEME_CSS_NAME),
+            dir: target_dir,
+        });
+    }
+
+    // ZIP-Import in Staging-Ordner, dann Manifest prüfen und verschieben
+    let stem = src_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("imported-theme")
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .collect::<String>();
+    let safe_staging_name = if stem.is_empty() { "imported-theme".to_string() } else { stem };
+    let staging = themes_root.join(format!(".staging-{safe_staging_name}"));
+    if staging.exists() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    fs::create_dir_all(&staging).map_err(|source| CoreError::Io {
+        path: staging.clone(),
+        source,
+    })?;
+    if let Err(err) = crate::archive::extract_zip_safe(src_path, &staging) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(err);
+    }
+    let manifest_path = staging.join(THEME_MANIFEST_NAME);
+    if !manifest_path.is_file() {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(CoreError::InvalidPath(
+            "Theme-ZIP enthält keine theme.toml im Wurzelverzeichnis.".to_string(),
+        ));
+    }
+    let toml_raw = fs::read_to_string(&manifest_path).map_err(|source| CoreError::Io {
+        path: manifest_path.clone(),
+        source,
+    })?;
+    let manifest: ThemeManifest = toml::from_str(&toml_raw).map_err(|source| CoreError::TomlParse {
+        path: manifest_path,
+        source,
+    })?;
+    if let Err(err) = validate_id(&manifest.id) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(err);
+    }
+    let target_dir = themes_root.join(&manifest.id);
+    if target_dir.exists() {
+        let _ = fs::remove_dir_all(&target_dir);
+    }
+    fs::rename(&staging, &target_dir).map_err(|source| CoreError::Io {
+        path: target_dir.clone(),
+        source,
+    })?;
+
+    Ok(DiscoveredTheme {
+        id: manifest.id,
+        name: manifest.name,
+        description: manifest.description,
+        mode: manifest.mode,
+        author: manifest.author,
+        version: manifest.version,
+        source: "user".to_string(),
+        tags: manifest.tags,
+        preview: manifest.preview,
+        atmosphere: manifest.atmosphere,
+        desk: manifest.desk,
+        ruler: manifest.ruler,
+        mechanics: manifest.mechanics,
+        css_path: target_dir.join(THEME_CSS_NAME),
+        dir: target_dir,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

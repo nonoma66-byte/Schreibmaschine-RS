@@ -1,7 +1,8 @@
+import { isTauriRuntime, loadSearchStore, pushSearchHistory, saveSearchStore } from "../api/tauri.js";
 import { jumpToEditorPos, setSearchHighlights } from "../editor/editor.js";
 
 /**
- * Schwebende Suchen-&-Ersetzen-Leiste (Strg+F / Strg+H), ohne das Papierblatt zu verschieben.
+ * Schwebende Suchen-&-Ersetzen-Leiste (Strg+F / Strg+H), inkl. Suchverlauf & Regex-Favoriten (Spec 022).
  */
 export function setupFindBar({ getView, notify }) {
   const bar = document.getElementById("find-bar");
@@ -9,6 +10,10 @@ export function setupFindBar({ getView, notify }) {
   const replaceRow = document.getElementById("find-replace-row");
   const replaceInput = document.getElementById("replace-input");
   const caseBtn = document.getElementById("find-case-btn");
+  const regexBtn = document.getElementById("find-regex-btn");
+  const favSelect = document.getElementById("find-favorites-select");
+  const favSaveBtn = document.getElementById("find-fav-save-btn");
+  const historyListEl = document.getElementById("find-history-datalist");
   const countEl = document.getElementById("find-count");
   const prevBtn = document.getElementById("find-prev-btn");
   const nextBtn = document.getElementById("find-next-btn");
@@ -17,11 +22,79 @@ export function setupFindBar({ getView, notify }) {
   const replaceAllBtn = document.getElementById("replace-all-btn");
 
   let caseSensitive = false;
+  let useRegex = false;
   let matches = [];
   let activeIndex = -1;
+  let store = { history: [], favorites: [] };
+
+  function renderStore() {
+    if (historyListEl) {
+      historyListEl.innerHTML = "";
+      for (const item of store.history || []) {
+        const opt = document.createElement("option");
+        opt.value = item;
+        historyListEl.append(opt);
+      }
+    }
+    if (favSelect) {
+      favSelect.innerHTML = "";
+      const def = document.createElement("option");
+      def.value = "";
+      def.textContent = "Favoriten…";
+      favSelect.append(def);
+      for (const [idx, fav] of (store.favorites || []).entries()) {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${fav.name}${fav.use_regex ? " (Regex)" : ""}`;
+        favSelect.append(opt);
+      }
+    }
+  }
+
+  async function refreshStore() {
+    if (!isTauriRuntime()) return;
+    try {
+      store = (await loadSearchStore()) || { history: [], favorites: [] };
+      renderStore();
+    } catch {
+      // optional
+    }
+  }
+
+  function recordHistory(q) {
+    const clean = String(q || "").trim();
+    if (!clean || !isTauriRuntime()) return;
+    pushSearchHistory(clean)
+      .then((next) => {
+        if (next) {
+          store = next;
+          renderStore();
+        }
+      })
+      .catch(() => {});
+  }
 
   function computeMatches(docText, query) {
     if (!query) return [];
+    if (useRegex) {
+      try {
+        const flags = caseSensitive ? "g" : "gi";
+        const re = new RegExp(query, flags);
+        const out = [];
+        let m;
+        while ((m = re.exec(docText)) !== null) {
+          if (m[0].length === 0) {
+            re.lastIndex += 1;
+            continue;
+          }
+          out.push({ from: m.index, to: m.index + m[0].length });
+          if (out.length > 5000) break;
+        }
+        return out;
+      } catch {
+        return [];
+      }
+    }
     const haystack = caseSensitive ? docText : docText.toLowerCase();
     const needle = caseSensitive ? query : query.toLowerCase();
     const out = [];
@@ -121,6 +194,7 @@ export function setupFindBar({ getView, notify }) {
       }
     }
     refresh(false);
+    refreshStore();
     requestAnimationFrame(() => {
       findInput.focus();
       findInput.select();
@@ -142,10 +216,49 @@ export function setupFindBar({ getView, notify }) {
   findInput?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
+      recordHistory(findInput.value);
       move(e.shiftKey ? -1 : 1);
     } else if (e.key === "Escape") {
       e.preventDefault();
       close();
+    }
+  });
+  regexBtn?.addEventListener("click", () => {
+    useRegex = !useRegex;
+    regexBtn.classList.toggle("is-active", useRegex);
+    regexBtn.setAttribute("aria-pressed", String(useRegex));
+    refresh(false);
+  });
+  favSelect?.addEventListener("change", () => {
+    const idx = parseInt(favSelect.value, 10);
+    const fav = Number.isFinite(idx) ? store.favorites?.[idx] : null;
+    if (!fav) return;
+    findInput.value = fav.pattern || "";
+    if (replaceInput) replaceInput.value = fav.replacement || "";
+    caseSensitive = Boolean(fav.case_sensitive);
+    useRegex = Boolean(fav.use_regex);
+    caseBtn?.classList.toggle("is-active", caseSensitive);
+    regexBtn?.classList.toggle("is-active", useRegex);
+    refresh(false);
+    favSelect.value = "";
+  });
+  favSaveBtn?.addEventListener("click", async () => {
+    const pat = findInput?.value?.trim();
+    if (!pat || !isTauriRuntime()) return;
+    const fav = {
+      name: pat.slice(0, 28),
+      pattern: pat,
+      replacement: replaceInput?.value || "",
+      case_sensitive: caseSensitive,
+      use_regex: useRegex,
+    };
+    store.favorites = [fav, ...(store.favorites || []).filter((f) => f.pattern !== pat)].slice(0, 20);
+    try {
+      await saveSearchStore(store);
+      renderStore();
+      notify?.(`Regex-Favorit gespeichert: ${fav.name}`);
+    } catch (err) {
+      notify?.(`Favorit konnte nicht gespeichert werden: ${err}`, true);
     }
   });
   replaceInput?.addEventListener("keydown", (e) => {

@@ -65,7 +65,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
-| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | **Aktiv:** Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
+| **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | **Abgeschlossen (v1.0.0):** Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
 
 ### Post-v1.0 (`023` – `026`)
 

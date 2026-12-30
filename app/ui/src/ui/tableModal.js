@@ -10,6 +10,10 @@ function cloneTableData(data) {
   if (data.grid) {
     return {
       columns: data.columns,
+      stil: data.stil || "default",
+      zebra: Boolean(data.zebra),
+      breiten: data.breiten || "",
+      ausrichtung: data.ausrichtung || "",
       grid: data.grid.map((row) =>
         row.map((cell) => {
           if (cell.coveredBy) {
@@ -25,7 +29,13 @@ function cloneTableData(data) {
       ),
     };
   }
-  return rowsToGrid(data.rows);
+  return {
+    ...rowsToGrid(data.rows),
+    stil: data.stil || "default",
+    zebra: Boolean(data.zebra),
+    breiten: data.breiten || "",
+    ausrichtung: data.ausrichtung || "",
+  };
 }
 
 function colLabel(c) {
@@ -359,6 +369,14 @@ export function setupTableModal({ onInsertNew, notify }) {
     onApplyCallback = typeof onApply === "function" ? onApply : null;
     titleEl.textContent = onApplyCallback ? "Tabelle bearbeiten (Werkstatt)" : "Neue Tabelle (Werkstatt)";
     rootTable = initialRows ? rowsToGrid(initialRows) : cloneTableData(tableData);
+    const styleEl = document.getElementById("table-style-select");
+    const zebraEl = document.getElementById("table-zebra-cb");
+    const widthsEl = document.getElementById("table-widths-input");
+    const alignEl = document.getElementById("table-align-select");
+    if (styleEl) styleEl.value = rootTable.stil || "default";
+    if (zebraEl) zebraEl.checked = Boolean(rootTable.zebra);
+    if (widthsEl) widthsEl.value = rootTable.breiten || "";
+    if (alignEl) alignEl.value = rootTable.ausrichtung || "";
     pathStack = [];
     selection = { r1: 0, c1: 0, r2: 0, c2: 0 };
     render();
@@ -369,6 +387,14 @@ export function setupTableModal({ onInsertNew, notify }) {
   document.getElementById("table-btn-cancel").addEventListener("click", close);
   document.getElementById("table-btn-save").addEventListener("click", () => {
     if (!rootTable) return;
+    const styleEl = document.getElementById("table-style-select");
+    const zebraEl = document.getElementById("table-zebra-cb");
+    const widthsEl = document.getElementById("table-widths-input");
+    const alignEl = document.getElementById("table-align-select");
+    rootTable.stil = styleEl?.value || "default";
+    rootTable.zebra = Boolean(zebraEl?.checked);
+    rootTable.breiten = widthsEl?.value?.trim() || "";
+    rootTable.ausrichtung = alignEl?.value || "";
     const typst = serializeTable(rootTable);
     if (onApplyCallback) {
       onApplyCallback(typst);
@@ -452,5 +478,10 @@ export function setupTableModal({ onInsertNew, notify }) {
     }
   });
 
-  return { open, close };
+  return {
+    open,
+    close,
+    isOpen: () => !backdrop.hidden,
+    save: () => document.getElementById("table-btn-save")?.click(),
+  };
 }

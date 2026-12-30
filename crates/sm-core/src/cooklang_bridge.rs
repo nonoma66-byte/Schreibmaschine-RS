@@ -317,3 +317,137 @@ pub fn create_recipe_file(project_dir: &Path, title: &str) -> Result<RecipeFileE
         ingredient_count: 2,
     })
 }
+
+/// Format-Feintuning-Optionen für die Kochbuch-Werkstatt 1.1 (Spec 022).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecipeFormatOptions {
+    pub portionen: Option<u32>,
+    pub layout: String,     // "randspalte-links" | "randspalte-rechts" | "klassisch" | "kompakt"
+    pub spalte: String,     // z. B. "34%"
+    pub akzent: String,     // z. B. "#b54708"
+    pub sw: bool,
+    pub bild_pos: String,   // "oben" | "unten" | "aus"
+    pub zeiten: Option<bool>,
+    pub geschirr: Option<bool>,
+    pub tags: Option<bool>,
+    pub hervorhebung: Option<bool>,
+}
+
+fn validate_standalone_cook_path(abs_path: &Path) -> Result<(), CoreError> {
+    let ext = abs_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    if ext != "cook" {
+        return Err(CoreError::InvalidPath(format!(
+            "Nur .cook-Rezeptdateien sind erlaubt: '{}'",
+            abs_path.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Liest eine lose `.cook`-Rezeptdatei ohne geöffnetes Projekt (Spec 022).
+pub fn read_standalone_recipe_file(abs_path: &Path) -> Result<String, CoreError> {
+    validate_standalone_cook_path(abs_path)?;
+    let raw = fs::read_to_string(abs_path).map_err(|source| CoreError::Io {
+        path: abs_path.to_path_buf(),
+        source,
+    })?;
+    Ok(raw.strip_prefix('\u{feff}').unwrap_or(&raw).to_string())
+}
+
+/// Speichert eine lose `.cook`-Rezeptdatei als reines UTF-8-Klartextdokument (Spec 022).
+pub fn save_standalone_recipe_file(
+    abs_path: &Path,
+    content: &str,
+) -> Result<RecipePreviewPayload, CoreError> {
+    validate_standalone_cook_path(abs_path)?;
+    if let Some(parent) = abs_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+    }
+    fs::write(abs_path, content).map_err(|source| CoreError::Io {
+        path: abs_path.to_path_buf(),
+        source,
+    })?;
+    let fallback_title = abs_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace(['_', '-'], " "));
+    parse_recipe_with_warenkunde(None, content, fallback_title.as_deref(), None)
+}
+
+/// Parst eine lose `.cook`-Rezeptdatei (oder Rohquelle) für die Live-Vorschau ohne Projekt.
+pub fn parse_standalone_recipe_preview(
+    abs_path: Option<&Path>,
+    raw_source: Option<&str>,
+    target_servings: Option<u32>,
+) -> Result<RecipePreviewPayload, CoreError> {
+    let source = if let Some(raw) = raw_source {
+        raw.to_string()
+    } else if let Some(path) = abs_path {
+        read_standalone_recipe_file(path)?
+    } else {
+        return Err(CoreError::InvalidPath(
+            "Weder Rezeptpfad noch Quelltext angegeben.".to_string(),
+        ));
+    };
+    let fallback_title = abs_path
+        .and_then(|p| p.file_stem())
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace(['_', '-'], " "));
+    parse_recipe_with_warenkunde(None, &source, fallback_title.as_deref(), target_servings)
+}
+
+/// Erzeugt einen sauberen Prosa-Typst-Aufruf `#rezept(...)` für Einzelrezept-PDF-Exporte.
+pub fn build_standalone_recipe_typst(json_rel_path: &str, opts: &RecipeFormatOptions) -> String {
+    let clean_path = json_rel_path.replace('\\', "/").replace('"', "\\\"");
+    let mut args = vec![format!("\"{clean_path}\"")];
+    if let Some(p) = opts.portionen {
+        if p > 0 {
+            args.push(format!("portionen: {p}"));
+        }
+    }
+    let layout = opts.layout.trim();
+    if matches!(
+        layout,
+        "randspalte-links" | "randspalte-rechts" | "klassisch" | "kompakt"
+    ) {
+        args.push(format!("layout: \"{layout}\""));
+    }
+    let spalte = opts.spalte.trim();
+    if !spalte.is_empty() && spalte.ends_with('%') {
+        args.push(format!("spalte: {spalte}"));
+    }
+    let akzent = opts.akzent.trim();
+    if akzent.starts_with('#') && akzent.len() == 7 {
+        args.push(format!("akzent: \"{akzent}\""));
+    }
+    if opts.sw {
+        args.push("sw: true".to_string());
+    }
+    let bild_pos = opts.bild_pos.trim();
+    if matches!(bild_pos, "oben" | "unten" | "aus") {
+        args.push(format!("bild_pos: \"{bild_pos}\""));
+    }
+    if let Some(v) = opts.zeiten {
+        args.push(format!("zeiten: {v}"));
+    }
+    if let Some(v) = opts.geschirr {
+        args.push(format!("geschirr: {v}"));
+    }
+    if let Some(v) = opts.tags {
+        args.push(format!("tags: {v}"));
+    }
+    if let Some(v) = opts.hervorhebung {
+        args.push(format!("hervorhebung: {v}"));
+    }
+    format!("#rezept({})\n", args.join(", "))
+}

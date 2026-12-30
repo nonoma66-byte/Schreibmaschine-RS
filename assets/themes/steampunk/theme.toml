@@ -16,6 +16,7 @@ text_color = "#2b1d04"
 sound_profile = "mechanisch_klassisch"
 ruler_style = "brass"
 ambience_preset = "clockwork_steam"
+splash_image = "splash_historiker.jpg"
 ui_click_style = "mechanical"
 
 [desk.corners]
@@ -42,9 +43,9 @@ return_ms = 95
 
 [[mechanics.gears]]
 image = "gear_big.webp"
-x = 0.08
-y = 0.86
-scale = 1.05
+x = 0.0878
+y = 0.7135
+scale = 0.80
 teeth = 24
 direction = 1
 layer = "behind"
@@ -52,9 +53,9 @@ idle_rpm = 0.0
 
 [[mechanics.gears]]
 image = "gear_small.webp"
-x = 0.145
-y = 0.78
-scale = 0.65
+x = 0.1471
+y = 0.5716
+scale = 0.44
 teeth = 12
 direction = -1
 layer = "behind"
@@ -62,10 +63,10 @@ idle_rpm = 0.0
 
 [[mechanics.gears]]
 image = "gear_big.webp"
-x = 0.92
-y = 0.86
-scale = 0.95
+x = 0.9122
+y = 0.7122
+scale = 0.70
 teeth = 24
 direction = -1
-layer = "front"
+layer = "behind"
 idle_rpm = 0.0

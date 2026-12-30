@@ -1,106 +1,99 @@
-# Schreibmaschine RS — Kurzanleitung (Beta `v0.5.0-beta.1`)
+# Schreibmaschine RS — Kurzanleitung (`v1.0.0`)
 
-Willkommen bei **Schreibmaschine RS** – einer ablenkungsarmen Desktop-Schreibwerkstatt für Romane, Sachbücher, Artikel und Briefe. Alle deine Inhalte liegen als reiner **UTF-8-Klartext** offen in normalen Ordnern und werden offline über das eingebettete **Typst** als PDF gesetzt.
+Willkommen bei **Schreibmaschine RS** – deiner ablenkungsarmen Desktop-Schreibwerkstatt für Romane, Sachbücher, wissenschaftliche Texte, Briefe und Kochbücher. Alle Inhalte liegen als reiner **UTF-8-Klartext** offen in normalen Ordnern und werden vollständig offline über eingebettetes **Typst** als PDF gesetzt.
 
 ---
 
 ## 1. Erste Schritte: Einzeldatei vs. Projekt
 
-- **Einzeldatei:** Einfach losschreiben und mit `Strg+S` als `.typ`-Datei speichern.
-- **Buch- oder Sachbuch-Projekt:** Im linken Rand-Reiter **Projekt** auf *Neues Projekt anlegen…* klicken, Titel/Autor/Preset eingeben und einen Zielordner wählen. Schreibmaschine RS legt automatisch eine transparente Ordnerstruktur an:
+- **Einzeldatei:** Einfach losschreiben und mit `Strg+S` als `.typ`-Datei speichern. Auch ohne Projekt lassen sich Bilder, Tabellen, Hinweisblöcke und lose `.cook`-Rezepte einfügen.
+- **Buch- oder Sachbuch-Projekt:** Links über **Das Buch → Neues Projekt anlegen…** (Vorlagen: Roman, Sachbuch, Jahrbuch, Brief, Kochbuch). Die Struktur bleibt komplett transparent:
   ```text
   Mein-Projekt/
-  ├── projekt.toml            # Titel, Autor, Kapitelreihenfolge (lesbares TOML)
-  ├── kapitel/
-  │   └── 01_kapitel.typ      # Reines Prosa-Typst
+  ├── projekt.toml            # Titel, Autor, Buch-Bauplan [[book]] & Presets
+  ├── kapitel/                # Reines Prosa-Typst (.typ)
   ├── bilder/                 # Importierte oder hineingezogene Bilder
   ├── daten/                  # Verknüpfte CSV/TSV-Tabellen
-  └── notizen/                # Reine UTF-8-Klartext-Notizen (.txt, .md, .typ)
+  ├── rezepte/                # Cooklang-Rezepte (.cook)
+  ├── taxo/                   # TaxoLang-Zettel & Profil-Vorlage
+  ├── notizen/                # Reine UTF-8-Klartext-Notizen (.txt, .md, .typ)
+  └── literatur.bib           # BibTeX-Literaturverzeichnis
   ```
-- **Kapitel verwalten (links):** Mit `+ Kapitel` neue Kapitel anlegen; beim Überfahren eines Eintrags erscheinen Knöpfe zum Sortieren (`↑`/`↓`), Umbenennen (`✎`) und Entfernen aus `projekt.toml` (`×` — die `.typ`-Datei selbst bleibt zur Sicherheit immer auf dem Datenträger erhalten).
+- **Buch-Bauplan (`[[book]]`):** Schmutztitel, Impressum, Inhalt, Kapitel, Abbildungs-/Tabellenverzeichnis, Register, Zutaten-Register, TaxoLang-Verzeichnis und Vakatseiten frei sortieren. Entfernte Dateien bleiben zur Sicherheit immer auf der Festplatte.
 
 ---
 
-## 2. Prosa-Typst-Spickzettel
+## 2. Obere Titelleiste & wichtigste Tastenkürzel
 
-In Manuskripten steht ausschließlich ruhiger Fließtext ohne Layout-Code:
-
-| Eingabe | Bedeutung |
-| :--- | :--- |
-| `= Überschrift` | Kapitel / Überschrift Ebene 1 |
-| `== Unterkapitel` | Überschrift Ebene 2 |
-| `=== Abschnitt` | Überschrift Ebene 3 |
-| `*fett*` / `_kursiv_` | Auszeichnung (`Strg+B` / `Strg+I`) |
-| `#underline[Text]` | Unterstrichen |
-| `- Eintrag` | Aufzählungsliste |
-| `#footnote[Text]` | Fußnote |
-| `#bild("bilder/foto.jpg", breite: 60%, ausrichtung: "mitte", text: [Bildunterschrift])` | Einzelbild-Karte (`Strg+Alt+B` oder Drag-&-Drop) |
-| `#bildreihe(("bilder/a.jpg", [A]), ("bilder/b.jpg", [B]))` | Mehrere Bilder nebeneinander |
-| `#umfluss("bilder/foto.jpg", seite: "links", breite: 35%)[Text…]` | Textumfluss um ein Bild (100 % offline) |
-| `#csv-tabelle("daten/liste.csv", titel: [Tabelle], trenner: ";")` | Verknüpfte CSV/TSV-Tabelle |
-
-> **Tipp:** Fast alle Bild- und Tabellen-Bausteine erscheinen im Editor als **interaktive Karten** mit direkter Bedienung und `</>`-Umschalter zum Bearbeiten des Klartexts.
-
----
-
-## 3. Editor-Komfort & Fokus
-
-- **Bereinigtes Einfügen (`Strg+V`):** Formatierten Text aus Browser oder Word fügt Schreibmaschine RS automatisch als sauberes Prosa-Typst ein. `Strg+Umschalt+V` fügt reinen Klartext ein.
-- **Suchen & Ersetzen (`Strg+F` / `Strg+H`):** Öffnet eine schwebende Leiste ohne Verschieben des Papierblatts (`Aa`, Vorheriger/Nächster, Ersetzen, Alle ersetzen).
-- **Gliederung & Statistik:** Im linken Drawer springst du per Klick auf jede Überschrift direkt zur Zeile. Unten am Fensterrand zeigt eine dezente Zeile Wörter, Zeichen, Normseiten (à 1.500 Zeichen) und geschätzte Lesezeit.
-- **Schutz & Komfort:** Optionales **Auto-Save (15 s)** im linken Drawer, **Zuletzt geöffnet** und eine Rückfrage bei ungespeicherten Änderungen beim Wechseln oder Schließen.
-- **Fokus- & Schreibmaschinen-Modus:**
-  - **`F8`:** Blendet Lineal, Dokumentname, Statistik und Rand-Reiter aus und dimmt alle Absätze außer dem aktiven.
-  - **`F9`:** Hält die aktive Tippzeile sanft in der vertikalen Mitte.
-
----
-
-## 4. Overlay-Drawer (Rand-Reiter)
-
-Alle Werkzeuge liegen als halbtransparente Overlays am Rand und verschieben das Papierblatt nicht. Ein Klick ins Papier oder `Esc` schließt un-angepinnte Drawer (Pin-Knopf oben rechts hält sie offen).
-
-- **Links — Projekt:** Neu, Speichern, Datei/Projekt öffnen, Neues Projekt, Kapitelverwaltung, Gliederung, Zuletzt geöffnet, Auto-Save, Befehlspalette (`Strg+P`).
-- **Rechts — Export:** Theme-Auswahl, Umfang (*Gesamtes Projekt* vs. *Aktuelles Dokument*), Layout-Preset (`taschenbuch`, `artikel_a4`, `manuskript_normseite`, `brief_din5008`), Schriftgröße/Kapitelstart/Blocksatz, *PDF nach Export öffnen*.
-- **Rechts — Plugins:** Eingebaute und eigene Erweiterungen (`mikrotypografie`, `mermaid`) verwalten und live neu laden.
-- **Rechts — Ton & Ruhe:** Tippgeräusche & 4 Sound-Profile (`mechanisch_klassisch`, `buero`, `historiker`, `steampunk`), **6 Stereo-Ambience-Presets** (*Sanfte Raumruhe*, *Regen*, *Kaminfeuer*, *Standuhr & Archiv*, *Uhrwerk & Dampf*, *Orbital-Brummen* — oder *Vom Theme*), Lineal-Stil & Wagenrücklauf-Klingel, 60-FPS-Typenhebel-Overlay & 1-px-Rückstoß. Globaler Ruhe-Schalter: **`Strg+Alt+A`**.
-- **Rechts — Notizen:** Reine UTF-8-Textdateien (`.txt`, `.md`, `.typ`) aus `<projekt>/notizen/` (oder globale Notizen im Datenordner).
-
----
-
-## 5. PDF-Export (100 % offline)
-
-Typst (`v0.15.1`) ist direkt in Schreibmaschine RS einkompiliert — du musst **nichts zusätzlich installieren**. Im Export-Drawer kannst du optional **„PDF nach Export öffnen“** aktivieren.
-
----
-
-## 6. Eigene Themes, Sounds, Splash-Bilder & Portable-Modus
-
-Alle Benutzerdateien liegen im zentralen Datenordner (im **Plugins**-Drawer angezeigt). Lege eine leere Datei namens **`portable.flag`** direkt neben `schreibmaschine-rs.exe`, um alle Einstellungen und eigenen Erweiterungen portabel in `./data/` zu speichern (in der `_Portable.zip` ist diese bereits enthalten).
-
-Unterordner im Datenordner überschreiben bei gleicher ID die eingebauten Vorlagen:
-- `themes/<id>/` (`theme.toml` + `style.css`)
-- `plugins/<id>/` (`plugin.toml` + ES-Modul)
-- `sounds/<id>/` (`profile.toml` + `key.wav`, `bell.wav`, optional `space.wav`/`enter.wav`/`backspace.wav`)
-- `splash/` (eigene Startbilder, z. B. `splash_<theme-id>.jpg`)
-- `notizen/` (globale Klartext-Notizen)
-
----
-
-## 7. Tastenkürzel
+Die dezente Titelleiste (`34 px`, blendet im Fokus-Modus `F8` automatisch aus) bietet Schnellzugriff auf:
+- **Links:** *Über* (`S`-Logo), **Neu**, **Öffnen**, **Speichern** | **Rückgängig**, **Wiederholen** | **Suchen**, **Vorschau** (`F5`), **Befehlspalette** (`⌘K`).
+- **Rechts:** **Hybrid-Ghostwriter**, **Fokus-Modus**, **Ton & Atmosphäre** | **Hilfe (`?`)**, **Über (`i`)**.
 
 | Kürzel | Aktion |
 | :--- | :--- |
-| `Strg+P` | Befehlspalette öffnen |
-| `Strg+S` | Speichern |
+| `Strg+K` / `Strg+Umschalt+P` | Befehlspalette öffnen (alle Kern-, Theme- & Plugin-Befehle) |
+| `Strg+P` | Hybrid-Ghostwriter ein-/ausschalten (`Tab` übernimmt Vorschlag) |
+| `F1` | Einheitliche 3-Reiter-Hilfe (Kürzel, Spickzettel, Handbuch) |
+| `F5` | Papier-Lesevorschau & Buch-Leuchttisch (Doppelseiten) |
+| `F8` | Fokus-Modus (blendet Rand-Reiter & Titelleiste aus, dimmt Nachbarabsätze) |
+| `F9` | Schreibmaschinen-Modus (aktive Zeile vertikal zentrieren) |
+| `Strg+S` | Kontextsensitiv speichern (Hauptdokument oder offenes Modal/Editor) |
 | `Strg+O` | Datei öffnen |
-| `Strg+F` | Suchen |
-| `Strg+H` | Suchen & Ersetzen |
-| `Strg+B` / `Strg+I` | **Fett** / *Kursiv* |
-| `Strg+V` | Bereinigtes Einfügen (HTML/Word → Prosa-Typst) |
-| `Strg+Umschalt+V` | Reinen Klartext einfügen |
-| `Strg+Alt+B` | Bild einfügen… (`#bild`) |
-| `Strg+Umschalt+M` | Mikrotypografie anwenden |
-| `F8` | Fokus-Modus umschalten |
-| `F9` | Schreibmaschinen-Modus umschalten |
+| `Strg+F` / `Strg+H` | Suchen / Suchen & Ersetzen (inkl. Verlauf, Regex & Favoriten) |
+| `Strg+Umschalt+H` | Projektweit suchen & ersetzen |
+| `Strg+B` / `Strg+I` | **Fett** (`*…*`) / *Kursiv* (`_…_`) |
+| `Strg+V` / `Strg+Umschalt+V` | Bereinigtes Einfügen (HTML → Prosa-Typst) / reiner Klartext |
+| `Strg+Alt+B` | Bild einfügen (`#bild`) |
+| `Strg+Alt+F` | Fußnoten-Apparat ein-/ausblenden |
+| `Strg+Alt+R` | Registereintrag (`#reg`) einfügen |
+| `Strg+Umschalt+D` | Offline-Diktat starten / stoppen |
 | `Strg+Alt+A` | Atmosphäre-Effekte (Ton, Ambience, Mechanik) stummschalten |
-| `Esc` | Offene (nicht angepinnte) Drawer, Suchleiste oder Palette schließen |
+| `Esc` | Offene (nicht angepinnte) Drawer, Modals oder Leisten schließen |
+
+---
+
+## 3. Prosa-Typst-Spickzettel
+
+| Eingabe | Bedeutung |
+| :--- | :--- |
+| `= / == / ===` | Überschriften Ebene 1–3 |
+| `*fett*` / `_kursiv_` | Auszeichnung im Fließtext |
+| `- Eintrag` / `+ Eintrag` | Aufzählung / nummerierte Liste |
+| `#footnote[Text]` | Fußnote |
+| `@schluessel2024` | Literaturverweis aus `literatur.bib` |
+| `#bild("bilder/foto.jpg", breite: 60%, ausrichtung: "mitte")` | Bild-Karte (auch `ausbruch: "aussen"` / `"rand"`) |
+| `#vollbild("bilder/titel.jpg")` | Ganzseitiges Bild (optional mit Vakat danach) |
+| `#tabelle(columns: 3, stil: "booktabs", zebra: true, …)` | Inline-Tabelle (`booktabs`, `gitter`, `aussen`, `minimal`) |
+| `#csv-tabelle("daten/liste.csv", stil: "booktabs")` | Verknüpfte CSV/TSV-Tabelle |
+| `#infobox(titel: "Tipp", variante: "tipp", stil: "linie")[…]` | Hinweisblock (`hinweis`, `tipp`, `achtung`, `exkurs`, `zitat`) |
+| `#rezept("rezepte/suppe.cook", layout: "randspalte-links")` | Cooklang-Rezept (funktioniert auch mit losen `.cook`-Dateien) |
+| `#reg("Begriff")` / `#anker("id")` | Registereintrag / TaxoLang-Anker |
+| `#ins[neu]` / `#del[alt]` / `#sub[alt][neu]` | Korrekturfahnen-Markierungen |
+| `#notiz(prio: "info")[Kommentar]` | Lektorats-Randnotiz (`hoch`, `mittel`, `info`) |
+
+---
+
+## 4. Werkstätten, Lektorat & Atmosphäre
+
+- **Werkstätten (rechts):** Sechs Reiter für **Diagramme** (offline Mermaid + SVG), **Tabellen** (verbundene Zellen, Untertabellen, Stile), **Formeln** (Live-SVG-Typst-Math), **Bilder & Layout**, **Rezepte** (`.cook` einfügen, öffnen, neu anlegen & Einzel-PDF) und **Blindtext** (editierbare Vorlagen in `plugin_configs/blindtext.toml`).
+- **Lektorat (rechts):** Rechtschreibung (Opt-in-Wörterbücher über den Ressourcen-Manager), Korrektur, Stil/Füllwörter, Mikrotypografie, 80/20-Kommavorschläge & Zitate-Prüfer.
+- **Notizkasten & Quellen (links):** TaxoLang-Zettel (`taxo/`) plus klassische Plaintext-Notizen (`notizen/`), sowie die BibTeX-Quellen-Werkstatt mit `stadtarchiv.csl`.
+- **Theme-Studio:** Im Reiter *Themes & Ruhe* grafisch eigene Themes mit Live-**WCAG-Kontrast-Ampel** und Sound-Kopplung erstellen, als Projekt-Theme verknüpfen oder als `.zip`/`.json` teilen.
+- **Diktat & KI-Werkstatt (rechts):** Optionales Offline-Diktat (`Parakeet TDT 0.6B v3`, Opt-in) und lokales `text_core` (`T0–T6` + eigene `.gguf`-Modelle). Ohne Download bleibt die App vollständig nutzbar und lädt keinerlei Modelle.
+
+---
+
+## 5. Import, Export & Druckvorstufe
+
+Im linken Drawer **Import & Export**:
+- **PDF-Export:** Eingebettetes Typst (`0.15.1`) ohne externe Installation. Optional **Ghostscript** (`PDF/X`, `PDF/A`, `/ebook`) und **Pandoc** (`DOCX`, `EPUB`, `ODT`, `HTML`).
+- **Briefe nach DIN 5008:** Absender-Profile (`brief_profile.toml`) pflegen oder bestehende Word-Briefvorlagen (`.dotx`/`.docx`) direkt extrahieren.
+- **Preflight & Verpacken:** Prüft Bilder/DPI, Verweise, Schriften und Rechte vor dem Druck; verpackt das Projekt bei Bedarf als `.zip`.
+
+---
+
+## 6. Portable-Modus & Datenordner
+
+- **Standard:** Einstellungen, eigene Themes, Ressourcen, Plugins und Wörterbücher liegen im Plattform-AppData-Ordner.
+- **Portable-Modus:** Liegt eine leere Datei namens `portable.flag` neben `schreibmaschine-rs.exe`, nutzt die App automatisch `./data/` im selben Ordner.
+- Den aktiven Datenordner kannst du jederzeit über **Über (`i`) → Datenordner öffnen** direkt im Explorer öffnen.

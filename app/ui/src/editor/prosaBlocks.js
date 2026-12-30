@@ -317,7 +317,23 @@ function expandTableItems(positional) {
 
 function parseTable(argsText) {
   const { positional, named } = parseArgsMap(splitTopLevelArgs(argsText));
-  let columns = parseInt(named.columns || "0", 10);
+  let columns = 0;
+  if (named.columns) {
+    const rawCols = named.columns.trim();
+    if (rawCols.startsWith("(") && rawCols.endsWith(")")) {
+      columns = splitTopLevelArgs(rawCols.slice(1, -1)).length;
+    } else {
+      columns = parseInt(rawCols, 10) || 0;
+    }
+  }
+  const breitenRaw = named.breiten ? named.breiten.trim() : "";
+  const breitenInner =
+    breitenRaw.startsWith("(") && breitenRaw.endsWith(")")
+      ? breitenRaw.slice(1, -1).trim()
+      : breitenRaw;
+  if ((!Number.isFinite(columns) || columns <= 0) && breitenInner) {
+    columns = splitTopLevelArgs(breitenInner).length;
+  }
   if (!Number.isFinite(columns) || columns <= 0) {
     columns = 2;
   }
@@ -382,10 +398,21 @@ function parseTable(argsText) {
     }
   }
 
+  const stil = named.stil ? unquoteString(named.stil) : "default";
+  const zebra = named.zebra ? named.zebra.trim() === "true" : false;
+  const breiten = breitenInner;
+  const ausrichtung = named.ausrichtung ? unquoteString(named.ausrichtung) : "";
+  const titel = named.titel ? unwrapBrackets(named.titel) : "";
+
   return {
     columns,
     grid,
     rows: gridToPlainRows(grid),
+    stil,
+    zebra,
+    breiten,
+    ausrichtung,
+    titel,
   };
 }
 
@@ -405,12 +432,27 @@ function parseRezept(argsText) {
   if (positional.length === 0) return null;
   const rawServ = named.portionen || named.servings;
   const parsedServ = rawServ ? parseInt(rawServ.trim(), 10) : NaN;
+  const parseOptBool = (raw) => {
+    if (raw === undefined || raw === null) return null;
+    const t = raw.trim();
+    if (t === "true") return true;
+    if (t === "false") return false;
+    return null;
+  };
   return {
     path: unquoteString(positional[0]),
     portionen: Number.isFinite(parsedServ) && parsedServ > 0 ? parsedServ : null,
     bild: named.bild && named.bild.trim() !== "none" ? unquoteString(named.bild) : "",
     titel: named.titel && named.titel.trim() !== "none" ? unquoteString(named.titel) : "",
     spalte: named.spalte ? named.spalte.trim() : "",
+    layout: named.layout ? unquoteString(named.layout) : "",
+    akzent: named.akzent ? unquoteString(named.akzent) : "",
+    sw: named.sw ? named.sw.trim() === "true" : false,
+    bild_pos: named.bild_pos ? unquoteString(named.bild_pos) : "",
+    zeiten: parseOptBool(named.zeiten),
+    geschirr: parseOptBool(named.geschirr),
+    tags: parseOptBool(named.tags),
+    hervorhebung: parseOptBool(named.hervorhebung),
   };
 }
 
@@ -556,10 +598,38 @@ function serializeTableCell(cell, indent) {
   return content;
 }
 
-export function serializeTable({ columns, rows, grid }, indent = "") {
+export function serializeTable(tbl, indent = "") {
+  const { columns, rows, grid, stil, zebra, breiten, ausrichtung, titel } = tbl || {};
+  const hasEnhanced =
+    (stil && stil !== "default") ||
+    Boolean(zebra) ||
+    (breiten && String(breiten).trim() !== "") ||
+    (ausrichtung && String(ausrichtung).trim() !== "") ||
+    (titel && String(titel).trim() !== "");
+  const macro = hasEnhanced ? "#tabelle(" : "#table(";
+  const headerOpts = [`  columns: ${Math.max(1, columns || (grid?.[0]?.length) || 2)},`];
+  if (hasEnhanced) {
+    if (stil && stil !== "default") headerOpts.push(`  stil: ${quoteTypst(stil)},`);
+    if (zebra) headerOpts.push("  zebra: true,");
+    const rawWidths = String(breiten ?? "").trim();
+    if (rawWidths !== "") {
+      const items = (rawWidths.includes(",") ? rawWidths.split(",") : rawWidths.split(/\s+/))
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (items.length === 1) {
+        headerOpts.push(`  breiten: (${items[0]},),`);
+      } else if (items.length > 1) {
+        headerOpts.push(`  breiten: (${items.join(", ")}),`);
+      }
+    }
+    if (ausrichtung && String(ausrichtung).trim() !== "") headerOpts.push(`  ausrichtung: ${quoteTypst(String(ausrichtung).trim())},`);
+    const cleanTitel = String(titel ?? "").trim();
+    if (cleanTitel !== "") headerOpts.push(`  titel: [${escapeBracketText(cleanTitel)}],`);
+  }
+
   if (grid && Array.isArray(grid) && grid.length > 0) {
     const colCount = Math.max(1, columns || grid[0].length || 1);
-    const lines = ["#table(", `  columns: ${colCount},`];
+    const lines = [macro, ...headerOpts];
     for (let r = 0; r < grid.length; r += 1) {
       const rowParts = [];
       for (let c = 0; c < colCount; c += 1) {
@@ -584,7 +654,7 @@ export function serializeTable({ columns, rows, grid }, indent = "") {
     1,
     columns || Math.max(...safeRows.map((r) => r.length)),
   );
-  const lines = ["#table(", `  columns: ${colCount},`];
+  const lines = [macro, ...headerOpts];
   for (const row of safeRows) {
     const padded = [];
     for (let i = 0; i < colCount; i += 1) {
@@ -609,7 +679,21 @@ export function serializeCsvTabelle({ path, title = "", delimiter = ";", spalten
   return `#csv-tabelle(${parts.join(", ")})`;
 }
 
-export function serializeRezept({ path, portionen = null, bild = "", titel = "", spalte = "" }) {
+export function serializeRezept({
+  path,
+  portionen = null,
+  bild = "",
+  titel = "",
+  spalte = "",
+  layout = "",
+  akzent = "",
+  sw = false,
+  bild_pos = "",
+  zeiten = null,
+  geschirr = null,
+  tags = null,
+  hervorhebung = null,
+}) {
   const parts = [quoteTypst(path)];
   if (Number.isFinite(portionen) && portionen > 0) {
     parts.push(`portionen: ${Math.round(portionen)}`);
@@ -620,6 +704,17 @@ export function serializeRezept({ path, portionen = null, bild = "", titel = "",
   if (t) parts.push(`titel: ${quoteTypst(t)}`);
   const sp = String(spalte ?? "").trim();
   if (sp) parts.push(`spalte: ${sp}`);
+  const ly = String(layout ?? "").trim();
+  if (ly && ly !== "randspalte-links") parts.push(`layout: ${quoteTypst(ly)}`);
+  const ak = String(akzent ?? "").trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(ak)) parts.push(`akzent: ${quoteTypst(ak)}`);
+  if (sw) parts.push("sw: true");
+  const bp = String(bild_pos ?? "").trim();
+  if (bp && bp !== "oben") parts.push(`bild_pos: ${quoteTypst(bp)}`);
+  if (typeof zeiten === "boolean" && !zeiten) parts.push("zeiten: false");
+  if (typeof geschirr === "boolean" && !geschirr) parts.push("geschirr: false");
+  if (typeof tags === "boolean" && !tags) parts.push("tags: false");
+  if (typeof hervorhebung === "boolean" && !hervorhebung) parts.push("hervorhebung: false");
   return `#rezept(${parts.join(", ")})`;
 }
 

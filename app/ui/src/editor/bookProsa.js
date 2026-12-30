@@ -533,16 +533,21 @@ function buildBookProsaDecorations(view, onOpenApparatus, getTaxoTitleById) {
       const t = line.text;
       const lineActive = selectionTouches(sel, line.from, line.to);
 
-      const infoboxMatch = t.match(/^\s*#infobox(?:\(\s*titel\s*:\s*"([^"]*)"\s*\))?\[\s*$/);
+      const infoboxMatch = t.match(/^\s*#infobox(?:\(([^)]*)\))?\[\s*$/);
       if (infoboxMatch && !lineActive) {
+        const rawArgs = infoboxMatch[1] || "";
+        const titelMatch = rawArgs.match(/titel\s*:\s*"([^"]*)"/);
+        const varMatch = rawArgs.match(/variante\s*:\s*"([^"]*)"/);
+        const label = titelMatch?.[1]
+          ? `Infobox: ${titelMatch[1]}`
+          : varMatch?.[1]
+            ? `Infobox (${varMatch[1]})`
+            : "Infobox";
         items.push({
           from: line.from,
           to: line.to,
           deco: Decoration.replace({
-            widget: new BlockPillWidget(
-              infoboxMatch[1] ? `Infobox: ${infoboxMatch[1]}` : "Infobox",
-              line.from,
-            ),
+            widget: new BlockPillWidget(label, line.from),
           }),
         });
       }

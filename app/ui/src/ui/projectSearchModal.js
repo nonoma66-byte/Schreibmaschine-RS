@@ -1,4 +1,10 @@
-import { isTauriRuntime, replaceInProject, searchProject } from "../api/tauri.js";
+import {
+  isTauriRuntime,
+  loadSearchStore,
+  pushSearchHistory,
+  replaceInProject,
+  searchProject,
+} from "../api/tauri.js";
 
 /**
  * Projektweites Suchen & Ersetzen (`Strg+Umschalt+H`) mit automatischem Sicherheits-Snapshot.
@@ -83,6 +89,7 @@ export function setupProjectSearchModal({ getManifestPath, onJumpToMatch, onRepl
       return;
     }
     try {
+      pushSearchHistory(opts.query).catch(() => {});
       const groups = (await searchProject(manifestPath, opts)) || [];
       renderResults(groups);
     } catch (err) {
@@ -123,6 +130,21 @@ export function setupProjectSearchModal({ getManifestPath, onJumpToMatch, onRepl
     }
     if (!backdrop) return;
     backdrop.hidden = false;
+    if (isTauriRuntime()) {
+      loadSearchStore()
+        .then((store) => {
+          const dl = document.getElementById("find-history-datalist");
+          if (dl && store?.history) {
+            dl.innerHTML = "";
+            for (const h of store.history) {
+              const opt = document.createElement("option");
+              opt.value = h;
+              dl.append(opt);
+            }
+          }
+        })
+        .catch(() => {});
+    }
     requestAnimationFrame(() => queryInput?.focus());
   }
 
