@@ -113,6 +113,76 @@ class BlankLineWidget extends WidgetType {
   }
 }
 
+class SceneBreakWidget extends WidgetType {
+  constructor(lineFrom) {
+    super();
+    this.lineFrom = lineFrom;
+  }
+
+  eq(other) {
+    return other instanceof SceneBreakWidget && other.lineFrom === this.lineFrom;
+  }
+
+  toDOM(view) {
+    const wrap = document.createElement("div");
+    wrap.className = "cm-live-szene";
+    wrap.title = "Szenentrenner (#szene) — klicken zum Bearbeiten";
+    const ruleL = document.createElement("span");
+    ruleL.className = "cm-live-szene-rule";
+    const glyph = document.createElement("span");
+    glyph.className = "cm-live-szene-glyph";
+    glyph.textContent = "✦";
+    const ruleR = document.createElement("span");
+    ruleR.className = "cm-live-szene-rule";
+    wrap.append(ruleL, glyph, ruleR);
+    wrap.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      view.dispatch({ selection: { anchor: this.lineFrom } });
+      view.focus();
+    });
+    return wrap;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class VignetteWidget extends WidgetType {
+  constructor(name, start) {
+    super();
+    this.name = name;
+    this.start = start;
+  }
+
+  eq(other) {
+    return (
+      other instanceof VignetteWidget &&
+      other.name === this.name &&
+      other.start === this.start
+    );
+  }
+
+  toDOM(view) {
+    const chip = document.createElement("span");
+    chip.className = "cm-live-vignette";
+    chip.textContent = `◆ ${this.name}`;
+    chip.title = `#vignette("${this.name}") — klicken zum Bearbeiten`;
+    chip.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      view.dispatch({ selection: { anchor: this.start } });
+      view.focus();
+    });
+    return chip;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 function selectionTouchesRange(selection, from, to) {
   for (const range of selection.ranges) {
     if (range.to >= from && range.from <= to) {
@@ -174,6 +244,24 @@ function buildDecorations(view) {
             to: line.to,
             deco: Decoration.replace({
               widget: new DocHeaderWidget(label, line.from),
+            }),
+          });
+        } else {
+          markDecos.push({ from: line.from, to: line.to, deco: syntaxMark });
+        }
+        if (line.to >= to) break;
+        pos = line.to + 1;
+        continue;
+      }
+
+      // Setzkasten: Szenentrenner (#szene) ruhig darstellen (Spec 023)
+      if (/^\s*#szene\s*$/.test(text)) {
+        if (!lineActive) {
+          markDecos.push({
+            from: line.from,
+            to: line.to,
+            deco: Decoration.replace({
+              widget: new SceneBreakWidget(line.from),
             }),
           });
         } else {
@@ -279,6 +367,28 @@ function buildDecorations(view) {
         markDecos.push({ from: start, to: contentStart, deco: markerDeco });
         markDecos.push({ from: contentStart, to: contentEnd, deco: zutatMark });
         markDecos.push({ from: contentEnd, to: end, deco: markerDeco });
+        blocked.push({ from: start, to: end });
+      }
+
+      // Spec 023: Inline-Vignette #vignette("name") ruhig darstellen
+      const vignetteRe = /#vignette\(\s*"([^"\n]+)"\s*\)/g;
+      let vm;
+      while ((vm = vignetteRe.exec(text)) !== null) {
+        const start = line.from + vm.index;
+        const end = start + vm[0].length;
+        if (blocked.some((b) => start < b.to && end > b.from)) continue;
+        const active = selectionTouchesRange(selection, start, end);
+        if (!active) {
+          markDecos.push({
+            from: start,
+            to: end,
+            deco: Decoration.replace({
+              widget: new VignetteWidget(vm[1], start),
+            }),
+          });
+        } else {
+          markDecos.push({ from: start, to: end, deco: syntaxMark });
+        }
         blocked.push({ from: start, to: end });
       }
 

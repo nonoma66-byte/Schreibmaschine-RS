@@ -54,6 +54,14 @@ quick-xml (v0.37) — MIT License
 Zweck:   Offline-XML-Parsing für den Word-Briefvorlagen-Extraktor (.dotx/.docx)
 Quelle:  https://github.com/tafia/quick-xml
 
+vtracer (v1.1.0), visioncortex (v0.9.3) — MIT OR Apache-2.0
+Zweck:   Offline-Vektor-Werkstatt (Raster-zu-SVG) in crates/sm-core::vectorizer
+Quelle:  https://github.com/visioncortex/vtracer
+
+image (v0.25.10) — MIT OR Apache-2.0
+Zweck:   PNG-, JPG- und WebP-Dekodierung für die Offline-Vektor-Werkstatt
+Quelle:  https://github.com/image-rs/image
+
 cooklang / cooklang-rs (v0.24.3) — MIT License
 Zweck:   Offline-Parsing, Einheitenumrechnung und Portionsskalierung von .cook-Rezepten
          in crates/sm-cooklang; Rezept-Typografie inspiriert von typst/examples/neapolitan-pizza.typ

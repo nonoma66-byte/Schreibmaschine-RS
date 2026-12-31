@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 30" width="220" height="30">
+  <path d="M16,18 Q65,12 110,16 Q155,12 204,18" fill="none" stroke="currentColor" stroke-width="0.9"/>
+  <path d="M110,15 Q103,4 92,7 Q98,16 110,15 Z" fill="{{accent}}"/>
+  <path d="M110,15 Q117,4 128,7 Q122,16 110,15 Z" fill="{{accent}}"/>
+  <path d="M94,15 Q86,8 78,12 Q86,18 94,15 Z" fill="currentColor" opacity="0.75"/>
+  <path d="M126,15 Q134,8 142,12 Q134,18 126,15 Z" fill="currentColor" opacity="0.75"/>
+  <circle cx="110" cy="15" r="2.2" fill="currentColor"/>
+</svg>

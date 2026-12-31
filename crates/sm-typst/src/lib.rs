@@ -5,7 +5,7 @@
 //! gecached und kann über `spawn_warmup()` im Hintergrund vorab aufgebaut werden.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
@@ -119,6 +119,72 @@ impl EmbeddedTypstCompiler {
             store
         })
     }
+
+    fn build_store_with_project_fonts(&self, extra_fonts_dir: Option<&Path>) -> Option<FontStore> {
+        let dir = extra_fonts_dir?;
+        if !dir.is_dir() {
+            return None;
+        }
+        let has_font = fs::read_dir(dir).ok().is_some_and(|rd| {
+            rd.flatten().any(|e| {
+                e.path()
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc" | "woff" | "woff2"))
+            })
+        });
+        if !has_font {
+            return None;
+        }
+        let mut store = FontStore::new();
+        store.extend(typst_kit::fonts::scan(dir));
+        store.extend(typst_kit::fonts::embedded());
+        store.extend(typst_kit::fonts::system());
+        Some(store)
+    }
+
+    /// Listet alle offline verfügbaren Schriftfamilien (Projekt > Eingebettet > System).
+    pub fn list_available_fonts(&self, project_dir: Option<&Path>) -> Vec<AvailableFontDto> {
+        use std::collections::BTreeMap;
+        let mut by_key: BTreeMap<String, AvailableFontDto> = BTreeMap::new();
+
+        let mut insert_family = |raw: &str, source: &str| {
+            let clean = raw.trim();
+            if clean.is_empty() {
+                return;
+            }
+            let key = clean.to_lowercase();
+            by_key.entry(key).or_insert_with(|| AvailableFontDto {
+                family: clean.to_string(),
+                source: source.to_string(),
+            });
+        };
+
+        if let Some(proj) = project_dir {
+            let fdir = proj.join("fonts");
+            if fdir.is_dir() {
+                for (_, info) in typst_kit::fonts::scan(&fdir) {
+                    insert_family(&info.family, "project");
+                }
+            }
+        }
+        for (_, info) in typst_kit::fonts::embedded() {
+            insert_family(&info.family, "embedded");
+        }
+        for (fam, _) in self.font_store().book().families() {
+            insert_family(fam, "system");
+        }
+
+        let mut out: Vec<AvailableFontDto> = by_key.into_values().collect();
+        out.sort_by(|a, b| a.family.to_lowercase().cmp(&b.family.to_lowercase()));
+        out
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AvailableFontDto {
+    pub family: String,
+    pub source: String,
 }
 
 struct OfflineProjectLoader {
@@ -201,6 +267,16 @@ impl EmbeddedTypstCompiler {
         &self,
         req: &CompileRequest,
     ) -> Result<(PagedDocument, Vec<String>), CoreError> {
+        let proj_fonts = req.root_dir.join("fonts");
+        let extra = proj_fonts.is_dir().then_some(proj_fonts.as_path());
+        self.compile_document_with_fonts(req, extra)
+    }
+
+    pub(crate) fn compile_document_with_fonts(
+        &self,
+        req: &CompileRequest,
+        extra_fonts_dir: Option<&Path>,
+    ) -> Result<(PagedDocument, Vec<String>), CoreError> {
         let template_raw =
             fs::read_to_string(&req.template_path).map_err(|source| CoreError::Io {
                 path: req.template_path.clone(),
@@ -237,11 +313,14 @@ impl EmbeddedTypstCompiler {
             project: FsRoot::new(root_dir),
         };
 
+        let project_store = self.build_store_with_project_fonts(extra_fonts_dir);
+        let fonts_ref: &FontStore = project_store.as_ref().unwrap_or_else(|| self.font_store());
+
         let world = SingleExportWorld {
             library: LazyHash::new(library),
             main: main_id,
             files: FileStore::new(loader),
-            fonts: self.font_store(),
+            fonts: fonts_ref,
             time: Time::system(),
         };
 

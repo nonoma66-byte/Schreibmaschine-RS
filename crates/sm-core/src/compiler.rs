@@ -243,9 +243,9 @@ pub fn compile_staged(
     let temp_dir = make_temp_dir("schreibmaschine_rs_staged")?;
     let _guard = TempDirGuard(temp_dir.clone());
 
-    // Projekt-Medien (`bilder/`, `daten/`) temporär ins Staging spiegeln, ohne den Projektordner anzutasten.
+    // Projekt-Medien & lokale Schriften (`bilder/`, `daten/`, `fonts/`) temporär ins Staging spiegeln, ohne den Projektordner anzutasten.
     if let Some(ref src_root) = req.source_root {
-        for sub in ["bilder", "daten"] {
+        for sub in ["bilder", "daten", "fonts"] {
             let src_sub = src_root.join(sub);
             if src_sub.is_dir() {
                 copy_dir_recursive(&src_sub, &temp_dir.join(sub))?;

@@ -1,0 +1,15 @@
+id = "klassischer-buchdruck"
+name = "Klassischer Buchdruck"
+description = "Feine Linien, Rauten und historische Fleuretten"
+
+[colors]
+primary = "#2b2b2b"
+accent = "#8b2626"
+
+[elements]
+scene_break = "szene.svg"
+chapter_head = "kapitel_kopf.svg"
+dropcap_frame = "initiale_rahmen.svg"
+seal = "siegel.svg"
+footer_progress = "fortschritt.svg"
+corner = "ecke.svg"

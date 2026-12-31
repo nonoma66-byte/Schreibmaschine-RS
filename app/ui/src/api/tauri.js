@@ -1036,6 +1036,38 @@ export async function renderRecipeAsProsa(request) {
   return invoke("render_recipe_as_prosa_cmd", { request });
 }
 
+export async function listSetzkastenPackages(projectDir = null) {
+  return invoke("list_setzkasten_packages_cmd", { projectDir });
+}
+
+export async function listAvailableFonts(projectDir = null) {
+  return invoke("list_available_fonts_cmd", { projectDir });
+}
+
+export async function vectorizePreview(sourcePath, options = null) {
+  return invoke("vectorize_preview", { sourcePath, options: options || null });
+}
+
+export async function vectorizeSave(sourcePath, projectDir, targetRelPath, options = null) {
+  return invoke("vectorize_save", {
+    sourcePath,
+    projectDir,
+    targetRelPath,
+    options: options || null,
+  });
+}
+
+export async function pickRasterImageForVectorize() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Rastergrafik für die Vektor-Werkstatt wählen",
+    filters: [{ name: "Bilder (PNG, JPG, WebP)", extensions: ["png", "jpg", "jpeg", "webp"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
 export async function pickStandaloneCookFile() {
   if (!isTauriRuntime()) return null;
   const selected = await openDialog({

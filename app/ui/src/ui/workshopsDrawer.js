@@ -133,6 +133,10 @@ export function setupWorkshopsDrawer({
   insertTwoColumns,
   insertColumnBreak,
   insertInfobox2,
+  openVectorizeModal,
+  insertSetzkastenSnippet,
+  insertVignetteName,
+  openSetzkastenSettings,
   insertCookIntoDoc,
   insertEmptyRecipe,
   openStandaloneCook,
@@ -150,6 +154,7 @@ export function setupWorkshopsDrawer({
     tables: document.getElementById("ws-pane-tables"),
     formulas: document.getElementById("ws-pane-formulas"),
     images: document.getElementById("ws-pane-images"),
+    setzkasten: document.getElementById("ws-pane-setzkasten"),
     recipes: document.getElementById("ws-pane-recipes"),
     blindtext: document.getElementById("ws-pane-blindtext"),
   };
@@ -422,6 +427,39 @@ export function setupWorkshopsDrawer({
       icon: document.getElementById("ws-ib-icon")?.checked ?? true,
     });
   });
+  document.getElementById("ws-btn-open-vectorize-modal")?.addEventListener("click", () => openVectorizeModal?.());
+  document.getElementById("ws-btn-insert-szene")?.addEventListener("click", () => insertSetzkastenSnippet?.("szene"));
+  document.getElementById("ws-btn-insert-initiale")?.addEventListener("click", () => insertSetzkastenSnippet?.("initiale"));
+  document.getElementById("ws-btn-insert-brief")?.addEventListener("click", () => insertSetzkastenSnippet?.("brief"));
+  document.getElementById("ws-btn-insert-zierkasten")?.addEventListener("click", () => insertSetzkastenSnippet?.("zierkasten"));
+  document.getElementById("ws-btn-insert-vignette")?.addEventListener("click", () => insertSetzkastenSnippet?.("vignette"));
+  document.getElementById("ws-btn-open-sk-layout")?.addEventListener("click", () => openSetzkastenSettings?.());
+
+  const skStatusEl = document.getElementById("ws-sk-status");
+  const skVignettesEl = document.getElementById("ws-sk-vignettes");
+
+  function updateSetzkastenInfo({ packageName = "", vignettes = [] } = {}) {
+    if (skStatusEl) {
+      if (packageName) {
+        const countText = vignettes.length > 0 ? ` · ${vignettes.length} Vignette${vignettes.length === 1 ? "" : "n"}` : "";
+        skStatusEl.textContent = `Aktiv: ${packageName}${countText}`;
+      } else {
+        skStatusEl.textContent = "Kein Stilpaket aktiv (wählbar im Layout-Drawer).";
+      }
+    }
+    if (skVignettesEl) {
+      skVignettesEl.innerHTML = "";
+      for (const name of vignettes) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn sm-btn";
+        btn.textContent = `◆ ${name}`;
+        btn.title = `#vignette("${name}") einfügen`;
+        btn.addEventListener("click", () => insertVignetteName?.(name));
+        skVignettesEl.append(btn);
+      }
+    }
+  }
   document.getElementById("ws-btn-insert-cook-into-doc")?.addEventListener("click", () => {
     insertCookIntoDoc?.();
   });
@@ -540,5 +578,6 @@ export function setupWorkshopsDrawer({
     openFormulaEditor,
     refreshFormulaPreview: scheduleFormulaPreview,
     refreshBlindtext: () => syncBlindtextForm(activeBtId),
+    updateSetzkastenInfo,
   };
 }

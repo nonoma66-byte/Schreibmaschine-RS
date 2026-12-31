@@ -6866,3 +6866,197 @@ body.is-focus-mode .cm-quote-highlight {
 .diff-replace .diff-del-part {
   margin-right: 2px;
 }
+
+/* Spec 023: Setzkasten, Live-Schriftproben, Vektor-Werkstatt & CodeMirror-Widgets */
+.sk-font-sample {
+  margin-top: 3px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--drawer-border);
+  background: color-mix(in srgb, var(--drawer-bg) 75%, transparent);
+  color: var(--drawer-text);
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sk-font-sample-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cm-live-szene {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 0;
+  color: var(--paper-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cm-live-szene-rule {
+  display: inline-block;
+  width: 44px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.cm-live-szene-glyph {
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.78;
+}
+
+.cm-live-vignette {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--paper-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--paper-accent) 8%, transparent);
+  color: var(--paper-accent);
+  font-family: var(--font-ui);
+  font-size: 0.8em;
+  line-height: 1.3;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.vec-modal {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.vec-modal-header {
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--drawer-border);
+}
+
+.vec-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--drawer-border);
+  background: color-mix(in srgb, var(--drawer-hover) 35%, transparent);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vec-dropzone.is-drag-over {
+  border-color: var(--paper-accent);
+  background: color-mix(in srgb, var(--paper-accent) 12%, transparent);
+}
+
+.vec-photo-hint {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #c97a16 45%, transparent);
+  background: color-mix(in srgb, #c97a16 12%, transparent);
+  font-size: 12px;
+  color: var(--drawer-text);
+}
+
+.vec-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.vec-controls-grid input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 90px;
+}
+
+.vec-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vec-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .vec-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vec-preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vec-preview-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--drawer-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vec-preview-box {
+  min-height: 190px;
+  max-height: 300px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--drawer-border);
+  background: #faf8f3;
+  color: #1f1f1f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vec-preview-box.is-dark-preview {
+  background: #1b1d20;
+  color: #ece6d9;
+}
+
+.vec-preview-box img,
+.vec-preview-box svg {
+  max-width: 100%;
+  max-height: 270px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.vec-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--drawer-border);
+}
+
+.vec-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}

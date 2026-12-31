@@ -2016,6 +2016,58 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, loaded: &LoadedP
     if overrides.rezept_hervorhebung.is_none() {
         overrides.rezept_hervorhebung = layout_ov.rezept_hervorhebung;
     }
+    // Spec 023: Getrennte Projekt-Schriften & Setzkasten-Standards
+    if overrides.heading_font.is_none() {
+        overrides.heading_font = layout_ov.heading_font.clone();
+    }
+    if overrides.body_font.is_none() {
+        overrides.body_font = layout_ov.body_font.clone().or_else(|| layout_ov.font.clone());
+    }
+    if overrides.setzkasten_paket.is_none() {
+        overrides.setzkasten_paket = layout_ov.setzkasten_paket.clone();
+    }
+    if overrides.setzkasten_primary.is_none() {
+        overrides.setzkasten_primary = layout_ov.setzkasten_primary.clone();
+    }
+    if overrides.setzkasten_accent.is_none() {
+        overrides.setzkasten_accent = layout_ov.setzkasten_accent.clone();
+    }
+    if overrides.setzkasten_chapter_head.is_none() {
+        overrides.setzkasten_chapter_head = layout_ov.setzkasten_chapter_head;
+    }
+    if overrides.setzkasten_framed_page_numbers.is_none() {
+        overrides.setzkasten_framed_page_numbers = layout_ov.setzkasten_framed_page_numbers;
+    }
+    if overrides.setzkasten_mirror_corners.is_none() {
+        overrides.setzkasten_mirror_corners = layout_ov.setzkasten_mirror_corners;
+    }
+    if overrides.setzkasten_footer_progress.is_none() {
+        overrides.setzkasten_footer_progress = layout_ov.setzkasten_footer_progress;
+    }
+    if overrides.setzkasten_auto_dropcap.is_none() {
+        overrides.setzkasten_auto_dropcap = layout_ov.setzkasten_auto_dropcap;
+    }
+}
+
+fn attach_setzkasten_runtime(
+    config: &mut sm_core::EffectiveExportConfig,
+    project_dir: Option<&Path>,
+    data_dir: &Path,
+    assets_dir: &Path,
+) {
+    let resolver = ResourceResolver::new(
+        project_dir.map(Path::to_path_buf),
+        data_dir.to_path_buf(),
+        assets_dir.to_path_buf(),
+    );
+    if let Ok(resolved) = sm_core::resolve_setzkasten_runtime(
+        &resolver,
+        project_dir,
+        &config.setzkasten,
+        config.typography.pure_black_text,
+    ) {
+        config.setzkasten.resolved = resolved;
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -2081,6 +2133,7 @@ pub fn render_preview_svgs(
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
         let mut config = preset.to_effective_config(&overrides);
+        attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         apply_effective_letter_config(
             &preset,
             overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
@@ -2143,6 +2196,7 @@ pub fn render_preview_svgs(
         if let Ok(loaded) = load_project(PathBuf::from(proj_path).as_path()) {
             fill_project_meta_overrides(&mut overrides, &loaded);
             let mut config = preset.to_effective_config(&overrides);
+            attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
             apply_effective_letter_config(
                 &preset,
                 overrides.letter.as_ref().or(loaded.manifest.letter.as_ref()),
@@ -2209,6 +2263,7 @@ pub fn render_preview_svgs(
         &mut recipe_warnings,
     );
     let mut config = preset.to_effective_config(&overrides);
+    attach_setzkasten_runtime(&mut config, source_root.as_deref(), &data_dir.path, &assets_dir);
     apply_effective_letter_config(
         &preset,
         overrides.letter.as_ref(),
@@ -2334,7 +2389,8 @@ pub fn export_pdf(
 
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
         let resolver = build_resolver(&app, Some(&proj_dir_str))?;
@@ -2416,6 +2472,7 @@ pub fn export_pdf(
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
         let mut config = preset.to_effective_config(&overrides);
+        attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         let mut generated_assets: HashMap<String, Vec<u8>> = request
             .generated_assets
             .unwrap_or_default()
@@ -2472,6 +2529,7 @@ pub fn export_pdf(
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
         let mut config = preset.to_effective_config(&overrides);
+        attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         let mut cur_letter_assets = base_template_assets.clone();
         apply_effective_letter_config(
             &preset,
@@ -2584,6 +2642,7 @@ pub fn export_pdf(
             &mut config,
             &mut generated_assets,
         );
+        attach_setzkasten_runtime(&mut config, source_root.as_deref(), &data_dir.path, &assets_dir);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         compile_staged(
@@ -2623,6 +2682,7 @@ pub fn export_pdf(
             &mut config,
             &mut generated_assets,
         );
+        attach_setzkasten_runtime(&mut config, source_root.as_deref(), &data_dir.path, &assets_dir);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         if source_root.is_some() || !generated_assets.is_empty() {
             compile_staged(
@@ -2653,7 +2713,8 @@ pub fn export_pdf(
             .ok_or_else(|| "Elternordner der Datei nicht ermittelbar.".to_string())?
             .to_path_buf();
         let rel = to_typst_root_relative(&root_dir, &file_path).map_err(|e| e.to_string())?;
-        let config = preset.to_effective_config(&overrides);
+        let mut config = preset.to_effective_config(&overrides);
+        attach_setzkasten_runtime(&mut config, Some(root_dir.as_path()), &data_dir.path, &assets_dir);
         let config_json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
 
         compiler
@@ -5051,4 +5112,53 @@ pub fn render_recipe_as_prosa_cmd(request: RenderRecipeProsaRequest) -> Result<S
         &parsed,
         &request.options,
     ))
+}
+
+#[tauri::command]
+pub fn list_setzkasten_packages_cmd(
+    app: tauri::AppHandle,
+    project_dir: Option<String>,
+) -> Result<Vec<sm_core::SetzkastenSummaryDto>, String> {
+    let resolver = build_resolver(&app, project_dir.as_deref())?;
+    let list = sm_core::discover_setzkasten_packages(&resolver).map_err(|e| e.to_string())?;
+    Ok(list.iter().map(sm_core::SetzkastenSummaryDto::from).collect())
+}
+
+#[tauri::command]
+pub fn list_available_fonts_cmd(
+    compiler: tauri::State<'_, sm_typst::EmbeddedTypstCompiler>,
+    project_dir: Option<String>,
+) -> Result<Vec<sm_typst::AvailableFontDto>, String> {
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    Ok(compiler.list_available_fonts(proj.as_deref()))
+}
+
+#[tauri::command]
+pub fn vectorize_preview(
+    source_path: String,
+    options: Option<sm_core::VectorizeOptions>,
+) -> Result<sm_core::VectorizeResult, String> {
+    let opts = options.unwrap_or_default();
+    sm_core::vectorize_file(Path::new(&source_path), &opts).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn vectorize_save(
+    source_path: String,
+    project_dir: String,
+    target_rel_path: String,
+    options: Option<sm_core::VectorizeOptions>,
+) -> Result<sm_core::VectorizeSaveResult, String> {
+    let opts = options.unwrap_or_default();
+    sm_core::save_vectorized_svg(
+        Path::new(&source_path),
+        Path::new(&project_dir),
+        &target_rel_path,
+        &opts,
+    )
+    .map_err(|e| e.to_string())
 }

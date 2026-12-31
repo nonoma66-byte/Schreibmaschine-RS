@@ -1,0 +1,15 @@
+id = "botanik"
+name = "Botanik"
+description = "Zarte Zweige, Blätter und organische Zierlinien"
+
+[colors]
+primary = "#263329"
+accent = "#4d7453"
+
+[elements]
+scene_break = "szene.svg"
+chapter_head = "kapitel_kopf.svg"
+dropcap_frame = "initiale_rahmen.svg"
+seal = "siegel.svg"
+footer_progress = "fortschritt.svg"
+corner = "ecke.svg"

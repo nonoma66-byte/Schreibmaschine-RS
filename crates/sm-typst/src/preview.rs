@@ -527,14 +527,18 @@ pub(crate) fn render_staged_preview(
         })?;
     }
 
-    let (document, warnings) = compiler.compile_document(&CompileRequest {
-        template_path: req.template_path.clone(),
-        root_dir: temp_dir,
-        chapters: typst_chapters,
-        config_json: req.config_json.clone(),
-        output_pdf: PathBuf::new(),
-        book_plan_json: req.book_plan_json.clone(),
-    })?;
+    let extra_fonts = req.source_root.as_ref().map(|r| r.join("fonts"));
+    let (document, warnings) = compiler.compile_document_with_fonts(
+        &CompileRequest {
+            template_path: req.template_path.clone(),
+            root_dir: temp_dir,
+            chapters: typst_chapters,
+            config_json: req.config_json.clone(),
+            output_pdf: PathBuf::new(),
+            book_plan_json: req.book_plan_json.clone(),
+        },
+        extra_fonts.as_deref(),
+    )?;
 
     let pages = build_preview_pages(&document);
     let total_pages = pages.len();

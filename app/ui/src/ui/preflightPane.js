@@ -167,6 +167,16 @@ export function setupPreflightPane({
       if (!proceed) return;
     }
 
+    if (promptModal?.confirmAction) {
+      const confirmed = await promptModal.confirmAction({
+        title: "Schriftarten & Lizenzhinweis",
+        message:
+          "Schriftarten unterliegen dem Urheber- und Lizenzrecht und dürfen nur mit gültiger, passender Lizenz weitergegeben werden (inkl. PDF-Einbettung). Systemschriften werden nicht als Einzeldateien ins Druckpaket kopiert; bei projektlokalen Schriften unter fonts/ prüfe bitte die jeweiligen Lizenzbedingungen.",
+        confirmLabel: "Verstanden & verpacken",
+      });
+      if (!confirmed) return;
+    }
+
     const safeName = (project.meta?.title || "projekt").replace(/[^\p{L}\p{N}_-]+/gu, "_");
     const targetZip = await pickSaveZip(`${safeName}_Druckpaket.zip`);
     if (!targetZip) return;

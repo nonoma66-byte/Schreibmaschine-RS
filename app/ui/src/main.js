@@ -59,13 +59,16 @@ import {
   importProjectZip,
   isTauriRuntime,
   listDictionaries,
+  listAvailableFonts,
   listCslStyles,
   listIccProfiles,
   listNotes,
   listPlugins,
   listProjectRecipes,
+  listSetzkastenPackages,
   parseRecipePreview,
   parseStandaloneRecipe,
+  pickRasterImageForVectorize,
   listPresets,
   listSnapshots,
   listThemes,
@@ -73,6 +76,8 @@ import {
   lookupSynonyms,
   moveChapter,
   moveBookBlock,
+  vectorizePreview,
+  vectorizeSave,
   openDictsFolder,
   openLookupUrl,
   openManuscriptFile,
@@ -229,6 +234,7 @@ import { setupTaxoEditorModal } from "./ui/taxoEditorModal.js";
 import { renderThemeGallery } from "./ui/themeGallery.js";
 import { setupThemeStudioModal } from "./ui/themeStudioModal.js";
 import { setupTitlebar } from "./ui/titlebar.js";
+import { createVectorizeModal } from "./ui/vectorizeModal.js";
 import { setupWorkshopsDrawer } from "./ui/workshopsDrawer.js";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
@@ -356,6 +362,8 @@ let bibAssistantModal = null;
 let diagramModal = null;
 let tableModal = null;
 let workshopsDrawer = null;
+let vectorizeModal = null;
+let setzkastenPackagesCache = [];
 let blindtextStore = null;
 let previewOverlay = null;
 let preflightPane = null;
@@ -1484,6 +1492,17 @@ function collectLayoutOverridesFromForm() {
     rezept_geschirr: document.getElementById("opt-rez-geschirr")?.checked ?? true,
     rezept_tags: document.getElementById("opt-rez-tags")?.checked ?? true,
     rezept_hervorhebung: document.getElementById("opt-rez-hl")?.checked ?? true,
+    // Spec 023: Getrennte Projekt-Schriftarten & Setzkasten-Buchschmuck
+    heading_font: document.getElementById("opt-heading-font")?.value?.trim() || undefined,
+    body_font: document.getElementById("opt-body-font")?.value?.trim() || undefined,
+    setzkasten_paket: document.getElementById("opt-sk-paket")?.value?.trim() || "",
+    setzkasten_primary: document.getElementById("opt-sk-primary")?.value?.trim() || "",
+    setzkasten_accent: document.getElementById("opt-sk-accent")?.value?.trim() || "",
+    setzkasten_chapter_head: Boolean(document.getElementById("opt-sk-chapter-head")?.checked),
+    setzkasten_framed_page_numbers: Boolean(document.getElementById("opt-sk-framed-nums")?.checked),
+    setzkasten_mirror_corners: Boolean(document.getElementById("opt-sk-mirror-corners")?.checked),
+    setzkasten_footer_progress: Boolean(document.getElementById("opt-sk-footer-progress")?.checked),
+    setzkasten_auto_dropcap: Boolean(document.getElementById("opt-sk-auto-dropcap")?.checked),
   };
 }
 
@@ -1557,6 +1576,39 @@ function applyProjectOverridesToForm(ov) {
   setCheck("opt-rez-geschirr", ov.rezept_geschirr);
   setCheck("opt-rez-tags", ov.rezept_tags);
   setCheck("opt-rez-hl", ov.rezept_hervorhebung);
+  // Spec 023: Schriftarten & Setzkasten aus projekt.toml laden
+  if (typeof ov.heading_font === "string") {
+    ensureSelectOption(document.getElementById("opt-heading-font"), ov.heading_font);
+    setVal("opt-heading-font", ov.heading_font);
+  }
+  if (typeof ov.body_font === "string") {
+    ensureSelectOption(document.getElementById("opt-body-font"), ov.body_font);
+    setVal("opt-body-font", ov.body_font);
+  }
+  updateFontSamples();
+  if (typeof ov.setzkasten_paket === "string") {
+    const skSel = document.getElementById("opt-sk-paket");
+    if (skSel) {
+      if (ov.setzkasten_paket) ensureSelectOption(skSel, ov.setzkasten_paket);
+      skSel.value = ov.setzkasten_paket;
+    }
+  }
+  if (typeof ov.setzkasten_primary === "string") {
+    const el = document.getElementById("opt-sk-primary");
+    if (el) el.value = ov.setzkasten_primary;
+    syncHexPicker("opt-sk-primary-picker", ov.setzkasten_primary);
+  }
+  if (typeof ov.setzkasten_accent === "string") {
+    const el = document.getElementById("opt-sk-accent");
+    if (el) el.value = ov.setzkasten_accent;
+    syncHexPicker("opt-sk-accent-picker", ov.setzkasten_accent);
+  }
+  setCheck("opt-sk-chapter-head", ov.setzkasten_chapter_head);
+  setCheck("opt-sk-framed-nums", ov.setzkasten_framed_page_numbers);
+  setCheck("opt-sk-mirror-corners", ov.setzkasten_mirror_corners);
+  setCheck("opt-sk-footer-progress", ov.setzkasten_footer_progress);
+  setCheck("opt-sk-auto-dropcap", ov.setzkasten_auto_dropcap);
+  syncWorkshopsSetzkastenInfo();
   updateLayoutFormVisibility(getSelectedPreset());
 }
 
@@ -1695,6 +1747,36 @@ function applyPresetDefaultsToForm(preset) {
   setOptChk("opt-rez-geschirr", rez.geschirr !== false);
   setOptChk("opt-rez-tags", rez.tags !== false);
   setOptChk("opt-rez-hl", rez.hervorhebung !== false);
+  // Spec 023: Schriftarten & Setzkasten aus Preset übernehmen
+  const hFont = preset.typography?.heading_font || "";
+  const bFont = preset.typography?.body_font || "";
+  const hSel = document.getElementById("opt-heading-font");
+  const bSel = document.getElementById("opt-body-font");
+  if (hSel) {
+    if (hFont) ensureSelectOption(hSel, hFont);
+    hSel.value = hFont;
+  }
+  if (bSel) {
+    if (bFont) ensureSelectOption(bSel, bFont);
+    bSel.value = bFont;
+  }
+  updateFontSamples();
+  const sk = preset.setzkasten || {};
+  const skSel = document.getElementById("opt-sk-paket");
+  if (skSel) {
+    if (sk.paket) ensureSelectOption(skSel, sk.paket);
+    skSel.value = sk.paket || "";
+  }
+  setOptVal("opt-sk-primary", sk.primary_color || "");
+  syncPk("opt-sk-primary-picker", sk.primary_color || "#2b2b2b");
+  setOptVal("opt-sk-accent", sk.accent_color || "");
+  syncPk("opt-sk-accent-picker", sk.accent_color || "#8b2626");
+  setOptChk("opt-sk-chapter-head", Boolean(sk.chapter_head));
+  setOptChk("opt-sk-framed-nums", Boolean(sk.framed_page_numbers));
+  setOptChk("opt-sk-mirror-corners", Boolean(sk.mirror_corners));
+  setOptChk("opt-sk-footer-progress", Boolean(sk.footer_progress));
+  setOptChk("opt-sk-auto-dropcap", Boolean(sk.auto_dropcap));
+  syncWorkshopsSetzkastenInfo();
   updateLayoutFormVisibility(preset);
 }
 
@@ -1998,6 +2080,7 @@ async function handleOpenProjectByPath(dirOrManifest) {
     letterPane?.applyLetterMeta(project.letter || null);
     syncProjectBookForms(project);
     await refreshCslStylesSelect(project.root_dir);
+    await refreshSetzkastenAndFontPickers(project.root_dir);
 
     if (project.chapters.length > 0) {
       await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
@@ -2132,6 +2215,7 @@ async function handleNewProject() {
     state.project = project;
     syncProjectBookForms(state.project);
     await refreshCslStylesSelect(state.project.root_dir);
+    await refreshSetzkastenAndFontPickers(state.project.root_dir);
     if (project.chapters.length > 0) {
       await handleOpenSpecificFile(project.chapters[0].path, { checkDirty: false });
     } else {
@@ -2221,6 +2305,112 @@ async function refreshCslStylesSelect(projectDir = null) {
     }
     if (prev) syncCslSelectValue(sel, prev);
   }
+}
+
+function ensureSelectOption(sel, value, label = null) {
+  if (!sel || !value) return;
+  const exists = [...sel.options].some((o) => o.value === value);
+  if (!exists) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label || value;
+    sel.append(opt);
+  }
+}
+
+function updateFontSamples() {
+  const hVal = document.getElementById("opt-heading-font")?.value?.trim() || "";
+  const bVal = document.getElementById("opt-body-font")?.value?.trim() || "";
+  const hSample = document.getElementById("opt-heading-font-sample");
+  const bSample = document.getElementById("opt-body-font-sample");
+  if (hSample) hSample.style.fontFamily = hVal ? `"${hVal}", Georgia, serif` : "";
+  if (bSample) bSample.style.fontFamily = bVal ? `"${bVal}", Georgia, serif` : "";
+}
+
+async function refreshSetzkastenAndFontPickers(projectDir = null) {
+  if (!isTauriRuntime()) return;
+  const hSel = document.getElementById("opt-heading-font");
+  const bSel = document.getElementById("opt-body-font");
+  const skSel = document.getElementById("opt-sk-paket");
+
+  try {
+    const fonts = await listAvailableFonts(projectDir);
+    if (Array.isArray(fonts) && (hSel || bSel)) {
+      const groups = [
+        ["project", "Projekt (fonts/)"],
+        ["embedded", "Eingebettet"],
+        ["system", "System"],
+      ];
+      for (const [sel, fallbackVal] of [
+        [hSel, state.project?.layout?.overrides?.heading_font || ""],
+        [bSel, state.project?.layout?.overrides?.body_font || ""],
+      ]) {
+        if (!sel) continue;
+        const prev = sel.value || fallbackVal || "";
+        sel.innerHTML = "";
+        const defOpt = document.createElement("option");
+        defOpt.value = "";
+        defOpt.textContent = "Preset-Standard";
+        sel.append(defOpt);
+        for (const [srcKey, label] of groups) {
+          const items = fonts.filter((f) => f.source === srcKey);
+          if (items.length === 0) continue;
+          const og = document.createElement("optgroup");
+          og.label = label;
+          for (const f of items) {
+            const opt = document.createElement("option");
+            opt.value = f.family;
+            opt.textContent = f.family;
+            og.append(opt);
+          }
+          sel.append(og);
+        }
+        if (prev) {
+          ensureSelectOption(sel, prev);
+          sel.value = prev;
+        }
+      }
+      updateFontSamples();
+    }
+  } catch {
+    // Font-Liste optional, Fallback bleibt Preset-Standard
+  }
+
+  try {
+    const pkgs = await listSetzkastenPackages(projectDir);
+    if (Array.isArray(pkgs) && skSel) {
+      setzkastenPackagesCache = pkgs;
+      const prev = skSel.value || state.project?.layout?.overrides?.setzkasten_paket || "";
+      skSel.innerHTML = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "Ohne Stilpaket";
+      skSel.append(noneOpt);
+      for (const p of pkgs) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        const suffix = p.layer === "project" ? " (Projekt)" : p.layer === "user" ? " (Eigene)" : "";
+        opt.textContent = `${p.name}${suffix}`;
+        skSel.append(opt);
+      }
+      if (prev) {
+        ensureSelectOption(skSel, prev);
+        skSel.value = prev;
+      }
+      syncWorkshopsSetzkastenInfo();
+    }
+  } catch {
+    // Setzkasten-Liste optional
+  }
+}
+
+function syncWorkshopsSetzkastenInfo() {
+  const activeId = document.getElementById("opt-sk-paket")?.value?.trim() || "";
+  const pkg = setzkastenPackagesCache.find((p) => p.id === activeId);
+  workshopsDrawer?.updateSetzkastenInfo({
+    packageName: pkg?.name || activeId || "",
+    vignettes: Array.isArray(pkg?.available_vignettes) ? pkg.available_vignettes : [],
+  });
 }
 
 async function updateProjectFootnoteOffset() {
@@ -2533,6 +2723,15 @@ async function handleExportProjectZip() {
     showToast("Bitte zuerst ein Projekt öffnen.", true);
     return;
   }
+  if (promptModal?.confirmAction) {
+    const confirmed = await promptModal.confirmAction({
+      title: "Projekt-Archiv & Schriftlizenzen",
+      message:
+        "Das Projekt-ZIP archiviert den gesamten Projektordner (inkl. ggf. vorhandener Dateien in fonts/). Bitte gib Schriftarten nur weiter, wenn eine gültige, passende Lizenz dafür vorliegt.",
+      confirmLabel: "Verstanden & archivieren",
+    });
+    if (!confirmed) return;
+  }
   const safeName = (state.project.meta.title || "projekt").replace(/[^\p{L}\p{N}_-]+/gu, "_");
   const targetZip = await pickSaveZip(`${safeName}.zip`);
   if (!targetZip) return;
@@ -2628,6 +2827,16 @@ async function handlePersistLayoutSettings() {
           rezept_geschirr: ov.rezept_geschirr,
           rezept_tags: ov.rezept_tags,
           rezept_hervorhebung: ov.rezept_hervorhebung,
+          heading_font: ov.heading_font,
+          body_font: ov.body_font,
+          setzkasten_paket: ov.setzkasten_paket,
+          setzkasten_primary: ov.setzkasten_primary,
+          setzkasten_accent: ov.setzkasten_accent,
+          setzkasten_chapter_head: ov.setzkasten_chapter_head,
+          setzkasten_framed_page_numbers: ov.setzkasten_framed_page_numbers,
+          setzkasten_mirror_corners: ov.setzkasten_mirror_corners,
+          setzkasten_footer_progress: ov.setzkasten_footer_progress,
+          setzkasten_auto_dropcap: ov.setzkasten_auto_dropcap,
         },
       };
       const footnotes = {
@@ -3219,6 +3428,7 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.exportPdf", title: "Als PDF exportieren…", run: handleExportPdf });
   pluginHost.registerCoreCommand({ id: "core.importDocument", title: "Dokument importieren (.docx/.odt/.html/.md/.dj)…", run: handleImportDocument });
   pluginHost.registerCoreCommand({ id: "core.openImportAssistant", title: "Import-Struktur-Assistent öffnen…", run: () => importAssistantModal?.open() });
+  pluginHost.registerCoreCommand({ id: "core.openVectorizeModal", title: "Vektor-Werkstatt (SVG) öffnen…", run: () => vectorizeModal?.open() });
   pluginHost.registerCoreCommand({ id: "core.openLetterHeader", title: "Briefkopf bearbeiten (DIN 5008)", run: () => { drawers.open("export"); setExportDrawerTab("export"); document.getElementById("opt-din5008-box")?.scrollIntoView({ behavior: "smooth", block: "center" }); } });
   pluginHost.registerCoreCommand({ id: "core.openLetterProfiles", title: "Absender-Profile verwalten (brief_profile.toml)…", run: () => letterProfileModal?.open(letterPane?.collectLetterMeta().profile_id || "") });
   pluginHost.registerCoreCommand({ id: "core.extractWordTemplate", title: "Word-Briefvorlage (.dotx/.docx) extrahieren…", run: () => letterPane?.runWordExtract() });
@@ -3588,6 +3798,25 @@ async function init() {
       if (icon === false) opts.push("icon: false");
       insertBlockSnippet(`#infobox(${opts.join(", ")})[\n  \n]`);
     },
+    openVectorizeModal: () => vectorizeModal?.open(),
+    insertSetzkastenSnippet: (kind) => {
+      if (kind === "szene") insertBlockSnippet("#szene");
+      else if (kind === "initiale") insertAtCursor(editorView, "#initiale[E]s ");
+      else if (kind === "brief") insertBlockSnippet("#brief[\n  Lieber Freund,\n  \n]");
+      else if (kind === "zierkasten") insertBlockSnippet("#zierkasten[\n  Motto oder Zitat\n]");
+      else if (kind === "vignette") insertAtCursor(editorView, '#vignette("name")');
+    },
+    insertVignetteName: (name) => insertAtCursor(editorView, `#vignette("${name}")`),
+    openSetzkastenSettings: () => {
+      drawers.open("export");
+      setExportDrawerTab("export");
+      const skEl = document.getElementById("opt-sk-paket");
+      const details = skEl?.closest("details");
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    },
     insertCookIntoDoc: handleInsertCookIntoDoc,
     insertEmptyRecipe: () => recipeInsertModal?.open({ source: "empty", mode: "prosa" }),
     openStandaloneCook: () => handleOpenStandaloneCook(),
@@ -3684,11 +3913,13 @@ async function init() {
     notify: showToast,
   });
 
-  // Bidirektionale Farb-Picker-Synchronisation für Tabellen- & Rezept-Standards (Spec 027)
+  // Bidirektionale Farb-Picker-Synchronisation für Tabellen-, Rezept- & Setzkasten-Standards (Spec 023 / 027)
   for (const [textId, pickerId] of [
     ["opt-tbl-header-bg", "opt-tbl-header-bg-picker"],
     ["opt-tbl-zebra-bg", "opt-tbl-zebra-bg-picker"],
     ["opt-rez-akzent", "opt-rez-akzent-picker"],
+    ["opt-sk-primary", "opt-sk-primary-picker"],
+    ["opt-sk-accent", "opt-sk-accent-picker"],
   ]) {
     const txtEl = document.getElementById(textId);
     const pkEl = document.getElementById(pickerId);
@@ -3701,6 +3932,40 @@ async function init() {
       if (txtEl) txtEl.value = pkEl.value.toUpperCase();
     });
   }
+
+  document.getElementById("opt-heading-font")?.addEventListener("change", updateFontSamples);
+  document.getElementById("opt-body-font")?.addEventListener("change", updateFontSamples);
+  document.getElementById("opt-sk-paket")?.addEventListener("change", (e) => {
+    const chosenId = e.target.value;
+    const pkg = setzkastenPackagesCache.find((p) => p.id === chosenId);
+    if (pkg) {
+      const pTxt = document.getElementById("opt-sk-primary");
+      const pPk = document.getElementById("opt-sk-primary-picker");
+      const aTxt = document.getElementById("opt-sk-accent");
+      const aPk = document.getElementById("opt-sk-accent-picker");
+      if (pTxt && !pTxt.value.trim() && pPk && /^#[0-9a-fA-F]{6}$/.test(pkg.primary || "")) {
+        pPk.value = pkg.primary;
+      }
+      if (aTxt && !aTxt.value.trim() && aPk && /^#[0-9a-fA-F]{6}$/.test(pkg.accent || "")) {
+        aPk.value = pkg.accent;
+      }
+    }
+    syncWorkshopsSetzkastenInfo();
+  });
+
+  // Spec 023: Eingebaute Rust-Vektor-Werkstatt (vtracer)
+  vectorizeModal = createVectorizeModal({
+    getProjectDir: () => state.project?.root_dir || null,
+    getActiveSetzkastenId: () => document.getElementById("opt-sk-paket")?.value?.trim() || "eigenes-paket",
+    vectorizePreview,
+    vectorizeSave,
+    pickRasterImage: pickRasterImageForVectorize,
+    insertAtCursor: (snippet) => insertBlockSnippet(snippet),
+    onSaved: async () => {
+      await refreshSetzkastenAndFontPickers(state.project?.root_dir || null);
+    },
+    showToast,
+  });
 
   // Spec 019: Cooklang-Rezepteditor (.cook)
   recipeEditorModal = setupRecipeEditorModal({
@@ -4444,6 +4709,7 @@ async function init() {
     });
   }
   refreshCslStylesSelect(null);
+  refreshSetzkastenAndFontPickers(null);
   document.getElementById("project-csl-select")?.addEventListener("change", async (e) => {
     const csl = e.target.value;
     if (!csl || !state.project?.manifest_path || !isTauriRuntime()) return;

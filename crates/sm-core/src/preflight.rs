@@ -559,6 +559,15 @@ pub fn format_preflight_report_txt(project_title: &str, report: &PreflightReport
         }
     }
 
+    lines.push(String::new());
+    lines.push("=== SCHRIFTARTEN & LIZENZHINWEIS ===".to_string());
+    lines.push(
+        "Schriftarten unterliegen dem Urheber- und Lizenzrecht. Sie dürfen nur mit gültiger, passender Lizenz weitergegeben oder an Dritte (z. B. Druckereien) übermittelt werden.".to_string(),
+    );
+    lines.push(
+        "Hinweis: Systemschriften werden von Schreibmaschine RS nicht als Einzeldateien in das Druckpaket kopiert; eingebettete PDF-Schriften sowie ggf. projektlokale Dateien unter fonts/ unterliegen den jeweiligen Lizenzbedingungen.".to_string(),
+    );
+
     lines.join("\n") + "\n"
 }
 

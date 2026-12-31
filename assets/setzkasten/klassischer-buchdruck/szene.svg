@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 18" width="180" height="18">
+  <line x1="8" y1="9" x2="72" y2="9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
+  <line x1="108" y1="9" x2="172" y2="9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
+  <polygon points="90,3 97,9 90,15 83,9" fill="{{accent}}"/>
+  <circle cx="77" cy="9" r="1.4" fill="currentColor"/>
+  <circle cx="103" cy="9" r="1.4" fill="currentColor"/>
+</svg>

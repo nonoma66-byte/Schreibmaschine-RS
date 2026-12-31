@@ -25,6 +25,8 @@ url = "2"
 reqwest = "0.13"
 similar = "2"
 imagesize = "0.14"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+vtracer = "1.1"
 quick-xml = "0.37"
 sm-cooklang = { path = "../sm-cooklang" }
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 26" width="220" height="26">
+  <line x1="12" y1="11" x2="86" y2="11" stroke="{{accent}}" stroke-width="1.4"/>
+  <line x1="12" y1="15" x2="86" y2="15" stroke="currentColor" stroke-width="0.7"/>
+  <line x1="134" y1="11" x2="208" y2="11" stroke="{{accent}}" stroke-width="1.4"/>
+  <line x1="134" y1="15" x2="208" y2="15" stroke="currentColor" stroke-width="0.7"/>
+  <path d="M96,13 L110,3 L124,13 L110,23 Z" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M103,13 L110,7 L117,13 L110,19 Z" fill="{{accent}}"/>
+</svg>

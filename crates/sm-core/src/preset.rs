@@ -27,6 +27,8 @@ pub struct Preset {
     pub tables: TableDefaultsConfig,
     #[serde(default)]
     pub recipes: RecipeDefaultsConfig,
+    #[serde(default)]
+    pub setzkasten: crate::setzkasten::SetzkastenConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,6 +184,10 @@ impl Default for PageConfig {
 #[serde(default)]
 pub struct TypographyConfig {
     pub font_family: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading_font: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_font: Option<String>,
     pub font_size_pt: f64,
     pub line_leading_em: f64,
     pub justify: bool,
@@ -198,6 +204,8 @@ impl Default for TypographyConfig {
     fn default() -> Self {
         Self {
             font_family: "serif".to_string(),
+            heading_font: None,
+            body_font: None,
             font_size_pt: 11.0,
             line_leading_em: 0.65,
             justify: true,
@@ -255,6 +263,8 @@ impl Default for HeaderConfig {
 pub struct ExportOverrides {
     pub font_size_pt: Option<f64>,
     pub font_family: Option<String>,
+    pub heading_font: Option<String>,
+    pub body_font: Option<String>,
     pub par_style: Option<String>,
     pub oldstyle_figures: Option<bool>,
     pub pure_black_text: Option<bool>,
@@ -316,6 +326,15 @@ pub struct ExportOverrides {
     pub rezept_geschirr: Option<bool>,
     pub rezept_tags: Option<bool>,
     pub rezept_hervorhebung: Option<bool>,
+    // Spec 023: Setzkasten-Stilpakete & Optionen
+    pub setzkasten_paket: Option<String>,
+    pub setzkasten_primary: Option<String>,
+    pub setzkasten_accent: Option<String>,
+    pub setzkasten_chapter_head: Option<bool>,
+    pub setzkasten_framed_page_numbers: Option<bool>,
+    pub setzkasten_mirror_corners: Option<bool>,
+    pub setzkasten_footer_progress: Option<bool>,
+    pub setzkasten_auto_dropcap: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -360,6 +379,8 @@ pub struct EffectiveExportConfig {
     pub tables: TableDefaultsConfig,
     #[serde(default)]
     pub recipes: RecipeDefaultsConfig,
+    #[serde(default)]
+    pub setzkasten: crate::setzkasten::SetzkastenConfig,
     pub meta: ExportMeta,
     #[serde(default)]
     pub proof: ProofConfig,
@@ -498,6 +519,14 @@ impl Preset {
             if !trimmed.is_empty() {
                 typography.font_family = trimmed.to_string();
             }
+        }
+        if let Some(ref hf) = overrides.heading_font {
+            let trimmed = hf.trim();
+            typography.heading_font = (!trimmed.is_empty()).then(|| trimmed.to_string());
+        }
+        if let Some(ref bf) = overrides.body_font {
+            let trimmed = bf.trim();
+            typography.body_font = (!trimmed.is_empty()).then(|| trimmed.to_string());
         }
         if let Some(ref ps) = overrides.par_style {
             if matches!(ps.as_str(), "indent" | "halfskip" | "spacing") {
@@ -712,6 +741,47 @@ impl Preset {
             recipes.hervorhebung = h;
         }
 
+        let mut setzkasten = self.setzkasten.clone();
+        if let Some(ref p) = overrides.setzkasten_paket {
+            let trimmed = p.trim();
+            if trimmed.is_empty() {
+                setzkasten.paket = String::new();
+            } else if crate::settings::validate_id(trimmed).is_ok() {
+                setzkasten.paket = trimmed.to_string();
+            }
+        }
+        if let Some(ref pc) = overrides.setzkasten_primary {
+            let trimmed = pc.trim();
+            if trimmed.is_empty() {
+                setzkasten.primary_color = String::new();
+            } else if is_valid_hex_color(trimmed) {
+                setzkasten.primary_color = trimmed.to_string();
+            }
+        }
+        if let Some(ref ac) = overrides.setzkasten_accent {
+            let trimmed = ac.trim();
+            if trimmed.is_empty() {
+                setzkasten.accent_color = String::new();
+            } else if is_valid_hex_color(trimmed) {
+                setzkasten.accent_color = trimmed.to_string();
+            }
+        }
+        if let Some(v) = overrides.setzkasten_chapter_head {
+            setzkasten.chapter_head = v;
+        }
+        if let Some(v) = overrides.setzkasten_framed_page_numbers {
+            setzkasten.framed_page_numbers = v;
+        }
+        if let Some(v) = overrides.setzkasten_mirror_corners {
+            setzkasten.mirror_corners = v;
+        }
+        if let Some(v) = overrides.setzkasten_footer_progress {
+            setzkasten.footer_progress = v;
+        }
+        if let Some(v) = overrides.setzkasten_auto_dropcap {
+            setzkasten.auto_dropcap = v;
+        }
+
         EffectiveExportConfig {
             preset_id: self.id.clone(),
             page,
@@ -721,6 +791,7 @@ impl Preset {
             footnotes,
             tables,
             recipes,
+            setzkasten,
             meta,
             proof,
             letter: None,

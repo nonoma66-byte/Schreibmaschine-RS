@@ -23,6 +23,13 @@
 #let _letter = _cfg.at("letter", default: none)
 #let _tables = _cfg.at("tables", default: (:))
 #let _recipes = _cfg.at("recipes", default: (:))
+#let _sk = _cfg.at("setzkasten", default: (:))
+#let _sk_res = _sk.at("resolved", default: none)
+#let _sk_chapter_head = _sk.at("chapter_head", default: false)
+#let _sk_framed_nums = _sk.at("framed_page_numbers", default: false)
+#let _sk_mirror_corners = _sk.at("mirror_corners", default: false)
+#let _sk_footer_progress = _sk.at("footer_progress", default: false)
+#let _sk_auto_dropcap = _sk.at("auto_dropcap", default: false)
 #let proof_mode = _proof.at("mode", default: "clean")
 #let proof_watermark = _proof.at("watermark", default: false)
 #let _has_book_plan = sys.inputs.at("book_plan", default: "") != ""
@@ -233,6 +240,34 @@
 #let _recipe_tags = _recipes.at("tags", default: true)
 #let _recipe_hervorhebung = _recipes.at("hervorhebung", default: true)
 
+// --- 3d. Setzkasten-Hilfsfunktionen & Farb-Injektion (Spec 023) ---
+#let _sk_primary_hex = if use_pure_black {
+  "#000000"
+} else if _sk_res != none and str(_sk_res.at("primary", default: "")).trim() != "" {
+  str(_sk_res.at("primary")).trim()
+} else {
+  "#2b2b2b"
+}
+#let _sk_accent_hex = if _sk_res != none and str(_sk_res.at("accent", default: "")).trim() != "" {
+  str(_sk_res.at("accent")).trim()
+} else {
+  "#8b2626"
+}
+#let _sk_primary_col = _sm_parse_hex_color(_sk_primary_hex, luma(35))
+#let _sk_accent_col = _sm_parse_hex_color(_sk_accent_hex, rgb("#8b2626"))
+
+#let _sm_sk_svg_bytes(raw_svg, is_html) = {
+  let out = str(raw_svg).replace("{{primary}}", _sk_primary_hex).replace("{{accent}}", _sk_accent_hex)
+  if not is_html {
+    out = out.replace("currentColor", _sk_primary_hex)
+  }
+  bytes(out)
+}
+
+#let _sm_sk_elem(key) = {
+  if _sk_res == none { none } else { _sk_res.at(key, default: none) }
+}
+
 #let fn_hanging_len = _parse_len(fn_hanging_raw, 1.5em)
 #let page_column_gutter = _parse_len(page_column_gutter_raw, 5mm)
 
@@ -322,6 +357,9 @@
 #let page_num_pos = _head.at("page_num_pos", default: "bottom-center")
 #let page_num_first = _head.at("page_num_first", default: true)
 
+#let body_font_override = _typo.at("body_font", default: none)
+#let heading_font_override = _typo.at("heading_font", default: none)
+
 #let body_fonts = if font_family == "sans" {
   ("Libertinus Sans", "Noto Sans", "Libertinus Serif", "Calibri", "Arial", "Segoe UI Symbol")
 } else if font_family == "cmr" {
@@ -330,6 +368,18 @@
   ("DejaVu Sans Mono", "Courier Prime", "Courier New", "Libertinus Serif", "Segoe UI Symbol")
 } else {
   ("Libertinus Serif", "Noto Serif", "Georgia", "Times New Roman", "Segoe UI Symbol")
+}
+
+#let eff_body_fonts = if body_font_override != none and str(body_font_override).trim() != "" {
+  (str(body_font_override).trim(), ..body_fonts)
+} else {
+  body_fonts
+}
+
+#let eff_heading_fonts = if heading_font_override != none and str(heading_font_override).trim() != "" {
+  (str(heading_font_override).trim(), ..eff_body_fonts)
+} else {
+  eff_body_fonts
 }
 
 #let _base_dims = if paper_key == "custom" and width_mm != none and height_mm != none {
@@ -560,16 +610,45 @@
     } else if fmt == "none" or (p == 1 and not page_num_first) {
       none
     } else {
-      let disp = numbering(fmt, ..counter(page).get())
-      if page_num_pos == "bottom-center" {
-        align(center, text(size: 9pt, fill: luma(75), [#disp]))
+      let is_html = if "target" in std { target() == "html" } else { false }
+      let raw_disp = numbering(fmt, ..counter(page).get())
+      let disp = if _sk_framed_nums {
+        [#text(fill: _sk_accent_col)[⟨ ]#raw_disp#text(fill: _sk_accent_col)[ ⟩]]
+      } else {
+        [#raw_disp]
+      }
+      let num_node = if page_num_pos == "bottom-center" {
+        align(center, text(size: 9pt, fill: luma(75), disp))
       } else if page_num_pos == "bottom-right" {
-        align(right, text(size: 9pt, fill: luma(75), [#disp]))
+        align(right, text(size: 9pt, fill: luma(75), disp))
       } else if page_num_pos == "bottom-outer" {
         let f_align = if two_sided and calc.even(p) { left } else { right }
-        align(f_align, text(size: 9pt, fill: luma(75), [#disp]))
+        align(f_align, text(size: 9pt, fill: luma(75), disp))
       } else {
         none
+      }
+      if is_html {
+        num_node
+      } else {
+        let corner_svg = if _sk_mirror_corners { _sm_sk_elem("corner") } else { none }
+        let prog_svg = if _sk_footer_progress { _sm_sk_elem("footer_progress") } else { none }
+        let total_pages = calc.max(1, counter(page).final().first())
+        let ratio = if total_pages > 1 { calc.min(1.0, calc.max(0.0, (p - 1) / (total_pages - 1))) } else { 0.0 }
+        box(width: 100%, [
+          #if prog_svg != none [
+            #place(top + left, dy: -6pt, dx: ratio * 94%, image(_sm_sk_svg_bytes(prog_svg, false), height: 8pt))
+          ] else if _sk_footer_progress [
+            #place(top + left, dy: -5pt, dx: ratio * 95%, text(size: 6pt, fill: _sk_accent_col)[◆])
+          ]
+          #if corner_svg != none [
+            #if two_sided and calc.even(p) [
+              #place(bottom + left, dx: -2pt, scale(x: 100%, y: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 11pt)))
+            ] else [
+              #place(bottom + right, dx: 2pt, scale(x: -100%, y: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 11pt)))
+            ]
+          ]
+          #num_node
+        ])
       }
     }
   },
@@ -579,7 +658,7 @@
 
 // --- 5. Grundtypografie & Mikrotypografie ---
 #set text(
-  font: body_fonts,
+  font: eff_body_fonts,
   size: font_size,
   fill: if use_pure_black { cmyk(0%, 0%, 0%, 100%) } else { luma(20) },
   lang: doc_lang,
@@ -618,13 +697,29 @@
 #set heading(numbering: if heading_numbering == "none" { none } else { heading_numbering })
 
 #show heading: set align(left)
-#show heading: set text(weight: "bold")
+#show heading: set text(font: eff_heading_fonts, weight: "bold")
 #show heading: set par(first-line-indent: 0pt, justify: false)
 #show heading: set block(sticky: true)
 
 #show heading.where(level: 1): set text(size: 1.45em)
 #show heading.where(level: 1): set block(above: 1.6em, below: 0.8em)
 #show heading.where(level: 1): it => {
+  let _sk_ch_motif = {
+    let ch_svg = if _sk_chapter_head { _sm_sk_elem("chapter_head") } else { none }
+    if ch_svg != none {
+      context {
+        let is_html = if "target" in std { target() == "html" } else { false }
+        if not is_html {
+          align(center, block(below: 0.45em, image(_sm_sk_svg_bytes(ch_svg, false), height: 14pt)))
+        }
+      }
+    }
+  }
+  let wrapped_it = if _sk_chapter_head and _sm_sk_elem("chapter_head") != none {
+    block(breakable: false, sticky: true, [#_sk_ch_motif #it])
+  } else {
+    it
+  }
   if not _has_book_plan {
     if chapter_start == "right" or chapter_start == "left" or chapter_start == "any" or chapter_start == "page" {
       _sm_break(chapter_start)
@@ -635,12 +730,12 @@
     [#metadata(true) <sm-no-header-page>]
     [#metadata((file: "", title: _sm_content_to_plain(it.body))) <sm-chapter-page>]
     if page_columns >= 2 {
-      place(top, scope: "parent", float: true, clearance: 1.0em, block(width: 100%, it))
+      place(top, scope: "parent", float: true, clearance: 1.0em, block(width: 100%, wrapped_it))
     } else {
-      it
+      wrapped_it
     }
   } else {
-    it
+    wrapped_it
   }
 }
 
@@ -2746,6 +2841,120 @@
   }
 }
 
+// --- 9c. Der Setzkasten: Deklarative Buchschmuck-Bausteine (Spec 023) ---
+#let szene = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let raw_sb = _sm_sk_elem("scene_break")
+  align(center, block(above: 1.1em, below: 1.1em, {
+    if raw_sb != none and str(raw_sb).starts-with("typst:") {
+      let mode = lower(str(raw_sb).slice(6).trim())
+      if mode == "raute" {
+        text(size: 1.1em, fill: _sk_accent_col)[◆]
+      } else {
+        text(size: 0.95em, tracking: 0.45em, fill: _sk_primary_col, "* * *")
+      }
+    } else if raw_sb != none {
+      image(_sm_sk_svg_bytes(raw_sb, is_html), height: 11pt)
+    } else {
+      text(size: 0.95em, tracking: 0.45em, fill: luma(95), "* * *")
+    }
+  }))
+}
+
+#let initiale(zeilen: 3, rahmen: auto, body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let lines = calc.max(2, calc.min(4, int(zeilen)))
+  let frame_svg = _sm_sk_elem("dropcap_frame")
+  let use_frame = not is_html and rahmen != false and frame_svg != none
+  let box_size = if lines == 2 { 2.0em } else if lines == 4 { 3.3em } else { 2.65em }
+  let cap_size = if lines == 2 { 1.75em } else if lines == 4 { 2.85em } else { 2.25em }
+  if is_html {
+    text(weight: "bold", size: cap_size, fill: _sk_accent_col, body)
+  } else {
+    box(
+      baseline: if lines == 2 { 22% } else if lines == 4 { 42% } else { 32% },
+      width: if use_frame { box_size } else { auto },
+      height: if use_frame { box_size } else { auto },
+      inset: if use_frame { 0pt } else { (right: 0.14em) },
+      [
+        #if use_frame [
+          #place(center + horizon, image(_sm_sk_svg_bytes(frame_svg, false), width: box_size, height: box_size))
+        ]
+        #align(center + horizon, text(font: eff_heading_fonts, weight: "bold", size: cap_size, fill: _sk_accent_col, body))
+      ],
+    )
+  }
+}
+
+#let brief(siegel: auto, rahmen: true, body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let seal_svg = _sm_sk_elem("seal")
+  let show_seal = not is_html and siegel != false and seal_svg != none
+  block(
+    width: 100%,
+    inset: (x: 1.4em, y: 1.0em),
+    above: 1.0em,
+    below: 1.0em,
+    stroke: if rahmen {
+      if is_html { (left: 1.5pt + _sk_accent_col) } else { 0.45pt + luma(175) }
+    } else {
+      none
+    },
+    radius: 2pt,
+    breakable: true,
+    [
+      #if show_seal [
+        #place(top + right, dx: 0.4em, dy: -0.35em, image(_sm_sk_svg_bytes(seal_svg, false), height: 22pt))
+      ]
+      #set par(first-line-indent: 0pt)
+      #body
+    ],
+  )
+}
+
+#let zierkasten(titel: none, body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let corner_svg = if not is_html { _sm_sk_elem("corner") } else { none }
+  block(
+    width: 100%,
+    inset: (x: 1.5em, y: 1.1em),
+    above: 1.1em,
+    below: 1.1em,
+    stroke: if corner_svg != none { none } else { 0.6pt + _sk_primary_col },
+    breakable: false,
+    [
+      #if corner_svg != none [
+        #place(top + left, dx: -1.1em, dy: -0.75em, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt))
+        #place(top + right, dx: 1.1em, dy: -0.75em, scale(x: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt)))
+        #place(bottom + left, dx: -1.1em, dy: 0.75em, scale(y: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt)))
+        #place(bottom + right, dx: 1.1em, dy: 0.75em, scale(x: -100%, y: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt)))
+      ]
+      #if titel != none and str(titel).trim() != "" [
+        #align(center, text(font: eff_heading_fonts, weight: "bold", size: 0.92em, fill: _sk_accent_col, titel))
+        #v(0.4em)
+      ]
+      #set par(first-line-indent: 0pt)
+      #body
+    ],
+  )
+}
+
+#let vignette(name, hoehe: 1.05em) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let key = lower(str(name).trim())
+  let svg = if _sk_res != none {
+    let vmap = _sk_res.at("vignettes", default: (:))
+    vmap.at(key, default: none)
+  } else {
+    none
+  }
+  if svg != none {
+    box(baseline: 15%, image(_sm_sk_svg_bytes(svg, is_html), height: hoehe))
+  } else {
+    text(fill: _sk_accent_col)[◈]
+  }
+}
+
 #let _prosa_scope = (
   bild: bild,
   bildreihe: bildreihe,
@@ -2758,6 +2967,11 @@
   rezept: rezept,
   "rezept-spalten": rezept-spalten,
   zutat: zutat,
+  szene: szene,
+  initiale: initiale,
+  brief: brief,
+  zierkasten: zierkasten,
+  vignette: vignette,
   tiny: tiny,
   scriptsize: scriptsize,
   footnotesize: footnotesize,

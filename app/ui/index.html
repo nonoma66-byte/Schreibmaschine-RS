@@ -805,6 +805,56 @@
           <label class="check-row"><input id="opt-rez-hl" type="checkbox" checked /><span>Inline-Hervorhebungen</span></label>
         </details>
 
+        <details class="ws-recipe-pdf-details" style="margin-top: 6px;">
+          <summary>Schriftarten (Überschriften &amp; Fließtext)</summary>
+          <p class="field-hint" style="margin: 0 0 6px;">Wählt Schriften aus Projekt (<code>fonts/</code>), eingebetteten Typst-Fonts und System-Schriften.</p>
+          <label class="field-row" for="opt-heading-font">
+            <span>Überschriften</span>
+            <select id="opt-heading-font" class="field-control sm-select-compact">
+              <option value="">Preset-Standard</option>
+            </select>
+          </label>
+          <div id="opt-heading-font-sample" class="sk-font-sample sk-font-sample-heading">Kapitelüberschrift · AaBbYy 123</div>
+          <label class="field-row" for="opt-body-font" style="margin-top: 6px;">
+            <span>Fließtext</span>
+            <select id="opt-body-font" class="field-control sm-select-compact">
+              <option value="">Preset-Standard</option>
+            </select>
+          </label>
+          <div id="opt-body-font-sample" class="sk-font-sample">Fließtextprobe · Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.</div>
+          <p class="field-hint" style="margin: 6px 0 0;">Lizenzhinweis: Schriftarten unterliegen dem Urheber- und Lizenzrecht. Schriften (auch aus <code>fonts/</code> oder als PDF-Einbettung) dürfen nur mit gültiger, passender Lizenz weitergegeben werden.</p>
+        </details>
+
+        <details class="ws-recipe-pdf-details" style="margin-top: 6px;">
+          <summary>Setzkasten (Buchschmuck)</summary>
+          <p class="field-hint" style="margin: 0 0 6px;">Steuert Buchschmuck, Fleuretten und lebendige Fußzeilen ohne Code im Manuskript.</p>
+          <label class="field-row" for="opt-sk-paket">
+            <span>Stilpaket</span>
+            <select id="opt-sk-paket" class="field-control sm-select-compact">
+              <option value="">Ohne Stilpaket</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-sk-primary">
+            <span>Primärfarbe</span>
+            <span class="ws-table-color-wrap">
+              <input id="opt-sk-primary" class="field-control sm-select-compact" type="text" placeholder="Paket-Standard" />
+              <input id="opt-sk-primary-picker" class="ws-table-color-picker" type="color" value="#2b2b2b" title="Setzkasten-Primärfarbe wählen" />
+            </span>
+          </label>
+          <label class="field-row" for="opt-sk-accent">
+            <span>Akzentfarbe</span>
+            <span class="ws-table-color-wrap">
+              <input id="opt-sk-accent" class="field-control sm-select-compact" type="text" placeholder="Paket-Standard" />
+              <input id="opt-sk-accent-picker" class="ws-table-color-picker" type="color" value="#8b2626" title="Setzkasten-Akzentfarbe wählen" />
+            </span>
+          </label>
+          <label class="check-row" style="margin-top: 4px;"><input id="opt-sk-chapter-head" type="checkbox" /><span>Kapitelaufmacher über H1</span></label>
+          <label class="check-row"><input id="opt-sk-framed-nums" type="checkbox" /><span>Gerahmte Seitenzahlen</span></label>
+          <label class="check-row"><input id="opt-sk-mirror-corners" type="checkbox" /><span>Gespiegelte Fußzeilen-Ecken</span></label>
+          <label class="check-row"><input id="opt-sk-footer-progress" type="checkbox" /><span>Wanderndes Fußzeilen-Motiv</span></label>
+          <label class="check-row"><input id="opt-sk-auto-dropcap" type="checkbox" /><span>Auto-Initiale am Kapitelanfang</span></label>
+        </details>
+
         <div class="action-grid" style="margin-top: 6px;">
           <button id="btn-layout-reset" class="btn sm-btn" type="button">Preset-Standard</button>
           <button id="btn-layout-persist" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm-Kopfzeile sichern">Dauerhaft sichern</button>
@@ -872,6 +922,7 @@
             <button id="pf-btn-run" class="btn btn-primary sm-btn" type="button">Preflight starten</button>
             <button id="pf-btn-package" class="btn sm-btn" type="button">Verpacken (.zip)…</button>
           </div>
+          <p class="field-hint" style="margin: 6px 0 0;">Lizenzhinweis: Schriftarten dürfen nur mit gültiger Lizenz weitergegeben werden. Systemschriften werden beim Verpacken nicht als Einzeldateien mitkopiert.</p>
           <div id="pf-banner" class="pf-banner" style="margin-top: 8px;">Noch keine Prüfung ausgeführt.</div>
           <div class="sources-filter-pills" style="margin-top: 6px;">
             <button type="button" class="sm-card-btn is-active" data-pf-filter="all">Alle</button>
@@ -944,6 +995,7 @@
         <button id="ws-tab-tables" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="tables">Tabellen</button>
         <button id="ws-tab-formulas" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="formulas">Formeln</button>
         <button id="ws-tab-images" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="images">Bilder</button>
+        <button id="ws-tab-setzkasten" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="setzkasten">Setzkasten</button>
         <button id="ws-tab-recipes" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="recipes">Rezepte</button>
         <button id="ws-tab-blindtext" class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="blindtext">Blindtext</button>
       </div>
@@ -1135,6 +1187,30 @@
           <label class="check-row" style="margin: 0;"><input id="ws-ib-icon" type="checkbox" checked /><span>Icon</span></label>
         </div>
         <button id="ws-btn-insert-infobox2" class="btn btn-full" type="button" style="margin-top: 6px;">Hinweisblock einfügen</button>
+      </section>
+
+      <!-- Unter-Tab: Setzkasten & Vektor-Werkstatt (Spec 023) -->
+      <section id="ws-pane-setzkasten" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
+        <button id="ws-btn-open-vectorize-modal" class="btn btn-primary btn-full" type="button">
+          Vektor-Werkstatt (SVG) öffnen…
+        </button>
+        <p class="field-hint">Wandelt PNG, JPG oder WebP offline in Rust zu skalierbarem SVG (S/W <code>currentColor</code>, Zweifarbig oder Farbe inkl. Dark-Mode-Test).</p>
+
+        <div class="section-label" style="margin-top: 8px;">Prosa-Bausteine (Buchschmuck)</div>
+        <div class="ws-template-list">
+          <button id="ws-btn-insert-szene" class="btn" type="button" title="Szenentrenner (#szene) einfügen">Szenentrenner (<code>#szene</code>)</button>
+          <button id="ws-btn-insert-initiale" class="btn" type="button" title="Schmuck-Initiale einfügen">Schmuck-Initiale (<code>#initiale</code>)</button>
+          <button id="ws-btn-insert-brief" class="btn" type="button" title="Brief-/Dokumentblock einfügen">Brief- / Dokumentblock (<code>#brief</code>)</button>
+          <button id="ws-btn-insert-zierkasten" class="btn" type="button" title="Gerahmten Zierkasten einfügen">Gerahmter Zierkasten (<code>#zierkasten</code>)</button>
+          <button id="ws-btn-insert-vignette" class="btn" type="button" title="Inline-Vignette einfügen">Inline-Vignette (<code>#vignette</code>)</button>
+        </div>
+
+        <div class="section-label" style="margin-top: 10px;">Aktives Stilpaket &amp; Vignetten</div>
+        <div id="ws-sk-status" class="field-hint">Kein Stilpaket aktiv.</div>
+        <div id="ws-sk-vignettes" class="ws-symbol-grid" style="margin-top: 6px;"></div>
+        <button id="ws-btn-open-sk-layout" class="btn btn-full" type="button" style="margin-top: 8px;">
+          Stilpaket &amp; Schriften im Layout einstellen…
+        </button>
       </section>
 
       <!-- Unter-Tab: Rezepte & Flexible Rezept-Werkstatt 2.0 (Spec 022 / 027) -->
@@ -3149,6 +3225,99 @@
         </div>
 
         <div id="about-licenses" class="md-doc about-licenses"></div>
+      </div>
+    </div>
+
+    <!-- Vektor-Werkstatt (Spec 023: vtracer Offline-SVG) -->
+    <div id="vectorize-modal-backdrop" class="app-modal-backdrop" hidden>
+      <div class="app-modal vec-modal" role="dialog" aria-modal="true" aria-labelledby="vec-modal-title">
+        <div class="drawer-header vec-modal-header">
+          <h2 id="vec-modal-title" class="drawer-title">Vektor-Werkstatt (SVG)</h2>
+          <button id="vec-btn-close" class="btn sm-btn" type="button">Schließen</button>
+        </div>
+
+        <div id="vec-dropzone" class="vec-dropzone">
+          <button id="vec-btn-pick" class="btn btn-primary sm-btn" type="button">Bilddatei wählen…</button>
+          <span id="vec-file-label" class="field-hint">PNG, JPG oder WebP auswählen oder hierher ziehen (komplett offline in Rust).</span>
+        </div>
+
+        <div id="vec-photo-hint" class="vec-photo-hint" hidden>
+          Hinweis: Dieses Bild wirkt fotorealistisch — für Fotos sind WebP/JPG meist kompakter und natürlicher als Vektor-SVGs.
+        </div>
+
+        <div class="vec-controls-grid">
+          <label class="field-row" for="vec-mode">
+            <span>Modus</span>
+            <select id="vec-mode" class="field-control sm-select-compact">
+              <option value="bw">Schwarz/Weiß (Tusche / Signatur)</option>
+              <option value="duotone">Zweifarbig (Schwarz + Rot)</option>
+              <option value="color">Farbig (reduzierte Palette)</option>
+            </select>
+          </label>
+          <label class="field-row" for="vec-threshold">
+            <span>Schwellwert <strong id="vec-threshold-val">185</strong></span>
+            <input id="vec-threshold" type="range" min="10" max="245" step="1" value="185" />
+          </label>
+          <label class="field-row" for="vec-speckle">
+            <span>Störpixel <strong id="vec-speckle-val">4</strong></span>
+            <input id="vec-speckle" type="range" min="0" max="32" step="1" value="4" />
+          </label>
+          <label class="field-row" for="vec-simplify">
+            <span>Glättung <strong id="vec-simplify-val">1.2</strong></span>
+            <input id="vec-simplify" type="range" min="0" max="5" step="0.2" value="1.2" />
+          </label>
+          <label class="field-row" for="vec-max-colors" id="vec-max-colors-row" hidden>
+            <span>Farben <strong id="vec-max-colors-val">6</strong></span>
+            <input id="vec-max-colors" type="range" min="2" max="16" step="1" value="6" />
+          </label>
+          <label class="field-row" for="vec-primary" id="vec-primary-row">
+            <span>Primär</span>
+            <input id="vec-primary" class="ws-table-color-picker" type="color" value="#1f1f1f" />
+          </label>
+          <label class="field-row" for="vec-accent" id="vec-accent-row" hidden>
+            <span>Akzent</span>
+            <input id="vec-accent" class="ws-table-color-picker" type="color" value="#8b2626" />
+          </label>
+          <label class="check-row" id="vec-adaptive-row"><input id="vec-adaptive" type="checkbox" /><span>Adaptiver Schwellwert (Scan-Schatten)</span></label>
+          <label class="check-row" id="vec-current-color-row"><input id="vec-current-color" type="checkbox" checked /><span><code>currentColor</code> (Dark-Mode / EPUB)</span></label>
+          <label class="check-row" id="vec-remove-bg-row" hidden><input id="vec-remove-bg" type="checkbox" checked /><span>Weißen Hintergrund entfernen</span></label>
+        </div>
+
+        <div class="vec-preview-toolbar">
+          <span id="vec-size-info" class="field-hint">Noch keine Datei geladen.</span>
+          <label class="check-row" style="margin: 0;">
+            <input id="vec-dark-toggle" type="checkbox" />
+            <span>Dark-Mode-Test (<code>currentColor</code>)</span>
+          </label>
+        </div>
+
+        <div class="vec-split">
+          <div class="vec-preview-pane">
+            <div class="vec-preview-label">Original</div>
+            <div id="vec-orig-box" class="vec-preview-box">
+              <img id="vec-orig-img" alt="Originalgrafik" hidden />
+              <span id="vec-orig-empty" class="field-hint">—</span>
+            </div>
+          </div>
+          <div class="vec-preview-pane">
+            <div class="vec-preview-label">Vektor-SVG</div>
+            <div id="vec-svg-preview" class="vec-preview-box">
+              <span class="field-hint">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="vec-save-bar">
+          <label class="field-row" for="vec-name" style="flex: 1 1 180px;">
+            <span>Name</span>
+            <input id="vec-name" class="field-control sm-select-compact" type="text" placeholder="ornament" />
+          </label>
+          <div class="vec-actions-row">
+            <button id="vec-btn-save-image" class="btn btn-primary sm-btn" type="button" disabled>Als Bild einfügen</button>
+            <button id="vec-btn-save-scene" class="btn sm-btn" type="button" disabled>Als Szenentrenner speichern</button>
+            <button id="vec-btn-save-signature" class="btn sm-btn" type="button" disabled>Als Unterschrift speichern</button>
+          </div>
+        </div>
       </div>
     </div>
 

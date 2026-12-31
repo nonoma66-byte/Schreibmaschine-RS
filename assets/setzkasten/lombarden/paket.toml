@@ -1,0 +1,15 @@
+id = "lombarden"
+name = "Lombarden"
+description = "Historische Rubrik-Rahmen und mittelalterliche Zierstücke"
+
+[colors]
+primary = "#26211d"
+accent = "#9a2323"
+
+[elements]
+scene_break = "szene.svg"
+chapter_head = "kapitel_kopf.svg"
+dropcap_frame = "initiale_rahmen.svg"
+seal = "siegel.svg"
+footer_progress = "fortschritt.svg"
+corner = "ecke.svg"

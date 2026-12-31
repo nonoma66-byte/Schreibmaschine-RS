@@ -88,7 +88,7 @@ Die dezente Titelleiste (`34 px`, blendet im Fokus-Modus `F8` automatisch aus) b
 Im linken Drawer **Import & Export**:
 - **PDF-Export:** Eingebettetes Typst (`0.15.1`) ohne externe Installation. Optional **Ghostscript** (`PDF/X`, `PDF/A`, `/ebook`) und **Pandoc** (`DOCX`, `EPUB`, `ODT`, `HTML`).
 - **Briefe nach DIN 5008:** Absender-Profile (`brief_profile.toml`) pflegen oder bestehende Word-Briefvorlagen (`.dotx`/`.docx`) direkt extrahieren.
-- **Preflight & Verpacken:** Prüft Bilder/DPI, Verweise, Schriften und Rechte vor dem Druck; verpackt das Projekt bei Bedarf als `.zip`.
+- **Preflight & Verpacken:** Prüft Bilder/DPI, Verweise, Schriften und Rechte vor dem Druck; verpackt das Projekt bei Bedarf als `.zip`. **Lizenzhinweis:** Schriftarten (inkl. `<projekt>/fonts/` und eingebetteter PDF-Schriften) dürfen nur mit gültiger, passender Lizenz weitergegeben werden.
 
 ---
 

@@ -28,6 +28,7 @@ pub mod resolver;
 pub mod resources;
 pub mod search;
 pub mod settings;
+pub mod setzkasten;
 pub mod snapshots;
 pub mod spellcheck;
 pub mod style_check;
@@ -36,6 +37,7 @@ pub mod taxo;
 pub mod theme;
 pub mod thesaurus;
 pub mod tools;
+pub mod vectorizer;
 pub mod vocabulary;
 pub mod word_letter;
 
@@ -95,6 +97,10 @@ pub use preflight::{
 pub use tools::{
     detect_all_tools, detect_ghostscript, detect_pandoc, list_installed_icc_profiles,
     IccProfileInfo, ToolStatus, ToolsStatusReport,
+};
+pub use vectorizer::{
+    save_vectorized_svg, vectorize_file, vectorize_image_bytes, VectorizeMode, VectorizeOptions,
+    VectorizeResult, VectorizeSaveResult, MAX_RASTER_BYTES, MAX_VECTORIZE_DIM,
 };
 pub use cooklang_bridge::{
     build_standalone_recipe_typst, create_recipe_file, list_project_recipes,
@@ -180,6 +186,12 @@ pub use settings::{
     RulerButtonsSettings, RulerSettings, SearchHistoryStore, TextCoreSettings, ThemeSettings,
     ToolsSettings, UiSettings, PLUGIN_CONFIGS_DIR_NAME, REGEX_PATTERNS_FILE_NAME,
     SETTINGS_FILE_NAME,
+};
+pub use setzkasten::{
+    discover_setzkasten_packages, inject_svg_colors, load_setzkasten_package,
+    resolve_setzkasten_runtime, DiscoveredSetzkasten, ResolvedSetzkastenPayload,
+    SetzkastenColors, SetzkastenConfig, SetzkastenElements, SetzkastenManifest,
+    SetzkastenSummaryDto, SETZKASTEN_CATEGORY, SETZKASTEN_MANIFEST_NAME, VECTORS_SUBDIR,
 };
 pub use snapshots::{
     create_snapshot, list_snapshot_files, list_snapshots, maybe_create_auto_snapshot,

@@ -58,6 +58,17 @@ pub struct ProjectLayoutOverrides {
     pub table_caption_pos: Option<String>,
     pub table_full_width: Option<bool>,
     pub table_footer_hl: Option<bool>,
+    // Spec 023: Getrennte Schriftwahl & Setzkasten-Buchschmuck
+    pub heading_font: Option<String>,
+    pub body_font: Option<String>,
+    pub setzkasten_paket: Option<String>,
+    pub setzkasten_primary: Option<String>,
+    pub setzkasten_accent: Option<String>,
+    pub setzkasten_chapter_head: Option<bool>,
+    pub setzkasten_framed_page_numbers: Option<bool>,
+    pub setzkasten_mirror_corners: Option<bool>,
+    pub setzkasten_footer_progress: Option<bool>,
+    pub setzkasten_auto_dropcap: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
