@@ -266,6 +266,8 @@ pub fn run() {
             commands::save_standalone_recipe_cmd,
             commands::parse_standalone_recipe_cmd,
             commands::export_single_recipe_pdf_cmd,
+            commands::extract_office_tables_cmd,
+            commands::render_recipe_as_prosa_cmd,
             commands::get_handbook_markdown,
             commands::get_app_about_info,
             commands::open_data_dir_folder,

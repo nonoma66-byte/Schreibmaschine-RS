@@ -3,11 +3,15 @@
 
 pub mod format;
 pub mod matcher;
+pub mod prosa_render;
 pub mod staging;
 
 pub use format::{format_number_de, format_quantity_de, normalize_unit};
 pub use matcher::{
     match_ingredients_to_warenkunde, IngredientWarenkundeMatch, WarenkundeEntry,
+};
+pub use prosa_render::{
+    render_empty_recipe_template, render_recipe_to_prosa_typst, ProsaRecipeRenderOptions,
 };
 pub use staging::{
     stage_recipes_for_text, stage_recipes_for_text_with_options, RecipeCall, STAGED_RECIPES_DIR,

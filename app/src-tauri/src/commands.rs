@@ -1958,6 +1958,64 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, loaded: &LoadedP
             overrides.column_gutter = Some(g.clone());
         }
     }
+    // Spec 027: Projekt-Standards für Tabellen & Rezepte (explizite Export-Overrides behalten Vorrang)
+    if overrides.table_border.is_none() {
+        overrides.table_border = layout_ov.table_border.clone();
+    }
+    if overrides.table_zebra.is_none() {
+        overrides.table_zebra = layout_ov.table_zebra.clone();
+    }
+    if overrides.table_header_bg.is_none() {
+        overrides.table_header_bg = layout_ov.table_header_bg.clone();
+    }
+    if overrides.table_zebra_bg.is_none() {
+        overrides.table_zebra_bg = layout_ov.table_zebra_bg.clone();
+    }
+    if overrides.table_density.is_none() {
+        overrides.table_density = layout_ov.table_density.clone();
+    }
+    if overrides.table_stroke_width.is_none() {
+        overrides.table_stroke_width = layout_ov.table_stroke_width.clone();
+    }
+    if overrides.table_caption_pos.is_none() {
+        overrides.table_caption_pos = layout_ov.table_caption_pos.clone();
+    }
+    if overrides.table_full_width.is_none() {
+        overrides.table_full_width = layout_ov.table_full_width;
+    }
+    if overrides.table_footer_hl.is_none() {
+        overrides.table_footer_hl = layout_ov.table_footer_hl;
+    }
+    if overrides.rezept_layout.is_none() {
+        overrides.rezept_layout = layout_ov.rezept_layout.clone();
+    }
+    if overrides.rezept_text_stil.is_none() {
+        overrides.rezept_text_stil = layout_ov.rezept_text_stil.clone();
+    }
+    if overrides.rezept_spalte.is_none() {
+        overrides.rezept_spalte = layout_ov.rezept_spalte.clone();
+    }
+    if overrides.rezept_akzent.is_none() {
+        overrides.rezept_akzent = layout_ov.rezept_akzent.clone();
+    }
+    if overrides.rezept_sw.is_none() {
+        overrides.rezept_sw = layout_ov.rezept_sw;
+    }
+    if overrides.rezept_bild_pos.is_none() {
+        overrides.rezept_bild_pos = layout_ov.rezept_bild_pos.clone();
+    }
+    if overrides.rezept_zeiten.is_none() {
+        overrides.rezept_zeiten = layout_ov.rezept_zeiten;
+    }
+    if overrides.rezept_geschirr.is_none() {
+        overrides.rezept_geschirr = layout_ov.rezept_geschirr;
+    }
+    if overrides.rezept_tags.is_none() {
+        overrides.rezept_tags = layout_ov.rezept_tags;
+    }
+    if overrides.rezept_hervorhebung.is_none() {
+        overrides.rezept_hervorhebung = layout_ov.rezept_hervorhebung;
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -4928,4 +4986,69 @@ pub fn open_data_dir_folder(app: tauri::AppHandle) -> Result<(), String> {
     app.opener()
         .open_path(data_dir.path.to_string_lossy().into_owned(), None::<&str>)
         .map_err(|e| format!("Datenordner konnte nicht geöffnet werden: {e}"))
+}
+
+#[tauri::command]
+pub fn extract_office_tables_cmd(path: String) -> Result<Vec<sm_core::ImportedTableDto>, String> {
+    sm_core::extract_office_tables(Path::new(&path)).map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RenderRecipeProsaRequest {
+    pub project_dir: Option<String>,
+    pub rel_path: Option<String>,
+    pub abs_path: Option<String>,
+    pub raw_source: Option<String>,
+    pub target_servings: Option<u32>,
+    #[serde(default)]
+    pub empty_template: bool,
+    #[serde(default)]
+    pub options: sm_core::sm_cooklang::ProsaRecipeRenderOptions,
+}
+
+#[tauri::command]
+pub fn render_recipe_as_prosa_cmd(request: RenderRecipeProsaRequest) -> Result<String, String> {
+    if request.empty_template {
+        return Ok(sm_core::sm_cooklang::render_empty_recipe_template(
+            &request.options,
+        ));
+    }
+
+    let (raw, fallback_title) = if let Some(src) = request.raw_source {
+        let fb = request
+            .rel_path
+            .as_deref()
+            .or(request.abs_path.as_deref())
+            .and_then(|p| Path::new(p).file_stem().and_then(|s| s.to_str()))
+            .map(|s| s.replace(['_', '-'], " "));
+        (src, fb)
+    } else if let (Some(proj), Some(rel)) = (request.project_dir.as_deref(), request.rel_path.as_deref()) {
+        let raw = sm_core::read_recipe_file(Path::new(proj), rel).map_err(|e| e.to_string())?;
+        let fb = Path::new(rel)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(|s| s.replace(['_', '-'], " "));
+        (raw, fb)
+    } else if let Some(abs) = request.abs_path.as_deref() {
+        let raw = sm_core::read_standalone_recipe_file(Path::new(abs)).map_err(|e| e.to_string())?;
+        let fb = Path::new(abs)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(|s| s.replace(['_', '-'], " "));
+        (raw, fb)
+    } else {
+        return Err("Keine Rezeptquelle angegeben.".to_string());
+    };
+
+    let parsed = sm_core::sm_cooklang::parse_cooklang_recipe(
+        &raw,
+        fallback_title.as_deref(),
+        request.target_servings,
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(sm_core::sm_cooklang::render_recipe_to_prosa_typst(
+        &parsed,
+        &request.options,
+    ))
 }

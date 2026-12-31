@@ -1114,6 +1114,8 @@ pub fn extract_word_letter_template(
             page_num_first: false,
         },
         footnotes: Default::default(),
+        tables: Default::default(),
+        recipes: Default::default(),
     };
 
     let preset_toml = toml::to_string_pretty(&preset)

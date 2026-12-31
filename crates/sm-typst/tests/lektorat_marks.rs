@@ -41,6 +41,8 @@ Dazu eine #mark(prio: "info")[Markierung] und ein Hinweis.
         structure: Default::default(),
         headers: Default::default(),
         footnotes: Default::default(),
+        tables: Default::default(),
+        recipes: Default::default(),
     };
 
     for (mode, watermark, fname) in [
@@ -104,6 +106,8 @@ Und auf Französisch: #lang("fr")["Bonjour"].
         structure: Default::default(),
         headers: Default::default(),
         footnotes: Default::default(),
+        tables: Default::default(),
+        recipes: Default::default(),
     };
     let cfg = preset.to_effective_config(&ExportOverrides {
         quotes: Some("de-guillemets".to_string()),

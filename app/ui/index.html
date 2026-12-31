@@ -706,6 +706,105 @@
           </select>
         </label>
 
+        <details class="ws-recipe-pdf-details" style="margin-top: 8px;">
+          <summary>Tabellen-Standard (Publikation)</summary>
+          <p class="field-hint" style="margin: 0 0 6px;">Gilt für alle <code>#tabelle(…)</code> &amp; <code>#csv-tabelle(…)</code> ohne eigenen Einzel-Override.</p>
+          <label class="field-row" for="opt-tbl-border">
+            <span>Rahmen</span>
+            <select id="opt-tbl-border" class="field-control sm-select-compact">
+              <option value="booktabs">Booktabs</option>
+              <option value="horizontal">Horizontal</option>
+              <option value="gitter">Gitter</option>
+              <option value="aussen">Außenrahmen</option>
+              <option value="minimal">Minimalistisch</option>
+              <option value="none">Ohne Linien</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-tbl-zebra">
+            <span>Zebra</span>
+            <select id="opt-tbl-zebra" class="field-control sm-select-compact">
+              <option value="none">Ohne</option>
+              <option value="rows">Zeilen</option>
+              <option value="cols">Spalten</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-tbl-density">
+            <span>Dichte</span>
+            <select id="opt-tbl-density" class="field-control sm-select-compact">
+              <option value="compact">Kompakt</option>
+              <option value="normal" selected>Normal</option>
+              <option value="airy">Luftig</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-tbl-stroke-w">
+            <span>Strichstärke</span>
+            <input id="opt-tbl-stroke-w" class="field-control sm-select-compact" type="text" placeholder="Auto (0.5pt)" />
+          </label>
+          <label class="field-row" for="opt-tbl-header-bg">
+            <span>Kopf-Farbe</span>
+            <span class="ws-table-color-wrap">
+              <input id="opt-tbl-header-bg" class="field-control sm-select-compact" type="text" value="#EAE6DC" placeholder="none / #EAE6DC" />
+              <input id="opt-tbl-header-bg-picker" class="ws-table-color-picker" type="color" value="#EAE6DC" title="Kopf-Hintergrundfarbe wählen" />
+            </span>
+          </label>
+          <label class="field-row" for="opt-tbl-zebra-bg">
+            <span>Zebra-Farbe</span>
+            <span class="ws-table-color-wrap">
+              <input id="opt-tbl-zebra-bg" class="field-control sm-select-compact" type="text" value="#F5F3EE" placeholder="none / #F5F3EE" />
+              <input id="opt-tbl-zebra-bg-picker" class="ws-table-color-picker" type="color" value="#F5F3EE" title="Zebra-Hintergrundfarbe wählen" />
+            </span>
+          </label>
+          <label class="field-row" for="opt-tbl-caption-pos">
+            <span>Titel-Pos.</span>
+            <select id="opt-tbl-caption-pos" class="field-control sm-select-compact">
+              <option value="top">Oben</option>
+              <option value="bottom">Unten</option>
+            </select>
+          </label>
+          <label class="check-row" style="margin-top: 4px;"><input id="opt-tbl-full-width" type="checkbox" checked /><span>Volle Textbreite</span></label>
+          <label class="check-row"><input id="opt-tbl-footer-hl" type="checkbox" /><span>Fuß-/Summenzeile betonen</span></label>
+        </details>
+
+        <details class="ws-recipe-pdf-details" style="margin-top: 6px;">
+          <summary>Rezept-Standard (Publikation)</summary>
+          <p class="field-hint" style="margin: 0 0 6px;">Gilt für alle <code>#rezept(…)</code> &amp; <code>#rezept-spalten</code> ohne eigenen Einzel-Override.</p>
+          <label class="field-row" for="opt-rez-layout">
+            <span>Block-Layout</span>
+            <select id="opt-rez-layout" class="field-control sm-select-compact">
+              <option value="randspalte-links">Randspalte links</option>
+              <option value="randspalte-rechts">Randspalte rechts</option>
+              <option value="klassisch">Klassisch untereinander</option>
+              <option value="zweispaltig">Zweispaltig (50:50)</option>
+              <option value="kompakt">Kompakt-Karte</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-rez-text-stil">
+            <span>Text-Layout</span>
+            <select id="opt-rez-text-stil" class="field-control sm-select-compact">
+              <option value="randspalte-links">Randspalte links</option>
+              <option value="randspalte-rechts">Randspalte rechts</option>
+              <option value="einspaltig">Einspaltig</option>
+              <option value="zweispaltig">Zweispaltig (50:50)</option>
+            </select>
+          </label>
+          <label class="field-row" for="opt-rez-spalte">
+            <span>Spaltenbreite</span>
+            <input id="opt-rez-spalte" class="field-control sm-select-compact" type="text" value="34%" />
+          </label>
+          <label class="field-row" for="opt-rez-akzent">
+            <span>Akzentfarbe</span>
+            <span class="ws-table-color-wrap">
+              <input id="opt-rez-akzent" class="field-control sm-select-compact" type="text" placeholder="Standard (#b54708)" />
+              <input id="opt-rez-akzent-picker" class="ws-table-color-picker" type="color" value="#b54708" title="Rezept-Akzentfarbe wählen" />
+            </span>
+          </label>
+          <label class="check-row" style="margin-top: 4px;"><input id="opt-rez-sw" type="checkbox" /><span>Druck S/W</span></label>
+          <label class="check-row"><input id="opt-rez-zeiten" type="checkbox" checked /><span>Zeiten anzeigen</span></label>
+          <label class="check-row"><input id="opt-rez-geschirr" type="checkbox" checked /><span>Kochgeschirr anzeigen</span></label>
+          <label class="check-row"><input id="opt-rez-tags" type="checkbox" checked /><span>Stichworte anzeigen</span></label>
+          <label class="check-row"><input id="opt-rez-hl" type="checkbox" checked /><span>Inline-Hervorhebungen</span></label>
+        </details>
+
         <div class="action-grid" style="margin-top: 6px;">
           <button id="btn-layout-reset" class="btn sm-btn" type="button">Preset-Standard</button>
           <button id="btn-layout-persist" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm-Kopfzeile sichern">Dauerhaft sichern</button>
@@ -1038,49 +1137,55 @@
         <button id="ws-btn-insert-infobox2" class="btn btn-full" type="button" style="margin-top: 6px;">Hinweisblock einfügen</button>
       </section>
 
-      <!-- Unter-Tab: Rezepte & Kochbuch-Werkstatt 1.1 (Spec 022) -->
+      <!-- Unter-Tab: Rezepte & Flexible Rezept-Werkstatt 2.0 (Spec 022 / 027) -->
       <section id="ws-pane-recipes" class="drawer-section drawer-grow ws-pane" role="tabpanel" hidden>
         <div class="ws-template-list">
-          <button id="ws-btn-insert-cook-into-doc" class="btn btn-primary" type="button">Rezept ins Dokument einfügen…</button>
-          <button id="ws-btn-open-standalone-cook" class="btn" type="button">Rezept öffnen &amp; bearbeiten…</button>
+          <button id="ws-btn-insert-cook-into-doc" class="btn btn-primary" type="button">Rezept einfügen / gestalten…</button>
+          <button id="ws-btn-insert-empty-recipe" class="btn" type="button">Leere Rezept-Vorlage einfügen…</button>
+          <button id="ws-btn-open-standalone-cook" class="btn" type="button">.cook-Rezept öffnen &amp; bearbeiten…</button>
           <button id="ws-btn-new-cook-recipe" class="btn" type="button">Neues .cook-Rezept anlegen…</button>
         </div>
-        <div class="section-label" style="margin-top: 10px;">Format-Feintuning</div>
-        <p class="field-hint" style="margin: 0 0 4px;">Gilt beim Einfügen von <code>#rezept(…)</code> sowie beim Einzelrezept-PDF-Export.</p>
-        <label class="field-row" for="ws-rezept-layout">
-          <span>Layout</span>
-          <select id="ws-rezept-layout" class="field-control sm-select-compact">
-            <option value="randspalte-links">Randspalte links</option>
-            <option value="randspalte-rechts">Randspalte rechts</option>
-            <option value="klassisch">Klassisch untereinander</option>
-            <option value="kompakt">Kompakt-Karte</option>
-          </select>
-        </label>
-        <div class="sm-hours-row" style="margin-top: 4px;">
-          <label class="field-row" for="ws-rezept-spalte">
-            <span>Spalte</span>
-            <input id="ws-rezept-spalte" class="field-control sm-select-compact" type="text" value="34%" />
-          </label>
-          <label class="field-row" for="ws-rezept-bild-pos">
-            <span>Bild</span>
-            <select id="ws-rezept-bild-pos" class="field-control sm-select-compact">
-              <option value="oben">Oben</option>
-              <option value="unten">Unten</option>
-              <option value="aus">Aus</option>
+        <p class="field-hint" style="margin: 8px 0 0;">Im Einfüge-Dialog wählst du zwischen verknüpftem <code>#rezept(…)</code> und frei bearbeitbarem Prosa-Typst-Text (inkl. Zweispaltig, Randspalte und <code>#zutat[…]</code> fürs Register). Bilder platzierst du frei über die Bild-Werkstatt.</p>
+
+        <details class="ws-recipe-pdf-details">
+          <summary>Einzelrezept-PDF-Optionen</summary>
+          <p class="field-hint" style="margin: 0 0 6px;">Gilt für den direkten PDF-Export aus dem <code>.cook</code>-Editor.</p>
+          <label class="field-row" for="ws-rezept-layout">
+            <span>Layout</span>
+            <select id="ws-rezept-layout" class="field-control sm-select-compact">
+              <option value="randspalte-links">Randspalte links</option>
+              <option value="randspalte-rechts">Randspalte rechts</option>
+              <option value="klassisch">Klassisch untereinander</option>
+              <option value="zweispaltig">Zweispaltig (50:50)</option>
+              <option value="kompakt">Kompakt-Karte</option>
             </select>
           </label>
-        </div>
-        <div class="sm-hours-row" style="margin-top: 4px;">
-          <label class="field-row" for="ws-rezept-akzent">
-            <span>Akzent</span>
-            <input id="ws-rezept-akzent" type="color" value="#b54708" />
-          </label>
-          <label class="check-row" style="margin: 0;"><input id="ws-rezept-sw" type="checkbox" /><span>Druck S/W</span></label>
-        </div>
-        <label class="check-row" style="margin-top: 6px;"><input id="ws-rezept-zeiten" type="checkbox" checked /><span>Zeiten anzeigen</span></label>
-        <label class="check-row"><input id="ws-rezept-geschirr" type="checkbox" checked /><span>Kochgeschirr anzeigen</span></label>
-        <label class="check-row"><input id="ws-rezept-tags" type="checkbox" checked /><span>Tags anzeigen</span></label>
-        <label class="check-row"><input id="ws-rezept-hl" type="checkbox" checked /><span>Inline-Hervorhebungen</span></label>
+          <div class="sm-hours-row" style="margin-top: 4px;">
+            <label class="field-row" for="ws-rezept-spalte">
+              <span>Spalte</span>
+              <input id="ws-rezept-spalte" class="field-control sm-select-compact" type="text" value="34%" />
+            </label>
+            <label class="field-row" for="ws-rezept-bild-pos">
+              <span>Bild</span>
+              <select id="ws-rezept-bild-pos" class="field-control sm-select-compact">
+                <option value="oben">Oben</option>
+                <option value="unten">Unten</option>
+                <option value="aus">Aus</option>
+              </select>
+            </label>
+          </div>
+          <div class="sm-hours-row" style="margin-top: 4px;">
+            <label class="field-row" for="ws-rezept-akzent">
+              <span>Akzent</span>
+              <input id="ws-rezept-akzent" type="color" value="#b54708" />
+            </label>
+            <label class="check-row" style="margin: 0;"><input id="ws-rezept-sw" type="checkbox" /><span>Druck S/W</span></label>
+          </div>
+          <label class="check-row" style="margin-top: 6px;"><input id="ws-rezept-zeiten" type="checkbox" checked /><span>Zeiten anzeigen</span></label>
+          <label class="check-row"><input id="ws-rezept-geschirr" type="checkbox" checked /><span>Kochgeschirr anzeigen</span></label>
+          <label class="check-row"><input id="ws-rezept-tags" type="checkbox" checked /><span>Tags anzeigen</span></label>
+          <label class="check-row"><input id="ws-rezept-hl" type="checkbox" checked /><span>Inline-Hervorhebungen</span></label>
+        </details>
       </section>
 
       <!-- Unter-Tab: Blindtext-Vorlagen (editierbar, plugin_configs/blindtext.toml) -->
@@ -1977,9 +2082,9 @@
       </div>
     </div>
 
-    <!-- Tabellen-Werkstatt-2.0-Modal (Merge, Split, Untertabellen, Zwischenablage) -->
+    <!-- Tabellen-Werkstatt-3.0-Modal (Spec 027: PY-Parität, HTML/.docx/.odt-Import, Projekt-Standards) -->
     <div id="table-modal-backdrop" class="csv-modal-backdrop" hidden>
-      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Tabellen-Werkstatt 2.0">
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Tabellen-Werkstatt 3.0">
         <div class="csv-modal-header">
           <div>
             <h2 id="table-modal-title" class="drawer-title">Tabellen-Werkstatt</h2>
@@ -1988,47 +2093,211 @@
           <button id="table-btn-close" class="pin-btn" type="button" title="Schließen (Esc)">×</button>
         </div>
 
-        <div class="csv-modal-tools">
-          <button id="table-btn-add-row" class="btn" type="button">+ Zeile</button>
-          <button id="table-btn-del-row" class="btn" type="button">− Zeile</button>
-          <button id="table-btn-add-col" class="btn" type="button">+ Spalte</button>
-          <button id="table-btn-del-col" class="btn" type="button">− Spalte</button>
+        <!-- Zeile 1: Größe, Einfügen/Entfernen & Import -->
+        <div class="csv-modal-tools ws-table-bar">
+          <label class="ws-inline-field ws-table-dim">
+            <span>Zeilen</span>
+            <input id="table-spin-rows" class="field-control ws-table-spin" type="number" min="1" max="200" value="2" />
+          </label>
+          <label class="ws-inline-field ws-table-dim">
+            <span>Spalten</span>
+            <input id="table-spin-cols" class="field-control ws-table-spin" type="number" min="1" max="30" value="2" />
+          </label>
+          <span class="sm-card-sep"></span>
+          <div class="ws-table-split-btn">
+            <button id="table-btn-add-row" class="btn" type="button" title="Neue Zeile unterhalb einfügen (Strg+Enter = anhängen)">+ Zeile</button>
+            <button id="table-add-row-menu-btn" class="btn ws-table-split-arrow" type="button" aria-label="Zeilen-Einfügeposition" title="Darüber / Darunter / Am Ende">▾</button>
+            <div id="table-add-row-menu" class="ws-table-dropdown" role="menu" hidden>
+              <button type="button" data-row-insert="above">Zeile darüber einfügen</button>
+              <button type="button" data-row-insert="below">Zeile darunter einfügen</button>
+              <button type="button" data-row-insert="end">Zeile am Ende anhängen</button>
+            </div>
+          </div>
+          <button id="table-btn-del-row" class="btn" type="button" title="Aktuelle Zeile entfernen">− Zeile</button>
+          <div class="ws-table-split-btn">
+            <button id="table-btn-add-col" class="btn" type="button" title="Neue Spalte rechts einfügen">+ Spalte</button>
+            <button id="table-add-col-menu-btn" class="btn ws-table-split-arrow" type="button" aria-label="Spalten-Einfügeposition" title="Links / Rechts / Am Ende">▾</button>
+            <div id="table-add-col-menu" class="ws-table-dropdown" role="menu" hidden>
+              <button type="button" data-col-insert="left">Spalte links einfügen</button>
+              <button type="button" data-col-insert="right">Spalte rechts einfügen</button>
+              <button type="button" data-col-insert="end">Spalte am Ende anhängen</button>
+            </div>
+          </div>
+          <button id="table-btn-del-col" class="btn" type="button" title="Aktuelle Spalte entfernen">− Spalte</button>
+          <span class="sm-card-sep"></span>
+          <button id="table-btn-paste" class="btn" type="button" title="Aus Word, Writer, Excel, Calc, HTML oder CSV/TSV einfügen">Zwischenablage</button>
+          <button id="table-btn-office" class="btn" type="button" title="Tabelle direkt aus einer .docx- oder .odt-Datei laden">Aus .docx/.odt…</button>
+        </div>
+
+        <!-- Inline-Auswahl bei mehreren Tabellen in .docx / .odt -->
+        <div id="table-office-picker" class="ws-table-office-picker" hidden>
+          <span id="table-office-label" class="field-hint" style="margin: 0;">Tabelle auswählen:</span>
+          <select id="table-office-select" class="field-control ws-inline-grow"></select>
+          <button id="table-office-load" class="btn btn-primary" type="button">Laden</button>
+          <button id="table-office-cancel" class="btn" type="button">Schließen</button>
+        </div>
+
+        <!-- Zeile 2: Aktive Spalte (Ausrichtung & Breite) + Zellen verbinden/Untertabelle -->
+        <div class="csv-modal-tools ws-table-bar">
+          <span id="table-active-col-label" class="ws-table-col-label">Spalte A:</span>
+          <div class="ws-table-align-group" role="group" aria-label="Spaltenausrichtung">
+            <button type="button" class="btn ws-table-align-btn is-active" data-table-align="default" title="Standard-Ausrichtung">Std</button>
+            <button type="button" class="btn ws-table-align-btn" data-table-align="left" title="Linksbündig">←</button>
+            <button type="button" class="btn ws-table-align-btn" data-table-align="center" title="Zentriert">↔</button>
+            <button type="button" class="btn ws-table-align-btn" data-table-align="right" title="Rechtsbündig">→</button>
+          </div>
+          <label class="ws-inline-field">
+            <span>Breite</span>
+            <input id="table-col-width-input" class="field-control ws-table-width-input" type="text" placeholder="auto / 2.2cm" title="Typst-Spaltenbreite (z. B. auto, 2.2cm, 30mm, 25% oder leer für flexibel)" />
+          </label>
           <span class="sm-card-sep"></span>
           <button id="table-btn-merge" class="btn" type="button" title="Markierte Zellen verbinden (Umschalt+Klick für Bereich)">Verbinden</button>
           <button id="table-btn-split" class="btn" type="button" title="Verbundene Zelle trennen">Trennen</button>
           <button id="table-btn-nested" class="btn" type="button" title="Untertabelle in aktiver Zelle bearbeiten">Untertabelle…</button>
           <button id="table-btn-drop-nested" class="btn btn-danger" type="button" hidden>Untertabelle entfernen</button>
-          <button id="table-btn-paste" class="btn" type="button">Aus Zwischenablage (Excel/CSV/TSV)</button>
         </div>
 
-        <div class="ws-modal-meta-row" style="margin-bottom: 6px;">
-          <label class="ws-inline-field">
-            <span>Stil</span>
-            <select id="table-style-select" class="field-control">
-              <option value="default">Standard</option>
-              <option value="booktabs">Booktabs</option>
-              <option value="gitter">Klassisches Gitter</option>
-              <option value="aussen">Außenrahmen</option>
-              <option value="minimal">Minimalistisch</option>
-            </select>
-          </label>
-          <label class="ws-inline-field">
-            <span>Ausrichtung</span>
-            <select id="table-align-select" class="field-control">
-              <option value="">Auto</option>
-              <option value="left">Links</option>
-              <option value="center">Zentriert</option>
-              <option value="right">Rechts</option>
-            </select>
-          </label>
-          <label class="ws-inline-field ws-inline-grow">
-            <span>Breiten</span>
-            <input id="table-widths-input" class="field-control" type="text" placeholder="z. B. 20%, 1fr, 1fr" />
-          </label>
-          <label class="check-row" style="margin: 0;"><input id="table-zebra-cb" type="checkbox" /><span>Zebra</span></label>
-        </div>
-        <div id="table-modal-hint" class="field-hint">Tipp: Klick wählt eine Zelle, Umschalt+Klick spannt eine Auswahl auf, Rechtsklick öffnet „Untertabelle bearbeiten…“.</div>
         <div id="table-modal-grid-host" class="csv-modal-table-host"></div>
+
+        <!-- Kontextmenü im Tabellen-Raster -->
+        <div id="table-context-menu" class="ws-table-context-menu" role="menu" hidden>
+          <button type="button" data-ctx="row-above">Zeile darüber einfügen</button>
+          <button type="button" data-ctx="row-below">Zeile darunter einfügen</button>
+          <button type="button" data-ctx="row-del">Zeile entfernen</button>
+          <div class="ws-ctx-sep"></div>
+          <button type="button" data-ctx="col-left">Spalte links einfügen</button>
+          <button type="button" data-ctx="col-right">Spalte rechts einfügen</button>
+          <button type="button" data-ctx="col-del">Spalte entfernen</button>
+          <div class="ws-ctx-sep"></div>
+          <button type="button" data-ctx="merge">Zellen verbinden</button>
+          <button type="button" data-ctx="split">Verbindung lösen</button>
+          <div class="ws-ctx-sep"></div>
+          <button type="button" data-ctx="nested">Untertabelle bearbeiten…</button>
+          <button type="button" data-ctx="drop-nested">Untertabelle entfernen</button>
+        </div>
+
+        <!-- Zeile 3: Kopf-/Fußzeile, Stil-Panel- & Vorschau-Umschalter -->
+        <div class="ws-modal-meta-row ws-table-options-row">
+          <label class="ws-inline-field ws-table-dim">
+            <span>Kopfzeilen</span>
+            <input id="table-spin-header-rows" class="field-control ws-table-spin" type="number" min="0" max="4" value="1" title="Anzahl wiederholbarer Kopfzeilen (table.header)" />
+          </label>
+          <label class="check-row" style="margin: 0;"><input id="table-footer-cb" type="checkbox" /><span>Fuß-/Summenzeile</span></label>
+          <button id="table-btn-toggle-style" class="btn" type="button" aria-expanded="false">▸ Tabellenstil…</button>
+          <button id="table-btn-toggle-preview" class="btn" type="button" aria-expanded="false">▸ Vorschau</button>
+        </div>
+
+        <!-- Aufklappbares Pro-Tabelle-Stil-Panel (Standard = Projekt-Standard) -->
+        <div id="table-style-panel" class="ws-table-style-panel" hidden>
+          <div class="ws-table-style-grid">
+            <label class="ws-inline-field">
+              <span>Rahmen</span>
+              <select id="table-style-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="booktabs">Booktabs</option>
+                <option value="horizontal">Horizontal</option>
+                <option value="gitter">Gitter</option>
+                <option value="aussen">Außenrahmen</option>
+                <option value="minimal">Minimalistisch</option>
+                <option value="none">Ohne Linien</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Strichstärke</span>
+              <input id="table-stroke-input" class="field-control" type="text" list="table-stroke-presets" placeholder="Standard" />
+              <datalist id="table-stroke-presets">
+                <option value="0.3pt"></option>
+                <option value="0.4pt"></option>
+                <option value="0.5pt"></option>
+                <option value="0.6pt"></option>
+                <option value="0.8pt"></option>
+                <option value="1.0pt"></option>
+                <option value="1.2pt"></option>
+              </datalist>
+            </label>
+            <label class="ws-inline-field">
+              <span>Zebra</span>
+              <select id="table-zebra-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="none">Ohne</option>
+                <option value="rows">Zeilen</option>
+                <option value="cols">Spalten</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Dichte</span>
+              <select id="table-density-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="compact">Kompakt</option>
+                <option value="normal">Normal</option>
+                <option value="airy">Luftig</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Kopf-Farbe</span>
+              <span class="ws-table-color-wrap">
+                <input id="table-header-bg-input" class="field-control" type="text" list="table-header-bg-presets" placeholder="Standard" />
+                <input id="table-header-bg-picker" class="ws-table-color-picker" type="color" value="#EAE6DC" title="Kopf-Hintergrundfarbe wählen" />
+              </span>
+              <datalist id="table-header-bg-presets">
+                <option value="none"></option>
+                <option value="#EAE6DC"></option>
+                <option value="#E8EEF5"></option>
+                <option value="#EEF2EA"></option>
+                <option value="#F2ECE6"></option>
+                <option value="#E5E5E5"></option>
+              </datalist>
+            </label>
+            <label class="ws-inline-field">
+              <span>Zebra-Farbe</span>
+              <span class="ws-table-color-wrap">
+                <input id="table-zebra-bg-input" class="field-control" type="text" list="table-zebra-bg-presets" placeholder="Standard" />
+                <input id="table-zebra-bg-picker" class="ws-table-color-picker" type="color" value="#F5F3EE" title="Zebra-Hintergrundfarbe wählen" />
+              </span>
+              <datalist id="table-zebra-bg-presets">
+                <option value="none"></option>
+                <option value="#F5F3EE"></option>
+                <option value="#F4F7FA"></option>
+                <option value="#F5F7F2"></option>
+                <option value="#F7F4F0"></option>
+              </datalist>
+            </label>
+            <label class="ws-inline-field">
+              <span>Titel-Pos.</span>
+              <select id="table-caption-pos-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="top">Oben</option>
+                <option value="bottom">Unten</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Breite</span>
+              <span class="ws-table-color-wrap">
+                <select id="table-full-width-select" class="field-control">
+                  <option value="">Projekt-Standard</option>
+                  <option value="true">Volle Breite</option>
+                  <option value="false">Inhaltsbreite</option>
+                </select>
+                <button id="table-btn-reset-style" class="btn ws-table-reset-btn" type="button" title="Alle Stil-Overrides auf Projekt-Standard zurücksetzen">↺</button>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Zeile 4: Beschriftung -->
+        <div class="ws-modal-meta-row" style="margin-top: 6px;">
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Beschriftung</span>
+            <input id="table-caption-input" class="field-control" type="text" placeholder="Optionale Tabellenbeschriftung (z. B. Entwicklung der Betriebsarten)" />
+          </label>
+        </div>
+
+        <!-- Aufklappbare Live-Prosa-Typst-Vorschau -->
+        <div id="table-preview-panel" class="ws-table-preview-panel" hidden>
+          <textarea id="table-live-preview" class="field-control ws-table-preview" readonly rows="6" spellcheck="false"></textarea>
+        </div>
+
+        <div id="table-modal-hint" class="field-hint">Tipp: Rechtsklick = Kontextmenü (inkl. Untertabelle) · Umschalt+Klick = Bereich · \ = Umbruch in Zelle · Tab am Ende = neue Zeile · Strg+V fügt Excel/Word/HTML ein.</div>
 
         <div class="csv-modal-footer">
           <button id="table-btn-cancel" class="btn" type="button">Abbrechen</button>
@@ -2370,6 +2639,149 @@
       <div id="preview-status" class="preview-status" hidden>Rendere Vorschau…</div>
       <div id="preview-error" class="preview-error" hidden></div>
       <div id="preview-stage" class="preview-stage" data-mode="single"></div>
+    </div>
+
+    <!-- Rezept-Einfüge- & Gestaltungsdialog (Spec 027: #rezept vs. bearbeitbarer Prosa-Text, ohne Bild-Schalter) -->
+    <div id="recipe-insert-backdrop" class="csv-modal-backdrop" hidden>
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-labelledby="ri-modal-title">
+        <div class="csv-modal-header">
+          <div>
+            <h2 id="ri-modal-title" class="drawer-title">Rezept einfügen &amp; gestalten</h2>
+          </div>
+          <button id="ri-btn-close" class="pin-btn" type="button" title="Schließen (Esc)">×</button>
+        </div>
+
+        <div class="ws-ri-seg-row">
+          <span class="ws-ri-seg-label">Quelle</span>
+          <div class="ws-ri-seg-group" role="group" aria-label="Rezeptquelle">
+            <button type="button" class="btn ws-ri-seg-btn is-active" data-ri-source="project">Projekt-Rezept</button>
+            <button type="button" class="btn ws-ri-seg-btn" data-ri-source="file">Einzeldatei (.cook)</button>
+            <button type="button" class="btn ws-ri-seg-btn" data-ri-source="empty">Leere Vorlage</button>
+          </div>
+        </div>
+
+        <div id="ri-source-project-row" class="ws-modal-meta-row" style="margin-bottom: 8px;">
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Datei</span>
+            <select id="ri-project-select" class="field-control"></select>
+          </label>
+          <span id="ri-project-hint" class="field-hint" style="margin: 0;" hidden></span>
+        </div>
+
+        <div id="ri-source-file-row" class="ws-modal-meta-row" style="margin-bottom: 8px;" hidden>
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Pfad</span>
+            <input id="ri-file-path" class="field-control" type="text" readonly placeholder="Keine .cook-Datei gewählt…" />
+          </label>
+          <button id="ri-btn-pick-file" class="btn" type="button">Durchsuchen…</button>
+        </div>
+
+        <div class="ws-ri-seg-row">
+          <span class="ws-ri-seg-label">Modus</span>
+          <div class="ws-ri-seg-group" role="group" aria-label="Einfüge-Modus">
+            <button type="button" class="btn ws-ri-seg-btn is-active" data-ri-mode="block">Verknüpfter Block (<code>#rezept</code>)</button>
+            <button type="button" class="btn ws-ri-seg-btn" data-ri-mode="prosa">Bearbeitbarer Prosa-Text</button>
+          </div>
+        </div>
+
+        <div class="ws-modal-meta-row" style="margin-bottom: 6px; gap: 8px;">
+          <label class="ws-inline-field ws-inline-grow">
+            <span>Titel (opt.)</span>
+            <input id="ri-title-input" class="field-control" type="text" placeholder="Standard aus Rezept / Neues Rezept" />
+          </label>
+          <label id="ri-servings-wrap" class="ws-inline-field ws-table-dim">
+            <span>Portionen</span>
+            <input id="ri-servings-input" class="field-control ws-table-spin" type="number" min="1" max="99" value="4" />
+          </label>
+          <label class="ws-inline-field">
+            <span>Layout</span>
+            <select id="ri-layout-select" class="field-control">
+              <option value="">Projekt-Standard</option>
+              <option value="einspaltig">Einspaltig (klassisch)</option>
+              <option value="zweispaltig">Zweispaltig (50:50)</option>
+              <option value="randspalte-links">Randspalte links</option>
+              <option value="randspalte-rechts">Randspalte rechts</option>
+              <option value="kompakt">Kompakt-Karte (nur #rezept)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="ws-modal-meta-row ws-table-options-row" style="margin-top: 2px;">
+          <label id="ri-register-wrap" class="check-row" style="margin: 0;" hidden>
+            <input id="ri-mark-register-cb" type="checkbox" checked />
+            <span>Zutaten fürs Register markieren (<code>#zutat[…]</code>)</span>
+          </label>
+          <button id="ri-btn-toggle-style" class="btn" type="button" aria-expanded="false">▸ Rezept-Stil…</button>
+        </div>
+
+        <div id="ri-style-panel" class="ws-table-style-panel" hidden>
+          <div class="ws-ri-grid">
+            <label class="ws-inline-field">
+              <span>Spaltenbreite</span>
+              <input id="ri-spalte-input" class="field-control" type="text" placeholder="Standard (34%)" />
+            </label>
+            <label class="ws-inline-field">
+              <span>Akzentfarbe</span>
+              <span class="ws-table-color-wrap">
+                <input id="ri-akzent-input" class="field-control" type="text" placeholder="Standard" />
+                <input id="ri-akzent-picker" class="ws-table-color-picker" type="color" value="#b54708" title="Akzentfarbe wählen" />
+              </span>
+            </label>
+            <label class="ws-inline-field">
+              <span>Druck S/W</span>
+              <select id="ri-sw-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="false">Farbig</option>
+                <option value="true">Schwarz-Weiß</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Zeiten</span>
+              <select id="ri-zeiten-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="true">Anzeigen</option>
+                <option value="false">Ausblenden</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Kochgeschirr</span>
+              <select id="ri-geschirr-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="true">Anzeigen</option>
+                <option value="false">Ausblenden</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Stichworte</span>
+              <select id="ri-tags-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="true">Anzeigen</option>
+                <option value="false">Ausblenden</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Hervorhebung</span>
+              <select id="ri-hl-select" class="field-control">
+                <option value="">Projekt-Standard</option>
+                <option value="true">An</option>
+                <option value="false">Aus</option>
+              </select>
+            </label>
+            <label class="ws-inline-field" style="justify-content: flex-end;">
+              <span>Zurücksetzen</span>
+              <button id="ri-btn-reset-style" class="btn" type="button" title="Auf Projekt-Standard zurücksetzen">↺ Standard</button>
+            </label>
+          </div>
+        </div>
+
+        <textarea id="ri-live-preview" class="field-control ws-ri-preview" readonly rows="9" spellcheck="false"></textarea>
+        <div class="field-hint">Tipp: Bilder kannst du nach dem Einfügen jederzeit frei über die Bild-Werkstatt (auch als Vollbild- oder Nachbarseite) im Text ergänzen.</div>
+
+        <div class="csv-modal-footer">
+          <button id="ri-btn-cancel" class="btn" type="button">Abbrechen</button>
+          <button id="ri-btn-insert" class="btn btn-primary" type="button">Ins Dokument einfügen</button>
+        </div>
+      </div>
     </div>
 
     <!-- Import-Struktur-Assistent (Spec 017) -->

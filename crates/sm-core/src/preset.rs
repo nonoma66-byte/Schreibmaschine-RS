@@ -23,6 +23,93 @@ pub struct Preset {
     pub headers: HeaderConfig,
     #[serde(default)]
     pub footnotes: FootnoteConfig,
+    #[serde(default)]
+    pub tables: TableDefaultsConfig,
+    #[serde(default)]
+    pub recipes: RecipeDefaultsConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TableDefaultsConfig {
+    pub border: String,
+    pub zebra: String,
+    pub header_bg: String,
+    pub zebra_bg: String,
+    pub density: String,
+    pub stroke_width: String,
+    pub caption_pos: String,
+    pub full_width: bool,
+    pub footer_hl: bool,
+}
+
+impl Default for TableDefaultsConfig {
+    fn default() -> Self {
+        Self {
+            border: "booktabs".to_string(),
+            zebra: "none".to_string(),
+            header_bg: "#EAE6DC".to_string(),
+            zebra_bg: "#F5F3EE".to_string(),
+            density: "normal".to_string(),
+            stroke_width: String::new(),
+            caption_pos: "top".to_string(),
+            full_width: true,
+            footer_hl: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecipeDefaultsConfig {
+    pub layout: String,
+    pub text_stil: String,
+    pub spalte: String,
+    pub akzent: String,
+    pub sw: bool,
+    pub bild_pos: String,
+    pub zeiten: bool,
+    pub geschirr: bool,
+    pub tags: bool,
+    pub hervorhebung: bool,
+}
+
+impl Default for RecipeDefaultsConfig {
+    fn default() -> Self {
+        Self {
+            layout: "randspalte-links".to_string(),
+            text_stil: "randspalte-links".to_string(),
+            spalte: "34%".to_string(),
+            akzent: String::new(),
+            sw: false,
+            bild_pos: "oben".to_string(),
+            zeiten: true,
+            geschirr: true,
+            tags: true,
+            hervorhebung: true,
+        }
+    }
+}
+
+fn is_valid_hex_color(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    if bytes.first() != Some(&b'#') {
+        return false;
+    }
+    matches!(bytes.len(), 4 | 7) && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_valid_stroke_width(raw: &str) -> bool {
+    let s = raw.trim().to_ascii_lowercase();
+    for unit in ["pt", "mm", "cm", "em"] {
+        if let Some(num) = s.strip_suffix(unit) {
+            if let Ok(v) = num.trim().parse::<f64>() {
+                return v.is_finite() && v > 0.0 && v <= 20.0;
+            }
+            return false;
+        }
+    }
+    false
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -208,6 +295,27 @@ pub struct ExportOverrides {
     pub bleed_mm: Option<f64>,
     pub crop_marks: Option<bool>,
     pub letter: Option<crate::letter::LetterMeta>,
+    // Spec 027: Tabellen-Standards
+    pub table_border: Option<String>,
+    pub table_zebra: Option<String>,
+    pub table_header_bg: Option<String>,
+    pub table_zebra_bg: Option<String>,
+    pub table_density: Option<String>,
+    pub table_stroke_width: Option<String>,
+    pub table_caption_pos: Option<String>,
+    pub table_full_width: Option<bool>,
+    pub table_footer_hl: Option<bool>,
+    // Spec 027: Rezept-Standards
+    pub rezept_layout: Option<String>,
+    pub rezept_text_stil: Option<String>,
+    pub rezept_spalte: Option<String>,
+    pub rezept_akzent: Option<String>,
+    pub rezept_sw: Option<bool>,
+    pub rezept_bild_pos: Option<String>,
+    pub rezept_zeiten: Option<bool>,
+    pub rezept_geschirr: Option<bool>,
+    pub rezept_tags: Option<bool>,
+    pub rezept_hervorhebung: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,6 +356,10 @@ pub struct EffectiveExportConfig {
     pub headers: HeaderConfig,
     #[serde(default)]
     pub footnotes: FootnoteConfig,
+    #[serde(default)]
+    pub tables: TableDefaultsConfig,
+    #[serde(default)]
+    pub recipes: RecipeDefaultsConfig,
     pub meta: ExportMeta,
     #[serde(default)]
     pub proof: ProofConfig,
@@ -485,6 +597,121 @@ impl Preset {
             watermark: overrides.proof_watermark.unwrap_or(false),
         };
 
+        let mut tables = self.tables.clone();
+        if let Some(ref b) = overrides.table_border {
+            let norm = b.trim().to_ascii_lowercase();
+            match norm.as_str() {
+                "grid" | "gitter" => tables.border = "gitter".to_string(),
+                "booktabs" | "horizontal" | "aussen" | "minimal" | "none" => {
+                    tables.border = norm;
+                }
+                _ => {}
+            }
+        }
+        if let Some(ref z) = overrides.table_zebra {
+            let norm = z.trim().to_ascii_lowercase();
+            if matches!(norm.as_str(), "none" | "rows" | "cols") {
+                tables.zebra = norm;
+            }
+        }
+        if let Some(ref hc) = overrides.table_header_bg {
+            let trimmed = hc.trim();
+            if trimmed.eq_ignore_ascii_case("none") {
+                tables.header_bg = "none".to_string();
+            } else if is_valid_hex_color(trimmed) {
+                tables.header_bg = trimmed.to_string();
+            }
+        }
+        if let Some(ref zc) = overrides.table_zebra_bg {
+            let trimmed = zc.trim();
+            if trimmed.eq_ignore_ascii_case("none") {
+                tables.zebra_bg = "none".to_string();
+            } else if is_valid_hex_color(trimmed) {
+                tables.zebra_bg = trimmed.to_string();
+            }
+        }
+        if let Some(ref d) = overrides.table_density {
+            let norm = d.trim().to_ascii_lowercase();
+            if matches!(norm.as_str(), "compact" | "normal" | "airy") {
+                tables.density = norm;
+            }
+        }
+        if let Some(ref sw) = overrides.table_stroke_width {
+            let trimmed = sw.trim();
+            if trimmed.is_empty() {
+                tables.stroke_width = String::new();
+            } else if is_valid_stroke_width(trimmed) {
+                tables.stroke_width = trimmed.to_ascii_lowercase();
+            }
+        }
+        if let Some(ref cp) = overrides.table_caption_pos {
+            let norm = cp.trim().to_ascii_lowercase();
+            if matches!(norm.as_str(), "top" | "bottom") {
+                tables.caption_pos = norm;
+            }
+        }
+        if let Some(fw) = overrides.table_full_width {
+            tables.full_width = fw;
+        }
+        if let Some(fh) = overrides.table_footer_hl {
+            tables.footer_hl = fh;
+        }
+
+        let mut recipes = self.recipes.clone();
+        if let Some(ref l) = overrides.rezept_layout {
+            let norm = l.trim().to_ascii_lowercase();
+            if matches!(
+                norm.as_str(),
+                "randspalte-links" | "randspalte-rechts" | "klassisch" | "kompakt" | "zweispaltig"
+            ) {
+                recipes.layout = norm;
+            }
+        }
+        if let Some(ref ts) = overrides.rezept_text_stil {
+            let norm = ts.trim().to_ascii_lowercase();
+            if matches!(
+                norm.as_str(),
+                "einspaltig" | "zweispaltig" | "randspalte-links" | "randspalte-rechts"
+            ) {
+                recipes.text_stil = norm;
+            }
+        }
+        if let Some(ref sp) = overrides.rezept_spalte {
+            let trimmed = sp.trim();
+            if !trimmed.is_empty() {
+                recipes.spalte = trimmed.to_string();
+            }
+        }
+        if let Some(ref ak) = overrides.rezept_akzent {
+            let trimmed = ak.trim();
+            if trimmed.is_empty() {
+                recipes.akzent = String::new();
+            } else if is_valid_hex_color(trimmed) {
+                recipes.akzent = trimmed.to_string();
+            }
+        }
+        if let Some(sw) = overrides.rezept_sw {
+            recipes.sw = sw;
+        }
+        if let Some(ref bp) = overrides.rezept_bild_pos {
+            let norm = bp.trim().to_ascii_lowercase();
+            if matches!(norm.as_str(), "oben" | "unten" | "aus") {
+                recipes.bild_pos = norm;
+            }
+        }
+        if let Some(z) = overrides.rezept_zeiten {
+            recipes.zeiten = z;
+        }
+        if let Some(g) = overrides.rezept_geschirr {
+            recipes.geschirr = g;
+        }
+        if let Some(t) = overrides.rezept_tags {
+            recipes.tags = t;
+        }
+        if let Some(h) = overrides.rezept_hervorhebung {
+            recipes.hervorhebung = h;
+        }
+
         EffectiveExportConfig {
             preset_id: self.id.clone(),
             page,
@@ -492,6 +719,8 @@ impl Preset {
             structure,
             headers,
             footnotes,
+            tables,
+            recipes,
             meta,
             proof,
             letter: None,

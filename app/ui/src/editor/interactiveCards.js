@@ -9,6 +9,7 @@ import {
 } from "./lektoratMarks.js";
 import {
   bildToUmfluss,
+  hasTableStyleOverrides,
   scanProsaBlocks,
   serializeBild,
   serializeBildreihe,
@@ -484,11 +485,13 @@ class InlineTableWidget extends WidgetType {
   renderTablePreview(tableData, isNested = false) {
     const table = document.createElement("table");
     const stil = tableData.stil || "default";
+    const hasZebra = tableData.zebra === true || tableData.zebra === "rows" || tableData.zebra === "cols";
     table.className = isNested
       ? "sm-preview-table sm-preview-table-nested"
-      : `sm-preview-table is-style-${stil}${tableData.zebra ? " is-zebra" : ""}`;
+      : `sm-preview-table is-style-${stil}${hasZebra ? " is-zebra" : ""}`;
+    const colAligns = Array.isArray(tableData.alignments) ? tableData.alignments : [];
     const rawAlign = String(tableData.ausrichtung || "").trim();
-    const cellAlign =
+    const fallbackAlign =
       rawAlign === "center" || rawAlign === "mitte"
         ? "center"
         : rawAlign === "right" || rawAlign === "rechts"
@@ -499,17 +502,30 @@ class InlineTableWidget extends WidgetType {
 
     const thead = document.createElement("thead");
     const tbody = document.createElement("tbody");
+    const tfoot = document.createElement("tfoot");
     const grid = tableData.grid;
+    const hdrRows = isNested
+      ? 0
+      : Math.max(0, Math.min(Number.isFinite(Number(tableData.headerRows)) ? Number(tableData.headerRows) : 1, (grid || tableData.rows || []).length));
+    const hasFooter = !isNested && Boolean(tableData.hasFooter) && (grid || tableData.rows || []).length >= hdrRows + 1;
+
+    const applyAlign = (el, cIdx) => {
+      const a = colAligns[cIdx];
+      if (a === "left" || a === "center" || a === "right") el.style.textAlign = a;
+      else if (fallbackAlign) el.style.textAlign = fallbackAlign;
+    };
 
     if (grid && Array.isArray(grid)) {
       grid.forEach((row, rIdx) => {
-        const isHead = rIdx === 0 && !isNested;
+        const isHead = rIdx < hdrRows;
+        const isFoot = hasFooter && rIdx === grid.length - 1;
         const tr = document.createElement("tr");
         for (let cIdx = 0; cIdx < tableData.columns; cIdx += 1) {
           const cell = row[cIdx];
           if (!cell || cell.coveredBy) continue;
           const el = document.createElement(isHead ? "th" : "td");
-          if (cellAlign) el.style.textAlign = cellAlign;
+          if (isFoot) el.style.fontWeight = "700";
+          applyAlign(el, cIdx);
           if (cell.colspan > 1) el.colSpan = cell.colspan;
           if (cell.rowspan > 1) el.rowSpan = cell.rowspan;
           if (cell.nested) {
@@ -519,26 +535,31 @@ class InlineTableWidget extends WidgetType {
           }
           tr.append(el);
         }
-        (isHead ? thead : tbody).append(tr);
+        (isHead ? thead : isFoot ? tfoot : tbody).append(tr);
       });
       if (thead.childNodes.length > 0) table.append(thead);
       if (tbody.childNodes.length > 0) table.append(tbody);
+      if (tfoot.childNodes.length > 0) table.append(tfoot);
       return table;
     }
 
-    (tableData.rows || []).forEach((row, rIdx) => {
-      const isHead = rIdx === 0 && !isNested;
+    const plainRows = tableData.rows || [];
+    plainRows.forEach((row, rIdx) => {
+      const isHead = rIdx < hdrRows;
+      const isFoot = hasFooter && rIdx === plainRows.length - 1;
       const tr = document.createElement("tr");
-      row.forEach((cell) => {
+      row.forEach((cell, cIdx) => {
         const el = document.createElement(isHead ? "th" : "td");
-        if (cellAlign) el.style.textAlign = cellAlign;
+        if (isFoot) el.style.fontWeight = "700";
+        applyAlign(el, cIdx);
         el.textContent = String(cell || "").replace(/^\*|\*$/g, "");
         tr.append(el);
       });
-      (isHead ? thead : tbody).append(tr);
+      (isHead ? thead : isFoot ? tfoot : tbody).append(tr);
     });
     if (thead.childNodes.length > 0) table.append(thead);
     if (tbody.childNodes.length > 0) table.append(tbody);
+    if (tfoot.childNodes.length > 0) table.append(tfoot);
     return table;
   }
 
@@ -553,7 +574,15 @@ class InlineTableWidget extends WidgetType {
     const rowCount = data.grid ? data.grid.length : (data.rows?.length || 1);
     const label = document.createElement("span");
     label.className = "sm-card-label";
-    label.textContent = `Tabelle (${rowCount}×${Math.max(1, data.columns || 1)})`;
+    const titlePart = data.titel ? ` · ${data.titel}` : "";
+    label.textContent = `Tabelle (${rowCount}×${Math.max(1, data.columns || 1)})${titlePart}`;
+    if (hasTableStyleOverrides(data)) {
+      const badge = document.createElement("span");
+      badge.className = "sm-card-badge-override";
+      badge.textContent = "Stil";
+      badge.title = "Diese Tabelle überschreibt den Projekt-Tabellenstandard";
+      label.append(badge);
+    }
 
     const actions = document.createElement("div");
     actions.className = "sm-card-actions";
@@ -566,7 +595,7 @@ class InlineTableWidget extends WidgetType {
         } else {
           toggleRaw(view, this.blockKey);
         }
-      }, "In der Tabellen-Werkstatt 2.0 bearbeiten"),
+      }, "In der Tabellen-Werkstatt 3.0 bearbeiten"),
       makeNotizBtn(from, this.attachedNotiz, view),
       makeToolbarBtn("</>", false, () => toggleRaw(view, this.blockKey), "Typst-Quelltext anzeigen"),
     );

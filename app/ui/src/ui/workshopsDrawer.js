@@ -1,4 +1,5 @@
 import { parseDelimitedText } from "../editor/prosaBlocks.js";
+import { importedTableToModalData, parseHtmlTable } from "../editor/tableHtmlImport.js";
 import { repeatBlindtext } from "./blindtext.js";
 
 const DIAGRAM_TEMPLATES = {
@@ -133,6 +134,7 @@ export function setupWorkshopsDrawer({
   insertColumnBreak,
   insertInfobox2,
   insertCookIntoDoc,
+  insertEmptyRecipe,
   openStandaloneCook,
   newCookRecipe,
   blindtextStore,
@@ -310,11 +312,36 @@ export function setupWorkshopsDrawer({
     openTableModal?.({});
   });
   document.getElementById("ws-btn-table-clipboard").addEventListener("click", async () => {
+    let html = "";
     let raw = "";
     try {
-      if (navigator.clipboard?.readText) raw = await navigator.clipboard.readText();
+      if (navigator.clipboard?.read) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          if (!html && item.types.includes("text/html")) {
+            html = await (await item.getType("text/html")).text();
+          }
+          if (!raw && item.types.includes("text/plain")) {
+            raw = await (await item.getType("text/plain")).text();
+          }
+        }
+      }
     } catch {
-      raw = "";
+      // Fallback unten
+    }
+    if (html) {
+      const parsedHtml = parseHtmlTable(html);
+      if (parsedHtml) {
+        openTableModal?.({ initialTableData: importedTableToModalData(parsedHtml) });
+        return;
+      }
+    }
+    if (!raw) {
+      try {
+        if (navigator.clipboard?.readText) raw = await navigator.clipboard.readText();
+      } catch {
+        raw = "";
+      }
     }
     if (!raw || !raw.trim()) {
       raw = window.prompt("Tabellendaten (Excel/Calc/CSV/TSV) hier einfügen:") || "";
@@ -396,17 +423,10 @@ export function setupWorkshopsDrawer({
     });
   });
   document.getElementById("ws-btn-insert-cook-into-doc")?.addEventListener("click", () => {
-    insertCookIntoDoc?.({
-      layout: document.getElementById("ws-rezept-layout")?.value || "randspalte-links",
-      spalte: document.getElementById("ws-rezept-spalte")?.value || "34%",
-      akzent: document.getElementById("ws-rezept-akzent")?.value || "",
-      sw: Boolean(document.getElementById("ws-rezept-sw")?.checked),
-      bild_pos: document.getElementById("ws-rezept-bild-pos")?.value || "oben",
-      zeiten: document.getElementById("ws-rezept-zeiten")?.checked ?? true,
-      geschirr: document.getElementById("ws-rezept-geschirr")?.checked ?? true,
-      tags: document.getElementById("ws-rezept-tags")?.checked ?? true,
-      hervorhebung: document.getElementById("ws-rezept-hl")?.checked ?? true,
-    });
+    insertCookIntoDoc?.();
+  });
+  document.getElementById("ws-btn-insert-empty-recipe")?.addEventListener("click", () => {
+    insertEmptyRecipe?.();
   });
   document.getElementById("ws-btn-open-standalone-cook")?.addEventListener("click", () => openStandaloneCook?.());
   document.getElementById("ws-btn-new-cook-recipe")?.addEventListener("click", () => newCookRecipe?.());

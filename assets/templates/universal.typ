@@ -21,6 +21,8 @@
 #let _meta = _cfg.at("meta", default: (:))
 #let _proof = _cfg.at("proof", default: (:))
 #let _letter = _cfg.at("letter", default: none)
+#let _tables = _cfg.at("tables", default: (:))
+#let _recipes = _cfg.at("recipes", default: (:))
 #let proof_mode = _proof.at("mode", default: "clean")
 #let proof_watermark = _proof.at("watermark", default: false)
 #let _has_book_plan = sys.inputs.at("book_plan", default: "") != ""
@@ -116,15 +118,19 @@
     raw
   } else if type(raw) == str {
     let s = raw.trim()
+    let num_re = regex("^[0-9]+(\\.[0-9]+)?$")
     if s.ends-with("em") {
-      let n = float(s.slice(0, s.len() - 2))
-      n * 1em
+      let n = s.slice(0, s.len() - 2).trim()
+      if n.find(num_re) != none { float(n) * 1em } else { fallback }
     } else if s.ends-with("pt") {
-      let n = float(s.slice(0, s.len() - 2))
-      n * 1pt
+      let n = s.slice(0, s.len() - 2).trim()
+      if n.find(num_re) != none { float(n) * 1pt } else { fallback }
     } else if s.ends-with("mm") {
-      let n = float(s.slice(0, s.len() - 2))
-      n * 1mm
+      let n = s.slice(0, s.len() - 2).trim()
+      if n.find(num_re) != none { float(n) * 1mm } else { fallback }
+    } else if s.ends-with("cm") {
+      let n = s.slice(0, s.len() - 2).trim()
+      if n.find(num_re) != none { float(n) * 1cm } else { fallback }
     } else {
       fallback
     }
@@ -132,6 +138,100 @@
     fallback
   }
 }
+
+#let _parse_ratio_or_len(raw, fallback) = {
+  if type(raw) == length or type(raw) == ratio or type(raw) == relative or type(raw) == fraction {
+    raw
+  } else if type(raw) == str {
+    let s = raw.trim()
+    let num_re = regex("^[0-9]+(\\.[0-9]+)?$")
+    if s.ends-with("%") {
+      let n = s.slice(0, s.len() - 1).trim()
+      if n.find(num_re) != none { float(n) * 1% } else { fallback }
+    } else if s.ends-with("fr") {
+      let n = s.slice(0, s.len() - 2).trim()
+      if n.find(num_re) != none { float(n) * 1fr } else { fallback }
+    } else {
+      _parse_len(s, fallback)
+    }
+  } else {
+    fallback
+  }
+}
+
+#let _sm_parse_hex_color(raw, fallback) = {
+  if type(raw) == color {
+    raw
+  } else if type(raw) == str {
+    let s = raw.trim()
+    if s == "" or lower(s) == "none" {
+      fallback
+    } else if s.find(regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")) != none {
+      rgb(s)
+    } else {
+      fallback
+    }
+  } else {
+    fallback
+  }
+}
+
+#let _sm_parse_opt_color(raw) = {
+  if raw == none {
+    none
+  } else if type(raw) == color {
+    raw
+  } else if type(raw) == str {
+    let s = raw.trim()
+    if s == "" or lower(s) == "none" {
+      none
+    } else {
+      _sm_parse_hex_color(s, none)
+    }
+  } else {
+    none
+  }
+}
+
+#let _sm_as_bool(raw, fallback) = {
+  if raw == auto or raw == none {
+    fallback
+  } else if type(raw) == bool {
+    raw
+  } else if type(raw) == str {
+    let s = lower(raw.trim())
+    if s == "true" or s == "1" or s == "ja" {
+      true
+    } else if s == "false" or s == "0" or s == "nein" {
+      false
+    } else {
+      fallback
+    }
+  } else {
+    fallback
+  }
+}
+
+// --- 3c. Projekt-Standards für Tabellen & Rezepte (Spec 027) ---
+#let _tbl_border = _tables.at("border", default: "booktabs")
+#let _tbl_zebra = _tables.at("zebra", default: "none")
+#let _tbl_header_bg = _tables.at("header_bg", default: "#EAE6DC")
+#let _tbl_zebra_bg = _tables.at("zebra_bg", default: "#F5F3EE")
+#let _tbl_density = _tables.at("density", default: "normal")
+#let _tbl_stroke_width = _tables.at("stroke_width", default: "")
+#let _tbl_caption_pos = _tables.at("caption_pos", default: "top")
+#let _tbl_full_width = _tables.at("full_width", default: true)
+#let _tbl_footer_hl = _tables.at("footer_hl", default: false)
+
+#let _recipe_layout = _recipes.at("layout", default: "randspalte-links")
+#let _recipe_spalte = _recipes.at("spalte", default: "34%")
+#let _recipe_akzent = _recipes.at("akzent", default: "")
+#let _recipe_sw = _recipes.at("sw", default: false)
+#let _recipe_bild_pos = _recipes.at("bild_pos", default: "oben")
+#let _recipe_zeiten = _recipes.at("zeiten", default: true)
+#let _recipe_geschirr = _recipes.at("geschirr", default: true)
+#let _recipe_tags = _recipes.at("tags", default: true)
+#let _recipe_hervorhebung = _recipes.at("hervorhebung", default: true)
 
 #let fn_hanging_len = _parse_len(fn_hanging_raw, 1.5em)
 #let page_column_gutter = _parse_len(page_column_gutter_raw, 5mm)
@@ -1228,60 +1328,351 @@
   }
 }
 
-#let _sm_table_stroke(stil, col_count) = {
+#let _sm_norm_table_border(raw) = {
+  if raw == auto or raw == none {
+    let d = lower(str(_tbl_border))
+    if d == "grid" { "gitter" } else { d }
+  } else {
+    let s = lower(str(raw).trim())
+    if s == "" or s == "default" {
+      let d = lower(str(_tbl_border))
+      if d == "grid" { "gitter" } else { d }
+    } else if s == "grid" {
+      "gitter"
+    } else {
+      s
+    }
+  }
+}
+
+#let _sm_norm_table_zebra(raw) = {
+  if raw == auto or raw == none {
+    lower(str(_tbl_zebra))
+  } else if type(raw) == bool {
+    if raw { "rows" } else { "none" }
+  } else {
+    let s = lower(str(raw).trim())
+    if s == "rows" or s == "cols" or s == "none" { s } else { lower(str(_tbl_zebra)) }
+  }
+}
+
+#let _sm_table_density_inset(density) = {
+  let d = lower(str(density))
+  if d == "compact" {
+    (x: 5pt, y: 3.5pt)
+  } else if d == "airy" {
+    (x: 9pt, y: 7pt)
+  } else {
+    (x: 7pt, y: 5pt)
+  }
+}
+
+#let _sm_table_stroke(stil, col_count, sw_len: none) = {
+  let grid_w = if sw_len != none { sw_len } else { 0.5pt }
+  let inner_w = if sw_len != none { sw_len } else { 0.4pt }
+  let mid_w = if sw_len != none { sw_len * 1.3 } else { 0.65pt }
+  let outer_w = if sw_len != none { sw_len * 1.8 } else { 1.0pt }
   if stil == "gitter" {
-    0.5pt + luma(165)
+    grid_w + luma(160)
   } else if stil == "aussen" {
     (x, y) => (
-      left: if x == 0 { 0.8pt + luma(90) } else { none },
-      right: if x == col_count - 1 { 0.8pt + luma(90) } else { none },
-      top: if y == 0 { 0.8pt + luma(90) } else if y == 1 { 0.5pt + luma(150) } else { none },
-      bottom: 0.5pt + luma(190),
+      left: if x == 0 { outer_w * 0.8 + luma(90) } else { none },
+      right: if x == col_count - 1 { outer_w * 0.8 + luma(90) } else { none },
+      top: none,
+      bottom: inner_w + luma(195),
+    )
+  } else if stil == "horizontal" {
+    (x, y) => (
+      top: none,
+      bottom: inner_w + luma(195),
+      left: none,
+      right: none,
     )
   } else if stil == "minimal" {
     (x, y) => (
       top: none,
-      bottom: if y == 0 { 0.7pt + luma(120) } else { 0.35pt + luma(220) },
+      bottom: inner_w + luma(220),
       left: none,
       right: none,
     )
   } else {
-    // booktabs (Standard)
-    (x, y) => (
-      top: if y == 0 { 1.1pt + luma(40) } else if y == 1 { 0.6pt + luma(90) } else { none },
-      bottom: if y == 0 { 0.6pt + luma(90) } else { none },
-      left: none,
-      right: none,
-    )
+    // booktabs & none
+    none
   }
 }
 
-#let _sm_table_columns(col_count, breiten) = {
+#let _sm_table_columns(col_count, breiten, full_width: true) = {
   let n = calc.max(1, col_count)
+  let fill_tok = if full_width { 1fr } else { auto }
   if breiten == none {
-    (1fr,) * n
+    (fill_tok,) * n
   } else if type(breiten) == array {
-    if breiten.len() == 0 {
-      (1fr,) * n
-    } else if breiten.len() < n {
-      breiten + (1fr,) * (n - breiten.len())
-    } else if breiten.len() > n {
-      breiten.slice(0, n)
+    let mapped = breiten.map(b => _parse_ratio_or_len(b, fill_tok))
+    if mapped.len() == 0 {
+      (fill_tok,) * n
+    } else if mapped.len() < n {
+      mapped + (fill_tok,) * (n - mapped.len())
+    } else if mapped.len() > n {
+      mapped.slice(0, n)
     } else {
-      breiten
+      mapped
     }
   } else {
+    let one = _parse_ratio_or_len(breiten, fill_tok)
     if n <= 1 {
-      (breiten,)
-    } else if breiten == auto or type(breiten) == fraction {
-      (breiten,) * n
+      (one,)
+    } else if one == auto or type(one) == fraction {
+      (one,) * n
     } else {
-      (breiten,) + (1fr,) * (n - 1)
+      (one,) + (fill_tok,) * (n - 1)
     }
   }
 }
 
-#let tabelle(columns: auto, breiten: none, ausrichtung: none, stil: "booktabs", zebra: false, titel: none, ..cells) = {
+#let _sm_count_table_slots(items) = {
+  let slots = 0
+  for item in items {
+    if type(item) == content {
+      let fn = item.func()
+      if fn == table.hline or fn == table.vline {
+        continue
+      }
+      if fn == table.cell {
+        let cf = item.fields()
+        slots += cf.at("colspan", default: 1) * cf.at("rowspan", default: 1)
+      } else if fn == table.header or fn == table.footer {
+        slots += _sm_count_table_slots(item.children)
+      } else {
+        slots += 1
+      }
+    } else {
+      slots += 1
+    }
+  }
+  slots
+}
+
+#let _sm_apply_header_bold(n, body) = {
+  if n <= 0 {
+    body
+  } else {
+    show table.cell.where(y: n - 1): set text(weight: "bold")
+    _sm_apply_header_bold(n - 1, body)
+  }
+}
+
+#let _sm_inject_header_rule(children, mid_stroke) = {
+  children.map(ch => {
+    if type(ch) == content and ch.func() == table.header {
+      let hf = ch.fields()
+      let h_children = if "children" in hf { hf.remove("children") } else { () }
+      if mid_stroke != none {
+        table.header(..hf, ..h_children, table.hline(stroke: mid_stroke))
+      } else {
+        table.header(..hf, ..h_children)
+      }
+    } else {
+      ch
+    }
+  })
+}
+
+#let _sm_analyze_table_cells(pos_cells, col_count, target_hdr, mid_stroke) = {
+  let ncols = calc.max(1, col_count)
+  let has_existing_header = pos_cells.any(it => type(it) == content and it.func() == table.header)
+  if has_existing_header {
+    let h_slots = 0
+    for ch in pos_cells {
+      if type(ch) == content and ch.func() == table.header {
+        h_slots += _sm_count_table_slots(ch.children)
+      }
+    }
+    let total_slots = _sm_count_table_slots(pos_cells)
+    let h_rows = calc.max(1, int(calc.round(h_slots / ncols)))
+    let total_rows = calc.max(h_rows, int(calc.round(total_slots / ncols)))
+    let out_children = _sm_inject_header_rule(pos_cells, mid_stroke)
+    (h_rows: h_rows, total_rows: total_rows, children: out_children)
+  } else {
+    let occupied = (:)
+    let r = 0
+    let c = 0
+    let max_row = 0
+    let crosses = false
+    let header_items = ()
+    let body_items = ()
+    let eff_target = calc.max(0, calc.min(4, int(target_hdr)))
+
+    for item in pos_cells {
+      if type(item) == content and (item.func() == table.hline or item.func() == table.vline) {
+        body_items.push(item)
+        continue
+      }
+      while str(r) + "," + str(c) in occupied {
+        c += 1
+        if c >= ncols {
+          r += 1
+          c = 0
+        }
+      }
+      let cs = 1
+      let rs = 1
+      if type(item) == content and item.func() == table.cell {
+        let cf = item.fields()
+        cs = calc.max(1, cf.at("colspan", default: 1))
+        rs = calc.max(1, cf.at("rowspan", default: 1))
+      }
+      if eff_target > 0 and r < eff_target and r + rs > eff_target {
+        crosses = true
+      }
+      for dr in range(rs) {
+        for dc in range(cs) {
+          occupied.insert(str(r + dr) + "," + str(c + dc), true)
+        }
+      }
+      max_row = calc.max(max_row, r + rs)
+      if eff_target > 0 and r < eff_target {
+        header_items.push(item)
+      } else {
+        body_items.push(item)
+      }
+      c += cs
+      if c >= ncols {
+        r += 1
+        c = 0
+      }
+    }
+
+    if eff_target > 0 and not crosses and header_items.len() > 0 {
+      let h_rows = calc.min(eff_target, max_row)
+      let hdr_el = if mid_stroke != none {
+        table.header(..header_items, table.hline(stroke: mid_stroke))
+      } else {
+        table.header(..header_items)
+      }
+      (h_rows: h_rows, total_rows: max_row, children: (hdr_el, ..body_items))
+    } else {
+      (h_rows: 0, total_rows: max_row, children: pos_cells)
+    }
+  }
+}
+
+#let _sm_render_styled_table(
+  eff_cols,
+  col_count,
+  eff_align,
+  eff_border,
+  eff_zebra,
+  header_fill,
+  zebra_fill,
+  eff_density,
+  sw_len,
+  eff_caption_pos,
+  eff_footer_hl,
+  titel,
+  target_hdr,
+  pos_cells,
+  named_args,
+) = {
+  let mid_w = if sw_len != none { sw_len * 1.3 } else { 0.65pt }
+  let outer_w = if sw_len != none { sw_len * 1.8 } else { 1.0pt }
+  let mid_stroke = if eff_border == "booktabs" {
+    mid_w + luma(80)
+  } else if eff_border == "horizontal" {
+    mid_w + luma(90)
+  } else if eff_border == "aussen" {
+    mid_w + luma(110)
+  } else if eff_border == "minimal" {
+    mid_w + luma(120)
+  } else {
+    none
+  }
+
+  let analyzed = _sm_analyze_table_cells(pos_cells, col_count, target_hdr, mid_stroke)
+  let h_rows = analyzed.h_rows
+  let total_rows = analyzed.total_rows
+  let styled_children = analyzed.children
+
+  if eff_border == "booktabs" or eff_border == "horizontal" or eff_border == "aussen" {
+    styled_children = (
+      table.hline(y: 0, stroke: outer_w + luma(50)),
+      ..styled_children,
+      table.hline(stroke: outer_w + luma(50)),
+    )
+  }
+
+  let has_footer_hl = eff_footer_hl and total_rows > h_rows and total_rows >= 2
+  let footer_fill = if header_fill != none { header_fill } else { zebra_fill }
+
+  let eff_fill = (x, y) => {
+    if y < h_rows and header_fill != none {
+      header_fill
+    } else if has_footer_hl and y == total_rows - 1 and footer_fill != none {
+      footer_fill
+    } else if eff_zebra == "rows" and y >= h_rows and calc.odd(y - h_rows) and zebra_fill != none {
+      zebra_fill
+    } else if eff_zebra == "cols" and calc.odd(x) and zebra_fill != none {
+      zebra_fill
+    } else {
+      none
+    }
+  }
+
+  let tbl = table(
+    columns: eff_cols,
+    align: eff_align,
+    stroke: _sm_table_stroke(eff_border, col_count, sw_len: sw_len),
+    fill: eff_fill,
+    inset: _sm_table_density_inset(eff_density),
+    ..named_args,
+    ..styled_children,
+  )
+
+  let styled_tbl = _sm_apply_header_bold(
+    h_rows,
+    if has_footer_hl {
+      show table.cell.where(y: total_rows - 1): set text(weight: "bold")
+      tbl
+    } else {
+      tbl
+    },
+  )
+
+  let wrapped = block(
+    width: 100%,
+    breakable: true,
+    above: 0.7em,
+    below: 0.9em,
+    styled_tbl,
+  )
+
+  if titel != none and titel != "" {
+    show figure.where(kind: table): set figure.caption(
+      position: if eff_caption_pos == "bottom" { bottom } else { top },
+    )
+    figure(kind: table, caption: titel, wrapped)
+  } else {
+    wrapped
+  }
+}
+
+#let tabelle(
+  columns: auto,
+  breiten: none,
+  ausrichtung: none,
+  stil: auto,
+  zebra: auto,
+  kopfzeilen: 1,
+  fusszeile: auto,
+  kopf_farbe: auto,
+  zebra_farbe: auto,
+  dichte: auto,
+  strichstaerke: auto,
+  titel_pos: auto,
+  volle_breite: auto,
+  fuss_hervorheben: auto,
+  titel: none,
+  ..cells,
+) = {
   let col_count = if type(columns) == int {
     columns
   } else if type(columns) == array {
@@ -1291,44 +1682,77 @@
   } else {
     2
   }
+  let eff_border = _sm_norm_table_border(stil)
+  let eff_zebra = _sm_norm_table_zebra(zebra)
+  let eff_header_bg = if kopf_farbe == auto { _tbl_header_bg } else { kopf_farbe }
+  let eff_zebra_bg = if zebra_farbe == auto { _tbl_zebra_bg } else { zebra_farbe }
+  let eff_density = if dichte == auto { _tbl_density } else { str(dichte) }
+  let eff_sw_raw = if strichstaerke == auto { _tbl_stroke_width } else { strichstaerke }
+  let eff_caption_pos = if titel_pos == auto { _tbl_caption_pos } else { lower(str(titel_pos)) }
+  let eff_full_width = _sm_as_bool(volle_breite, _tbl_full_width)
+  let eff_footer_hl = if fusszeile != auto {
+    _sm_as_bool(fusszeile, _tbl_footer_hl)
+  } else if fuss_hervorheben != auto {
+    _sm_as_bool(fuss_hervorheben, _tbl_footer_hl)
+  } else {
+    _tbl_footer_hl
+  }
+
+  let sw_len = if eff_sw_raw == none or eff_sw_raw == "" { none } else { _parse_len(eff_sw_raw, none) }
+  let header_fill = _sm_parse_opt_color(eff_header_bg)
+  let zebra_fill = _sm_parse_opt_color(eff_zebra_bg)
+
   let eff_cols = if breiten != none {
-    _sm_table_columns(col_count, breiten)
+    _sm_table_columns(col_count, breiten, full_width: eff_full_width)
   } else if type(columns) == array {
     columns
-  } else {
+  } else if eff_full_width {
     (1fr,) * calc.max(1, col_count)
+  } else {
+    (auto,) * calc.max(1, col_count)
   }
   let eff_align = if ausrichtung != none {
     (x, y) => _sm_table_align(ausrichtung, x)
   } else {
     auto
   }
-  let eff_fill = if zebra {
-    (x, y) => if y > 0 and calc.rem(y, 2) == 0 { luma(245) } else { none }
-  } else {
-    none
-  }
-  let tbl = table(
-    columns: eff_cols,
-    align: eff_align,
-    stroke: _sm_table_stroke(stil, col_count),
-    fill: eff_fill,
-    ..cells.pos(),
-    ..cells.named(),
+
+  _sm_render_styled_table(
+    eff_cols,
+    col_count,
+    eff_align,
+    eff_border,
+    eff_zebra,
+    header_fill,
+    zebra_fill,
+    eff_density,
+    sw_len,
+    eff_caption_pos,
+    eff_footer_hl,
+    titel,
+    kopfzeilen,
+    cells.pos(),
+    cells.named(),
   )
-  let wrapped = if stil == "booktabs" {
-    block(below: 0pt, stroke: (bottom: 1.1pt + luma(40)), tbl)
-  } else {
-    tbl
-  }
-  if titel != none and titel != "" {
-    figure(caption: titel, wrapped)
-  } else {
-    wrapped
-  }
 }
 
-#let csv-tabelle(pfad, titel: none, trenner: ";", spalten: "auto", breiten: none, ausrichtung: none, stil: "booktabs", zebra: false) = {
+#let csv-tabelle(
+  pfad,
+  titel: none,
+  trenner: ";",
+  spalten: "auto",
+  breiten: none,
+  ausrichtung: none,
+  stil: auto,
+  zebra: auto,
+  kopf_farbe: auto,
+  zebra_farbe: auto,
+  dichte: auto,
+  strichstaerke: auto,
+  titel_pos: auto,
+  volle_breite: auto,
+  fuss_hervorheben: auto,
+) = {
   let rows = csv(_resolve_asset(pfad), delimiter: trenner)
   if rows.len() == 0 {
     none
@@ -1337,38 +1761,55 @@
     let header_cells = rows.at(0).map(c => [*#c*])
     let body_cells = if rows.len() > 1 {
       rows.slice(1).map(row => {
-        let padded = if row.len() < col_count { row + ("",) * (col_count - row.len()) } else { row.slice(0, col_count) }
-        padded
+        if row.len() < col_count { row + ("",) * (col_count - row.len()) } else { row.slice(0, col_count) }
       }).flatten()
     } else {
       ()
     }
-    let eff_cols = if breiten != none { _sm_table_columns(col_count, breiten) } else { col_count }
+
+    let eff_border = _sm_norm_table_border(stil)
+    let eff_zebra = _sm_norm_table_zebra(zebra)
+    let eff_header_bg = if kopf_farbe == auto { _tbl_header_bg } else { kopf_farbe }
+    let eff_zebra_bg = if zebra_farbe == auto { _tbl_zebra_bg } else { zebra_farbe }
+    let eff_density = if dichte == auto { _tbl_density } else { str(dichte) }
+    let eff_sw_raw = if strichstaerke == auto { _tbl_stroke_width } else { strichstaerke }
+    let eff_caption_pos = if titel_pos == auto { _tbl_caption_pos } else { lower(str(titel_pos)) }
+    let eff_full_width = _sm_as_bool(volle_breite, _tbl_full_width)
+    let eff_footer_hl = _sm_as_bool(fuss_hervorheben, _tbl_footer_hl)
+
+    let sw_len = if eff_sw_raw == none or eff_sw_raw == "" { none } else { _parse_len(eff_sw_raw, none) }
+    let header_fill = _sm_parse_opt_color(eff_header_bg)
+    let zebra_fill = _sm_parse_opt_color(eff_zebra_bg)
+
+    let eff_cols = if breiten != none {
+      _sm_table_columns(col_count, breiten, full_width: eff_full_width)
+    } else if eff_full_width {
+      (1fr,) * calc.max(1, col_count)
+    } else {
+      (auto,) * calc.max(1, col_count)
+    }
     let eff_align = if ausrichtung != none {
       (x, y) => _sm_table_align(ausrichtung, x)
     } else {
       auto
     }
-    let eff_fill = if zebra {
-      (x, y) => if y > 0 and calc.rem(y, 2) == 0 { luma(245) } else { none }
-    } else {
-      none
-    }
-    let inner_tbl = table(
-      columns: eff_cols,
-      align: eff_align,
-      stroke: _sm_table_stroke(stil, col_count),
-      fill: eff_fill,
-      table.header(..header_cells),
-      ..body_cells,
-    )
-    let fig = figure(
-      caption: titel,
-      if stil == "booktabs" {
-        block(below: 0pt, stroke: (bottom: 1.1pt + luma(40)), inner_tbl)
-      } else {
-        inner_tbl
-      },
+
+    let fig = _sm_render_styled_table(
+      eff_cols,
+      col_count,
+      eff_align,
+      eff_border,
+      eff_zebra,
+      header_fill,
+      zebra_fill,
+      eff_density,
+      sw_len,
+      eff_caption_pos,
+      eff_footer_hl,
+      titel,
+      1,
+      (table.header(..header_cells), ..body_cells),
+      (:),
     )
     if spalten == "alle" {
       place(top, scope: "parent", float: true, clearance: 1.2em, block(width: 100%, fig))
@@ -1892,15 +2333,15 @@
   portionen: none,
   bild: none,
   titel: none,
-  spalte: 34%,
-  layout: "randspalte-links",
-  akzent: none,
-  sw: false,
-  bild_pos: "oben",
-  zeiten: true,
-  geschirr: true,
-  tags: true,
-  hervorhebung: true,
+  spalte: auto,
+  layout: auto,
+  akzent: auto,
+  sw: auto,
+  bild_pos: auto,
+  zeiten: auto,
+  geschirr: auto,
+  tags: auto,
+  hervorhebung: auto,
 ) = {
   let raw_str = read(source)
   let r = json(bytes(raw_str))
@@ -1910,17 +2351,31 @@
   } else {
     r.at("title", default: "Rezept")
   }
-  let eff_ing_accent = if sw {
+  let eff_sw = _sm_as_bool(sw, _recipe_sw)
+  let eff_akzent_raw = if akzent == auto { _recipe_akzent } else { akzent }
+  let eff_ing_accent = if eff_sw {
     luma(35)
-  } else if akzent != none and akzent != "" {
-    if type(akzent) == color { akzent } else { rgb(str(akzent)) }
   } else {
-    _sm_ing_accent
+    _sm_parse_hex_color(eff_akzent_raw, _sm_ing_accent)
   }
-  let eff_cw_accent = if sw { luma(65) } else { _sm_cw_accent }
-  let eff_timer_accent = if sw { luma(50) } else { _sm_timer_accent }
-  let eff_box_fill = if sw { luma(247) } else { rgb(250, 248, 244) }
-  let eff_layout = if layout != none and layout != "" { layout } else { "randspalte-links" }
+  let eff_cw_accent = if eff_sw { luma(65) } else { _sm_cw_accent }
+  let eff_timer_accent = if eff_sw { luma(50) } else { _sm_timer_accent }
+  let eff_box_fill = if eff_sw { luma(247) } else { rgb(250, 248, 244) }
+  let eff_layout = if layout == auto or layout == none or layout == "" {
+    if _recipe_layout != "" { _recipe_layout } else { "randspalte-links" }
+  } else {
+    layout
+  }
+  let eff_spalte = _parse_ratio_or_len(if spalte == auto { _recipe_spalte } else { spalte }, 34%)
+  let eff_bild_pos = if bild_pos == auto or bild_pos == none or bild_pos == "" {
+    _recipe_bild_pos
+  } else {
+    bild_pos
+  }
+  let eff_zeiten = _sm_as_bool(zeiten, _recipe_zeiten)
+  let eff_geschirr = _sm_as_bool(geschirr, _recipe_geschirr)
+  let eff_tags = _sm_as_bool(tags, _recipe_tags)
+  let eff_hl = _sm_as_bool(hervorhebung, _recipe_hervorhebung)
 
   if r_err != none {
     block(
@@ -1958,7 +2413,7 @@
       }
     }
 
-    let bild_block = if bild != none and bild != "" and bild_pos != "aus" {
+    let bild_block = if bild != none and bild != "" and eff_bild_pos != "aus" {
       let resolved_bild = if bild.starts-with("/") { bild } else { "/" + bild }
       box(clip: true, radius: 4pt, width: 100%, image(resolved_bild, width: 100%))
     } else {
@@ -1988,7 +2443,7 @@
           #if qty != "" [#text(weight: "bold", qty) ]#nm#if opt [ #text(size: 0.85em, fill: luma(110))[(opt.)]]#if nt != "" [ #text(size: 0.85em, style: "italic", fill: luma(95))[, #nt]] \
         ]
       }
-      #if geschirr and r_cws.len() > 0 [
+      #if eff_geschirr and r_cws.len() > 0 [
         #v(0.8em)
         #line(length: 100%, stroke: 0.4pt + luma(215))
         #v(0.5em)
@@ -2024,7 +2479,7 @@
                 #for run in runs {
                   let rk = run.at("kind", default: "text")
                   let rt = run.at("text", default: "")
-                  if hervorhebung {
+                  if eff_hl {
                     if rk == "ingredient" {
                       text(weight: "bold", fill: eff_ing_accent, rt)
                     } else if rk == "cookware" {
@@ -2061,7 +2516,7 @@
         ]
         #let meta_parts = ()
         #if r_servings != none { meta_parts.push("Portionen: " + str(r_servings)) }
-        #if zeiten {
+        #if eff_zeiten {
           if r_prep != "" { meta_parts.push("Vorbereitung: " + r_prep) }
           if r_cook != "" { meta_parts.push("Kochzeit: " + r_cook) }
           if r_total != "" and r_total != r_prep and r_total != r_cook { meta_parts.push("Gesamt: " + r_total) }
@@ -2079,11 +2534,11 @@
             #text(size: 0.85em, fill: luma(55), meta_parts.join("  ·  "))
           ]
         ]
-        #if tags and r_tags.len() > 0 [
+        #if eff_tags and r_tags.len() > 0 [
           #v(0.25em)
           #text(size: 0.78em, fill: luma(105), r_tags.map(t => "#" + t).join("  "))
         ]
-        #if bild_pos == "oben" and bild_block != none [
+        #if eff_bild_pos == "oben" and bild_block != none [
           #v(0.6em)
           #bild_block
         ]
@@ -2093,9 +2548,17 @@
         #ing_box
         #v(0.75em)
         #steps_box
+      ] else if eff_layout == "zweispaltig" [
+        #grid(
+          columns: (1fr, 1fr),
+          column-gutter: 6mm,
+          align: (top + left, top + left),
+          ing_box,
+          steps_box,
+        )
       ] else if eff_layout == "randspalte-rechts" [
         #grid(
-          columns: (1fr, spalte),
+          columns: (1fr, eff_spalte),
           column-gutter: 6mm,
           align: (top + left, top + left),
           steps_box,
@@ -2103,7 +2566,7 @@
         )
       ] else [
         #grid(
-          columns: (spalte, 1fr),
+          columns: (eff_spalte, 1fr),
           column-gutter: if eff_layout == "kompakt" { 4mm } else { 6mm },
           align: (top + left, top + left),
           ing_box,
@@ -2111,11 +2574,120 @@
         )
       ]
 
-      #if bild_pos == "unten" and bild_block != none [
+      #if eff_bild_pos == "unten" and bild_block != none [
         #v(0.7em)
         #bild_block
       ]
     ]
+  }
+}
+
+// Bearbeitbarer Randspalten-Baustein für Prosa-Typst-Rezepte (Spec 027)
+#let rezept-spalten(
+  seite: auto,
+  breite: auto,
+  akzent: auto,
+  sw: auto,
+  zutaten,
+  zubereitung,
+) = context {
+  let eff_sw = _sm_as_bool(sw, _recipe_sw)
+  let eff_akzent_raw = if akzent == auto { _recipe_akzent } else { akzent }
+  let eff_accent = if eff_sw {
+    luma(35)
+  } else {
+    _sm_parse_hex_color(eff_akzent_raw, _sm_ing_accent)
+  }
+  let eff_box_fill = if eff_sw { luma(247) } else { rgb(250, 248, 244) }
+  let eff_breite = _parse_ratio_or_len(if breite == auto { _recipe_spalte } else { breite }, 34%)
+  let eff_seite = if seite == auto or seite == none or seite == "" {
+    if _recipe_layout == "randspalte-rechts" {
+      "rechts"
+    } else if _recipe_layout == "klassisch" {
+      "oben"
+    } else {
+      "links"
+    }
+  } else {
+    lower(str(seite))
+  }
+
+  let ing_box = block(
+    width: 100%,
+    inset: (x: 8pt, y: 7pt),
+    radius: 4pt,
+    fill: eff_box_fill,
+    stroke: (left: 1.8pt + eff_accent),
+    breakable: true,
+    [
+      #set par(first-line-indent: 0pt, justify: false, leading: 0.52em, spacing: 0.42em)
+      #zutaten
+    ],
+  )
+  let steps_box = [
+    #set par(first-line-indent: 0pt, justify: false, leading: 0.58em, spacing: 0.6em)
+    #zubereitung
+  ]
+
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html or eff_seite == "oben" {
+    block(width: 100%, above: 0.6em, below: 1.0em)[
+      #ing_box
+      #v(0.75em)
+      #steps_box
+    ]
+  } else if eff_seite == "rechts" {
+    block(width: 100%, above: 0.6em, below: 1.0em)[
+      #grid(
+        columns: (1fr, eff_breite),
+        column-gutter: 6mm,
+        align: (top + left, top + left),
+        steps_box,
+        ing_box,
+      )
+    ]
+  } else {
+    block(width: 100%, above: 0.6em, below: 1.0em)[
+      #grid(
+        columns: (eff_breite, 1fr),
+        column-gutter: 6mm,
+        align: (top + left, top + left),
+        ing_box,
+        steps_box,
+      )
+    ]
+  }
+}
+
+// Inline-Zutatenmarker für frei bearbeitbare Text-Rezepte -> speist <sm-zutat> (Spec 027)
+#let zutat(name: auto, rezept: auto, hervorheben: false, body) = context {
+  let zname = if name != auto and name != none and str(name).trim() != "" {
+    str(name).trim()
+  } else {
+    _sm_content_to_plain(body).trim()
+  }
+  let rtitle = if rezept != auto and rezept != none and str(rezept).trim() != "" {
+    str(rezept).trim()
+  } else {
+    let prev = query(selector(heading).before(here()))
+    if prev.len() > 0 {
+      _sm_content_to_plain(prev.last().body).trim()
+    } else {
+      "Rezept"
+    }
+  }
+  if zname != "" {
+    [#metadata((zutat: zname, rezept: rtitle)) <sm-zutat>]
+  }
+  if hervorheben and _recipe_hervorhebung {
+    let eff_accent = if _recipe_sw {
+      luma(35)
+    } else {
+      _sm_parse_hex_color(_recipe_akzent, _sm_ing_accent)
+    }
+    text(weight: "bold", fill: eff_accent, body)
+  } else {
+    body
   }
 }
 
@@ -2184,6 +2756,8 @@
   spaltenumbruch: spaltenumbruch,
   "csv-tabelle": csv-tabelle,
   rezept: rezept,
+  "rezept-spalten": rezept-spalten,
+  zutat: zutat,
   tiny: tiny,
   scriptsize: scriptsize,
   footnotesize: footnotesize,

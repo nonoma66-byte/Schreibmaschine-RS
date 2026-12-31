@@ -435,11 +435,12 @@ export function setupRecipeEditorModal({
   btnExportPdf?.addEventListener("click", exportCurrentAsPdf);
   btnInsert?.addEventListener("click", () => {
     if (!activeRelPath) return;
+    const normPath = activeRelPath.replace(/\\/g, "/");
     onInsertRezept?.(
-      activeRelPath.replace(/\\/g, "/"),
+      normPath,
       targetServings || 4,
       collectRecipeFormatOptions(),
-      { isStandalone },
+      { isStandalone, rawSource: textarea.value },
     );
     close();
   });

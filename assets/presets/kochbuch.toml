@@ -37,3 +37,26 @@ header_mode = "section"
 header_rule = true
 page_num_pos = "bottom-outer"
 page_num_first = false
+
+[tables]
+border = "booktabs"
+zebra = "rows"
+header_bg = "#EAE6DC"
+zebra_bg = "#F7F4EE"
+density = "normal"
+stroke_width = ""
+caption_pos = "top"
+full_width = true
+footer_hl = false
+
+[recipes]
+layout = "randspalte-links"
+text_stil = "randspalte-links"
+spalte = "34%"
+akzent = "#b54708"
+sw = false
+bild_pos = "oben"
+zeiten = true
+geschirr = true
+tags = true
+hervorhebung = true

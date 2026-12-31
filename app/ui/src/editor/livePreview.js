@@ -16,6 +16,7 @@ const underlineMark = Decoration.mark({ class: "cm-tp-underline" });
 const strikeMark = Decoration.mark({ class: "cm-tp-strike" });
 const smallcapsMark = Decoration.mark({ class: "cm-tp-smallcaps" });
 const gesperrtMark = Decoration.mark({ class: "cm-tp-gesperrt" });
+const zutatMark = Decoration.mark({ class: "cm-live-zutat" });
 
 const SIZE_WRAPPERS = [
   ["tiny", Decoration.mark({ class: "cm-tp-size-tiny" })],
@@ -261,6 +262,25 @@ function buildDecorations(view) {
         markDecos,
         blocked,
       );
+
+      // Spec 027: Inline-Zutatenmarker #zutat[...] / #zutat(...)[...] ruhig darstellen
+      const zutatRe = /#zutat(?:\([^)\n]*\))?\[([^\[\]\n]+)\]/g;
+      let zm;
+      while ((zm = zutatRe.exec(text)) !== null) {
+        const start = line.from + zm.index;
+        const end = start + zm[0].length;
+        if (blocked.some((b) => start < b.to && end > b.from)) continue;
+        const openLen = zm[0].indexOf("[") + 1;
+        const contentStart = start + openLen;
+        const contentEnd = end - 1;
+        if (contentEnd <= contentStart) continue;
+        const active = selectionTouchesRange(selection, start, end);
+        const markerDeco = active ? syntaxMark : hideMark;
+        markDecos.push({ from: start, to: contentStart, deco: markerDeco });
+        markDecos.push({ from: contentStart, to: contentEnd, deco: zutatMark });
+        markDecos.push({ from: contentEnd, to: end, deco: markerDeco });
+        blocked.push({ from: start, to: end });
+      }
 
       // Relative Schriftgrößen (#tiny[...] .. #Huge[...])
       for (const [name, deco] of SIZE_WRAPPERS) {

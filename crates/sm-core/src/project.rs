@@ -37,8 +37,9 @@ pub struct ProjectLayoutOverrides {
     pub infobox_stil: Option<String>,
     pub infobox_radius: Option<String>,
     pub infobox_sw: Option<bool>,
-    // Spec 022: Kochbuch-Werkstatt 1.1 Defaults
+    // Spec 022 / 027: Kochbuch-Werkstatt Defaults
     pub rezept_layout: Option<String>,
+    pub rezept_text_stil: Option<String>,
     pub rezept_spalte: Option<String>,
     pub rezept_akzent: Option<String>,
     pub rezept_sw: Option<bool>,
@@ -47,6 +48,16 @@ pub struct ProjectLayoutOverrides {
     pub rezept_geschirr: Option<bool>,
     pub rezept_tags: Option<bool>,
     pub rezept_hervorhebung: Option<bool>,
+    // Spec 027: Tabellen-Werkstatt 3.0 Defaults
+    pub table_border: Option<String>,
+    pub table_zebra: Option<String>,
+    pub table_header_bg: Option<String>,
+    pub table_zebra_bg: Option<String>,
+    pub table_density: Option<String>,
+    pub table_stroke_width: Option<String>,
+    pub table_caption_pos: Option<String>,
+    pub table_full_width: Option<bool>,
+    pub table_footer_hl: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

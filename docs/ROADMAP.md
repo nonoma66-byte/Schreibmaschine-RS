@@ -67,7 +67,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | :--- | :--- | :--- |
 | **022** | [`022_theme_studio_alltagshelfer_v1.md`](specs/022_theme_studio_alltagshelfer_v1.md) | **Abgeschlossen (v1.0.0):** Theme-Studio, Ghostwriter, Alltagshelfer, Tabellen-Feinschliff, 3-Reiter-`F1`-Overlay, Packaging & v1.0-Abnahme |
 
-### Post-v1.0 (`023` – `026`)
+### Post-v1.0 (`023` – `027`)
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
@@ -75,6 +75,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **024** | [`024_marginalien_historischer_satz.md`](specs/024_marginalien_historischer_satz.md) | Tufte-Marginalien, Sidenotes, Zeitstrahl, Randglossar & Historischer Satz |
 | **025** | [`025_wissenschaft_fachsatz.md`](specs/025_wissenschaft_fachsatz.md) | 4 optionale Fachsatz-Module (Geisteswiss., MINT/Bio, Kunst/Archäologie, Musik/`abcjs`) |
 | **026** | [`026_3d_typenhebel_plugin.md`](specs/026_3d_typenhebel_plugin.md) | 3D-Mechanik-Plugin (`typenhebel-3d`, Three.js/Sculta, On-Demand 0 % Idle), Sci-Fi-Laser/Gyroskop, Hintergrundbilder & satiniertes Plexiglas |
+| **027** | [`027_tabellen_rezepte_werkstatt.md`](specs/027_tabellen_rezepte_werkstatt.md) | **Abgeschlossen:** Tabellen-Werkstatt 3.0 (PY-Parität, `.docx`/`.odt`/HTML-Import, Projekt-Standards) & Flexible Rezept-Werkstatt (Dialog, bearbeitbarer Text, `#rezept-spalten`, `#zutat`-Register) |
 
 ---
 

@@ -31,6 +31,7 @@ pub mod settings;
 pub mod snapshots;
 pub mod spellcheck;
 pub mod style_check;
+pub mod tables;
 pub mod taxo;
 pub mod theme;
 pub mod thesaurus;
@@ -139,7 +140,7 @@ pub use word_letter::{
 pub use preset::{
     load_all_presets, load_preset, load_presets_from_dir, resolve_preset_template_path,
     EffectiveExportConfig, ExportMeta, ExportOverrides, FootnoteConfig, HeaderConfig, PageConfig,
-    Preset, StructureConfig, TypographyConfig,
+    Preset, RecipeDefaultsConfig, StructureConfig, TableDefaultsConfig, TypographyConfig,
 };
 pub use project::{
     add_book_block, add_project_chapter, create_project, create_project_with_template,
@@ -191,6 +192,12 @@ pub use spellcheck::{
 pub use style_check::{
     analyze_microtypography, analyze_style, load_filler_words, MicrotypoMatch, MicrotypoOptions,
     StyleIssue, StyleOptions,
+};
+pub use tables::{
+    escape_typst_cell_text, extract_docx_tables, extract_odt_tables, extract_office_tables,
+    infer_safe_header_rows, normalize_spans, sanitize_spans_for_header,
+    span_crosses_header_boundary, unescape_typst_cell_text, ImportedTableDto, TableSpanDto,
+    ALIGN_CENTER, ALIGN_DEFAULT, ALIGN_LEFT, ALIGN_RIGHT,
 };
 pub use taxo::{
     build_chapter_context, collect_taxo_vocabulary_terms, delete_taxo_card, find_co_occurrences,

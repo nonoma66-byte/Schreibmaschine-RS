@@ -1013,6 +1013,29 @@ export async function exportSingleRecipePdf({ cookPath, outputPdf, options = {} 
   return invoke("export_single_recipe_pdf_cmd", { cookPath, outputPdf, options });
 }
 
+export async function pickOfficeTableFile() {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    multiple: false,
+    directory: false,
+    title: "Tabelle aus Word oder LibreOffice importieren",
+    filters: [
+      { name: "Word / LibreOffice (*.docx, *.odt)", extensions: ["docx", "odt"] },
+      { name: "Word-Dokument (*.docx)", extensions: ["docx"] },
+      { name: "LibreOffice Writer (*.odt)", extensions: ["odt"] },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function extractOfficeTables(path) {
+  return invoke("extract_office_tables_cmd", { path });
+}
+
+export async function renderRecipeAsProsa(request) {
+  return invoke("render_recipe_as_prosa_cmd", { request });
+}
+
 export async function pickStandaloneCookFile() {
   if (!isTauriRuntime()) return null;
   const selected = await openDialog({

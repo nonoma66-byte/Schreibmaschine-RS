@@ -2386,6 +2386,311 @@ body.is-focus-mode .stats-bar {
   border: 1px solid var(--paper-border);
 }
 
+/* Spec 027: Tabellen-Werkstatt 3.0 */
+.ws-table-bar {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ws-table-dim {
+  gap: 4px;
+}
+
+.ws-table-spin {
+  width: 56px;
+  padding: 3px 6px;
+}
+
+.ws-table-split-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.ws-table-split-btn > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ws-table-split-arrow {
+  padding-left: 5px;
+  padding-right: 5px;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.ws-table-dropdown,
+.ws-table-context-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 185px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--drawer-border);
+  background: var(--drawer-bg, var(--paper-bg));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ws-table-dropdown {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+}
+
+.ws-table-dropdown[hidden],
+.ws-table-context-menu[hidden],
+.ws-table-style-panel[hidden],
+.ws-table-preview-panel[hidden],
+.ws-table-office-picker[hidden] {
+  display: none !important;
+}
+
+.ws-table-dropdown button,
+.ws-table-context-menu button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--drawer-text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ws-table-dropdown button:hover:not(:disabled),
+.ws-table-context-menu button:hover:not(:disabled) {
+  background: var(--drawer-hover);
+  color: var(--paper-accent);
+}
+
+.ws-table-dropdown button:disabled,
+.ws-table-context-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ws-ctx-sep {
+  height: 1px;
+  background: var(--drawer-border);
+  margin: 3px 4px;
+}
+
+.ws-table-col-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--drawer-muted);
+  min-width: 58px;
+}
+
+.ws-table-align-group {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.ws-table-align-btn {
+  padding: 3px 8px;
+  min-width: 32px;
+}
+
+.ws-table-align-btn.is-active {
+  border-color: var(--paper-accent);
+  color: var(--paper-accent);
+  background: color-mix(in srgb, var(--paper-accent) 14%, transparent);
+  font-weight: 600;
+}
+
+.ws-table-width-input {
+  width: 96px;
+  padding: 3px 7px;
+}
+
+.ws-table-options-row {
+  margin-top: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ws-table-style-panel {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--drawer-border);
+  background: color-mix(in srgb, var(--drawer-hover) 55%, transparent);
+}
+
+.ws-table-style-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.ws-table-style-grid .ws-inline-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.ws-table-color-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ws-table-color-wrap > .field-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ws-table-color-picker {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--drawer-border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 28px;
+}
+
+.ws-table-reset-btn {
+  padding: 3px 7px;
+  flex: 0 0 auto;
+}
+
+.ws-table-office-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--paper-accent);
+  background: color-mix(in srgb, var(--paper-accent) 8%, transparent);
+}
+
+.ws-table-preview-panel {
+  margin-top: 6px;
+}
+
+.ws-table-preview {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.4;
+  resize: vertical;
+  min-height: 92px;
+  max-height: 200px;
+}
+
+.ws-table-editor tr.is-header-row .sm-table-cell-input,
+.ws-table-editor tr.is-footer-row .sm-table-cell-input {
+  font-weight: 700;
+}
+
+.ws-table-editor tr.is-header-row th.ws-cell-index,
+.ws-table-editor tr.is-footer-row th.ws-cell-index {
+  color: var(--paper-accent);
+}
+
+.sm-card-badge-override {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--paper-accent);
+  color: var(--paper-accent);
+  background: color-mix(in srgb, var(--paper-accent) 10%, transparent);
+  vertical-align: middle;
+}
+
+/* Spec 027: Flexible Rezept-Werkstatt 2.0 & ruhige #zutat[...]-Darstellung */
+.cm-live-zutat {
+  text-decoration: underline dotted color-mix(in srgb, var(--paper-accent) 42%, transparent);
+  text-underline-offset: 2px;
+}
+
+.ws-ri-seg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ws-ri-seg-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--drawer-muted);
+  min-width: 56px;
+}
+
+.ws-ri-seg-group {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ws-ri-seg-btn.is-active {
+  border-color: var(--paper-accent);
+  color: var(--paper-accent);
+  background: color-mix(in srgb, var(--paper-accent) 14%, transparent);
+  font-weight: 600;
+}
+
+.ws-ri-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.ws-ri-grid .ws-inline-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.ws-ri-preview {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.4;
+  resize: vertical;
+  min-height: 150px;
+  max-height: 280px;
+  margin-top: 6px;
+}
+
+.ws-recipe-pdf-details {
+  margin-top: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--drawer-border);
+  background: color-mix(in srgb, var(--drawer-hover) 35%, transparent);
+}
+
+.ws-recipe-pdf-details > summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--drawer-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ws-recipe-pdf-details[open] > summary {
+  margin-bottom: 6px;
+  color: var(--drawer-text);
+}
+
 /* Spec 010: // @sm Kopf-Pill, Ressourcen-Manager, Snapshots, Projekt-Suche & DIN-5008-Box */
 .cm-sm-header-pill {
   display: inline-flex;

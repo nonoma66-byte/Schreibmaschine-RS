@@ -216,6 +216,7 @@ import { setupPreviewOverlay } from "./ui/previewOverlay.js";
 import { setupProjectSearchModal } from "./ui/projectSearchModal.js";
 import { setupPromptModal } from "./ui/promptModal.js";
 import { setupRecipeEditorModal } from "./ui/recipeEditorModal.js";
+import { setupRecipeInsertModal } from "./ui/recipeInsertModal.js";
 import { setupResourcesModal } from "./ui/resourcesModal.js";
 import { setupRuler } from "./ui/ruler.js";
 import { setupSnapshotsModal } from "./ui/snapshotsModal.js";
@@ -363,6 +364,7 @@ let diffModal = null;
 let letterPane = null;
 let letterProfileModal = null;
 let recipeEditorModal = null;
+let recipeInsertModal = null;
 let dictationDrawer = null;
 let textCoreDrawer = null;
 let externalToolsStatus = { ghostscript: { found: false }, pandoc: { found: false } };
@@ -639,7 +641,11 @@ function resolveRecipeRefPath(rawPath) {
   return clean;
 }
 
-async function handleInsertCookIntoDoc(formatOpts = {}) {
+async function handleInsertCookIntoDoc() {
+  if (recipeInsertModal) {
+    await recipeInsertModal.open({});
+    return;
+  }
   if (!isTauriRuntime()) {
     showToast("Rezepte einfügen erfordert die Desktop-App.", true);
     return;
@@ -647,7 +653,7 @@ async function handleInsertCookIntoDoc(formatOpts = {}) {
   const selected = await pickStandaloneCookFile();
   if (!selected) return;
   const refPath = resolveRecipeRefPath(selected);
-  const snippet = serializeRezept({ path: refPath, portionen: 4, ...formatOpts });
+  const snippet = serializeRezept({ path: refPath, portionen: 4 });
   insertBlockSnippet(snippet);
   showToast(`Rezept eingefügt: ${refPath}`);
 }
@@ -1459,6 +1465,25 @@ function collectLayoutOverridesFromForm() {
     bleed_mm: document.getElementById("opt-bleed-3mm")?.checked ? 3.0 : 0.0,
     crop_marks: Boolean(document.getElementById("opt-crop-marks")?.checked),
     letter: letterMeta,
+    // Spec 027: Projekt-Standards für Tabellen & Rezepte
+    table_border: document.getElementById("opt-tbl-border")?.value || "booktabs",
+    table_zebra: document.getElementById("opt-tbl-zebra")?.value || "none",
+    table_header_bg: document.getElementById("opt-tbl-header-bg")?.value?.trim() || "none",
+    table_zebra_bg: document.getElementById("opt-tbl-zebra-bg")?.value?.trim() || "none",
+    table_density: document.getElementById("opt-tbl-density")?.value || "normal",
+    table_stroke_width: document.getElementById("opt-tbl-stroke-w")?.value?.trim() || "",
+    table_caption_pos: document.getElementById("opt-tbl-caption-pos")?.value || "top",
+    table_full_width: document.getElementById("opt-tbl-full-width")?.checked ?? true,
+    table_footer_hl: Boolean(document.getElementById("opt-tbl-footer-hl")?.checked),
+    rezept_layout: document.getElementById("opt-rez-layout")?.value || "randspalte-links",
+    rezept_text_stil: document.getElementById("opt-rez-text-stil")?.value || "randspalte-links",
+    rezept_spalte: document.getElementById("opt-rez-spalte")?.value?.trim() || "34%",
+    rezept_akzent: document.getElementById("opt-rez-akzent")?.value?.trim() || "",
+    rezept_sw: Boolean(document.getElementById("opt-rez-sw")?.checked),
+    rezept_zeiten: document.getElementById("opt-rez-zeiten")?.checked ?? true,
+    rezept_geschirr: document.getElementById("opt-rez-geschirr")?.checked ?? true,
+    rezept_tags: document.getElementById("opt-rez-tags")?.checked ?? true,
+    rezept_hervorhebung: document.getElementById("opt-rez-hl")?.checked ?? true,
   };
 }
 
@@ -1494,6 +1519,44 @@ function applyProjectOverridesToForm(ov) {
   if (ov.chapter_start) setVal("opt-chapter-start", ov.chapter_start);
   if (ov.columns === 1 || ov.columns === 2) setVal("opt-columns", String(ov.columns));
   if (ov.column_gutter) setVal("opt-column-gutter", ov.column_gutter);
+  // Spec 027: Tabellen- & Rezept-Standards aus projekt.toml laden
+  const syncHexPicker = (pickerId, hex) => {
+    const pk = document.getElementById(pickerId);
+    if (pk && typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex.trim())) {
+      pk.value = hex.trim();
+    }
+  };
+  if (ov.table_border) setVal("opt-tbl-border", ov.table_border === "grid" ? "gitter" : ov.table_border);
+  if (ov.table_zebra) setVal("opt-tbl-zebra", ov.table_zebra);
+  if (ov.table_density) setVal("opt-tbl-density", ov.table_density);
+  if (typeof ov.table_stroke_width === "string") {
+    const swEl = document.getElementById("opt-tbl-stroke-w");
+    if (swEl) swEl.value = ov.table_stroke_width;
+  }
+  if (typeof ov.table_header_bg === "string") {
+    setVal("opt-tbl-header-bg", ov.table_header_bg);
+    syncHexPicker("opt-tbl-header-bg-picker", ov.table_header_bg);
+  }
+  if (typeof ov.table_zebra_bg === "string") {
+    setVal("opt-tbl-zebra-bg", ov.table_zebra_bg);
+    syncHexPicker("opt-tbl-zebra-bg-picker", ov.table_zebra_bg);
+  }
+  if (ov.table_caption_pos) setVal("opt-tbl-caption-pos", ov.table_caption_pos);
+  setCheck("opt-tbl-full-width", ov.table_full_width);
+  setCheck("opt-tbl-footer-hl", ov.table_footer_hl);
+  if (ov.rezept_layout) setVal("opt-rez-layout", ov.rezept_layout);
+  if (ov.rezept_text_stil) setVal("opt-rez-text-stil", ov.rezept_text_stil);
+  if (ov.rezept_spalte) setVal("opt-rez-spalte", ov.rezept_spalte);
+  if (typeof ov.rezept_akzent === "string") {
+    const akEl = document.getElementById("opt-rez-akzent");
+    if (akEl) akEl.value = ov.rezept_akzent;
+    syncHexPicker("opt-rez-akzent-picker", ov.rezept_akzent);
+  }
+  setCheck("opt-rez-sw", ov.rezept_sw);
+  setCheck("opt-rez-zeiten", ov.rezept_zeiten);
+  setCheck("opt-rez-geschirr", ov.rezept_geschirr);
+  setCheck("opt-rez-tags", ov.rezept_tags);
+  setCheck("opt-rez-hl", ov.rezept_hervorhebung);
   updateLayoutFormVisibility(getSelectedPreset());
 }
 
@@ -1594,6 +1657,44 @@ function applyPresetDefaultsToForm(preset) {
     const fnInd = document.getElementById("opt-fn-indent");
     if (fnInd && preset.footnotes.hanging_indent) fnInd.value = preset.footnotes.hanging_indent;
   }
+  // Spec 027: Tabellen- & Rezept-Standards aus Preset übernehmen
+  const setOptVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  const setOptChk = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.checked = Boolean(val);
+  };
+  const syncPk = (pickerId, hex) => {
+    const pk = document.getElementById(pickerId);
+    if (pk && typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex.trim())) {
+      pk.value = hex.trim();
+    }
+  };
+  const tbl = preset.tables || {};
+  setOptVal("opt-tbl-border", tbl.border === "grid" ? "gitter" : (tbl.border || "booktabs"));
+  setOptVal("opt-tbl-zebra", tbl.zebra || "none");
+  setOptVal("opt-tbl-density", tbl.density || "normal");
+  setOptVal("opt-tbl-stroke-w", tbl.stroke_width || "");
+  setOptVal("opt-tbl-header-bg", tbl.header_bg || "#EAE6DC");
+  syncPk("opt-tbl-header-bg-picker", tbl.header_bg || "#EAE6DC");
+  setOptVal("opt-tbl-zebra-bg", tbl.zebra_bg || "#F5F3EE");
+  syncPk("opt-tbl-zebra-bg-picker", tbl.zebra_bg || "#F5F3EE");
+  setOptVal("opt-tbl-caption-pos", tbl.caption_pos || "top");
+  setOptChk("opt-tbl-full-width", tbl.full_width !== false);
+  setOptChk("opt-tbl-footer-hl", Boolean(tbl.footer_hl));
+  const rez = preset.recipes || {};
+  setOptVal("opt-rez-layout", rez.layout || "randspalte-links");
+  setOptVal("opt-rez-text-stil", rez.text_stil || "randspalte-links");
+  setOptVal("opt-rez-spalte", rez.spalte || "34%");
+  setOptVal("opt-rez-akzent", rez.akzent || "");
+  syncPk("opt-rez-akzent-picker", rez.akzent || "#b54708");
+  setOptChk("opt-rez-sw", Boolean(rez.sw));
+  setOptChk("opt-rez-zeiten", rez.zeiten !== false);
+  setOptChk("opt-rez-geschirr", rez.geschirr !== false);
+  setOptChk("opt-rez-tags", rez.tags !== false);
+  setOptChk("opt-rez-hl", rez.hervorhebung !== false);
   updateLayoutFormVisibility(preset);
 }
 
@@ -2509,6 +2610,24 @@ async function handlePersistLayoutSettings() {
           chapter_start: ov.chapter_start || undefined,
           columns: ov.columns === 1 || ov.columns === 2 ? ov.columns : undefined,
           column_gutter: ov.column_gutter || undefined,
+          table_border: ov.table_border,
+          table_zebra: ov.table_zebra,
+          table_header_bg: ov.table_header_bg,
+          table_zebra_bg: ov.table_zebra_bg,
+          table_density: ov.table_density,
+          table_stroke_width: ov.table_stroke_width,
+          table_caption_pos: ov.table_caption_pos,
+          table_full_width: ov.table_full_width,
+          table_footer_hl: ov.table_footer_hl,
+          rezept_layout: ov.rezept_layout,
+          rezept_text_stil: ov.rezept_text_stil,
+          rezept_spalte: ov.rezept_spalte,
+          rezept_akzent: ov.rezept_akzent,
+          rezept_sw: ov.rezept_sw,
+          rezept_zeiten: ov.rezept_zeiten,
+          rezept_geschirr: ov.rezept_geschirr,
+          rezept_tags: ov.rezept_tags,
+          rezept_hervorhebung: ov.rezept_hervorhebung,
         },
       };
       const footnotes = {
@@ -2531,7 +2650,7 @@ async function handlePersistLayoutSettings() {
       syncCslSelectValue(document.getElementById("project-csl-select"), bibliography.csl);
       sourcesDrawer?.refresh();
       updateProjectFootnoteOffset();
-      showToast("Layout-, Fußnoten- & Literatur-Einstellungen in projekt.toml gespeichert.");
+      showToast("Layout-, Tabellen-, Rezept-, Fußnoten- & Literatur-Standards in projekt.toml gespeichert.");
     } catch (err) {
       showToast(`Speichern fehlgeschlagen: ${err}`, true);
     }
@@ -3074,6 +3193,7 @@ function registerCoreCommands() {
   pluginHost.registerCoreCommand({ id: "core.openQuotes", title: "Lektorat: Zitate & Belege", run: () => lektoratDrawer?.openTab("quotes") });
   pluginHost.registerCoreCommand({ id: "core.openDiagramWorkshop", title: "Diagramm-Werkstatt öffnen…", run: () => diagramModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openTableWorkshop", title: "Tabellen-Werkstatt öffnen…", run: () => tableModal?.open({}) });
+  pluginHost.registerCoreCommand({ id: "core.openRecipeInsertModal", title: "Rezept einfügen / gestalten…", run: () => recipeInsertModal?.open({}) });
   pluginHost.registerCoreCommand({ id: "core.openFormulaWorkshop", title: "Formel-Werkstatt öffnen", run: () => workshopsDrawer?.openFormulaEditor(null, null) });
   pluginHost.registerCoreCommand({ id: "core.insertImage", title: "Bild einfügen…", shortcut: "Mod-Alt-B", run: handleInsertImage });
   pluginHost.registerCoreCommand({ id: "core.insertImageRow", title: "Bild-Reihe einfügen…", run: handleInsertImageRow });
@@ -3469,6 +3589,7 @@ async function init() {
       insertBlockSnippet(`#infobox(${opts.join(", ")})[\n  \n]`);
     },
     insertCookIntoDoc: handleInsertCookIntoDoc,
+    insertEmptyRecipe: () => recipeInsertModal?.open({ source: "empty", mode: "prosa" }),
     openStandaloneCook: () => handleOpenStandaloneCook(),
     newCookRecipe: handleNewCookRecipe,
     blindtextStore,
@@ -3551,6 +3672,36 @@ async function init() {
   letterPane.refreshProfiles();
   letterPane.refreshWordTemplates();
 
+  // Spec 027: Flexibler Rezept-Einfüge- & Gestaltungsdialog
+  recipeInsertModal = setupRecipeInsertModal({
+    getProjectDir: () => state.project?.root_dir || null,
+    getProjectDefaults: () => ({
+      ...(state.project?.layout?.overrides || {}),
+      ...collectLayoutOverridesFromForm(),
+    }),
+    resolveRecipeRefPath,
+    onInsertSnippet: (snippet) => insertBlockSnippet(snippet),
+    notify: showToast,
+  });
+
+  // Bidirektionale Farb-Picker-Synchronisation für Tabellen- & Rezept-Standards (Spec 027)
+  for (const [textId, pickerId] of [
+    ["opt-tbl-header-bg", "opt-tbl-header-bg-picker"],
+    ["opt-tbl-zebra-bg", "opt-tbl-zebra-bg-picker"],
+    ["opt-rez-akzent", "opt-rez-akzent-picker"],
+  ]) {
+    const txtEl = document.getElementById(textId);
+    const pkEl = document.getElementById(pickerId);
+    txtEl?.addEventListener("input", () => {
+      if (pkEl && /^#[0-9a-fA-F]{6}$/.test(txtEl.value.trim())) {
+        pkEl.value = txtEl.value.trim();
+      }
+    });
+    pkEl?.addEventListener("input", () => {
+      if (txtEl) txtEl.value = pkEl.value.toUpperCase();
+    });
+  }
+
   // Spec 019: Cooklang-Rezepteditor (.cook)
   recipeEditorModal = setupRecipeEditorModal({
     getProjectDir: () => state.project?.root_dir || null,
@@ -3558,9 +3709,19 @@ async function init() {
       refreshProjectRecipes();
       refreshInteractiveCards(editorView);
     },
-    onInsertRezept: (rawPath, servings, formatOpts = {}) => {
+    onInsertRezept: (rawPath, servings, _formatOpts = {}, meta = {}) => {
+      if (recipeInsertModal) {
+        recipeInsertModal.open({
+          source: meta?.isStandalone ? "file" : "project",
+          relPath: meta?.isStandalone ? "" : rawPath,
+          absPath: meta?.isStandalone ? rawPath : "",
+          rawSource: typeof meta?.rawSource === "string" ? meta.rawSource : null,
+          servings: servings || 4,
+        });
+        return;
+      }
       const refPath = resolveRecipeRefPath(rawPath);
-      const snippet = serializeRezept({ path: refPath, portionen: servings || 4, ...formatOpts });
+      const snippet = serializeRezept({ path: refPath, portionen: servings || 4 });
       insertBlockSnippet(snippet);
       showToast(`Rezept eingefügt: ${refPath}`);
     },
@@ -4115,7 +4276,7 @@ async function init() {
           themeStudioModal.save();
           return;
         }
-        if (recipeEditorModal?.isOpen()) return;
+        if (recipeEditorModal?.isOpen() || recipeInsertModal?.isOpen()) return;
         if (tableModal?.isOpen()) {
           event.preventDefault();
           event.stopPropagation();
