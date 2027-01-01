@@ -4508,6 +4508,7 @@ async function init() {
       getDir: getActiveProjectDir,
       listDataFiles: (dir) => (isTauriRuntime() ? listProjectDataFiles(dir) : Promise.resolve([])),
       readCsv: (dir, relPath) => (isTauriRuntime() ? readCsvFull(dir, relPath) : Promise.resolve(null)),
+      listTaxoCards: (dir) => (isTauriRuntime() ? taxoList(dir) : Promise.resolve([])),
     },
     notify: showToast,
     configStore: {

@@ -172,6 +172,11 @@ export function createPluginHost({
           if (!dir || !relPath || typeof projectApi?.readCsv !== "function") return Promise.resolve(null);
           return projectApi.readCsv(dir, relPath);
         },
+        listTaxoCards: () => {
+          const dir = projectApi?.getDir?.();
+          if (!dir || typeof projectApi?.listTaxoCards !== "function") return Promise.resolve([]);
+          return projectApi.listTaxoCards(dir);
+        },
       },
       mechanics: {
         registerRenderer(id, fn) {

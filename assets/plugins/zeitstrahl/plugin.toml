@@ -1,0 +1,7 @@
+id = "zeitstrahl"
+name = "Zeitstrahl- & Synchronopse-Werkstatt"
+version = "1.0.0"
+description = "Deterministische Zeitstrahl- und 2-Spur-Synchronopse-Werkstatt (Blood-WASM auf svg_kern) mit echten Buchdruck-Schraffuren und TaxoLang-Brücke."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

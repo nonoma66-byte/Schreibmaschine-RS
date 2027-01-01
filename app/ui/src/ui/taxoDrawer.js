@@ -39,6 +39,7 @@ export function setupTaxoDrawer({
   const btnNew = document.getElementById("taxo-btn-new");
   const btnImport = document.getElementById("taxo-btn-import");
   const btnYaml = document.getElementById("taxo-btn-yaml");
+  const btnTimeline = document.getElementById("taxo-btn-timeline");
   const btnProfile = document.getElementById("taxo-sel-profile");
 
   let drawerMode = "taxo"; // "taxo" | "notes"
@@ -372,6 +373,12 @@ export function setupTaxoDrawer({
   viewCatBtn?.addEventListener("click", () => setViewMode("cat"));
   viewChronoBtn?.addEventListener("click", () => setViewMode("chrono"));
   searchInp?.addEventListener("input", renderList);
+
+  btnTimeline?.addEventListener("click", () => {
+    window.dispatchEvent(
+      new CustomEvent("sm:open-zeitstrahl-workshop", { detail: { fromTaxo: true } }),
+    );
+  });
 
   btnNew?.addEventListener("click", () => {
     if (!getProjectDir?.()) {
