@@ -97,6 +97,10 @@ impl From<&DiscoveredSetzkasten> for SetzkastenSummaryDto {
 pub struct ResolvedSetzkastenPayload {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub color_mode: String,
+    #[serde(default)]
+    pub initial_style: String,
     pub primary: String,
     pub accent: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -120,8 +124,12 @@ pub struct ResolvedSetzkastenPayload {
 #[serde(default)]
 pub struct SetzkastenConfig {
     pub paket: String,
+    #[serde(default)]
+    pub color_mode: String,
     pub primary_color: String,
     pub accent_color: String,
+    #[serde(default)]
+    pub initial_style: String,
     pub chapter_head: bool,
     pub framed_page_numbers: bool,
     pub mirror_corners: bool,
@@ -346,23 +354,44 @@ pub fn resolve_setzkasten_runtime(
         ),
     };
 
-    let primary = if pure_black {
-        "#000000".to_string()
-    } else if !cfg.primary_color.trim().is_empty() {
+    let mode = match cfg.color_mode.trim().to_ascii_lowercase().as_str() {
+        "buchdruck-sw" => "buchdruck-sw".to_string(),
+        "zweifarb" => "zweifarb".to_string(),
+        "frei" => "frei".to_string(),
+        _ if pure_black => "buchdruck-sw".to_string(),
+        _ => "frei".to_string(),
+    };
+    let initial_style = if !cfg.initial_style.trim().is_empty() {
+        cfg.initial_style.trim().to_ascii_lowercase()
+    } else {
+        "klassisch".to_string()
+    };
+
+    let raw_primary = if !cfg.primary_color.trim().is_empty() {
         cfg.primary_color.trim().to_string()
     } else {
         default_primary
     };
-    let accent = if !cfg.accent_color.trim().is_empty() {
+    let raw_accent = if !cfg.accent_color.trim().is_empty() {
         cfg.accent_color.trim().to_string()
     } else {
         default_accent
+    };
+
+    let (primary, accent) = if mode == "buchdruck-sw" || pure_black {
+        ("#000000".to_string(), "#000000".to_string())
+    } else if mode == "zweifarb" {
+        ("#000000".to_string(), raw_accent)
+    } else {
+        (raw_primary, raw_accent)
     };
 
     let payload = if let Some(ref p) = pkg {
         ResolvedSetzkastenPayload {
             id,
             name,
+            color_mode: mode,
+            initial_style,
             primary,
             accent,
             scene_break: load_element_value(&p.dir, &p.manifest.elements.scene_break),
@@ -377,6 +406,8 @@ pub fn resolve_setzkasten_runtime(
         ResolvedSetzkastenPayload {
             id,
             name,
+            color_mode: mode,
+            initial_style,
             primary,
             accent,
             vignettes,
@@ -385,4 +416,53 @@ pub fn resolve_setzkasten_runtime(
     };
 
     Ok(Some(payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_mode_buchdruck_sw_forces_pure_black() {
+        let dir = std::env::temp_dir().join(format!(
+            "sm_sk_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let proj = dir.join("proj");
+        let vec_dir = proj.join(VECTORS_SUBDIR);
+        fs::create_dir_all(&vec_dir).unwrap();
+        fs::write(
+            vec_dir.join("testvig.svg"),
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="{{accent}}"/></svg>"##,
+        )
+        .unwrap();
+
+        let resolver = ResourceResolver::new(Some(proj.clone()), dir.clone(), dir.clone());
+        let mut cfg = SetzkastenConfig {
+            color_mode: "buchdruck-sw".to_string(),
+            primary_color: "#224466".to_string(),
+            accent_color: "#9e1b1b".to_string(),
+            initial_style: "negativ".to_string(),
+            ..Default::default()
+        };
+        let sw = resolve_setzkasten_runtime(&resolver, Some(&proj), &cfg, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(sw.color_mode, "buchdruck-sw");
+        assert_eq!(sw.primary, "#000000");
+        assert_eq!(sw.accent, "#000000");
+        assert_eq!(sw.initial_style, "negativ");
+
+        cfg.color_mode = "zweifarb".to_string();
+        let two = resolve_setzkasten_runtime(&resolver, Some(&proj), &cfg, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(two.primary, "#000000");
+        assert_eq!(two.accent, "#9e1b1b");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

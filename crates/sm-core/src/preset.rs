@@ -328,8 +328,10 @@ pub struct ExportOverrides {
     pub rezept_hervorhebung: Option<bool>,
     // Spec 023: Setzkasten-Stilpakete & Optionen
     pub setzkasten_paket: Option<String>,
+    pub setzkasten_color_mode: Option<String>,
     pub setzkasten_primary: Option<String>,
     pub setzkasten_accent: Option<String>,
+    pub setzkasten_initial_style: Option<String>,
     pub setzkasten_chapter_head: Option<bool>,
     pub setzkasten_framed_page_numbers: Option<bool>,
     pub setzkasten_mirror_corners: Option<bool>,
@@ -748,6 +750,18 @@ impl Preset {
                 setzkasten.paket = String::new();
             } else if crate::settings::validate_id(trimmed).is_ok() {
                 setzkasten.paket = trimmed.to_string();
+            }
+        }
+        if let Some(ref cm) = overrides.setzkasten_color_mode {
+            let trimmed = cm.trim().to_ascii_lowercase();
+            if matches!(trimmed.as_str(), "buchdruck-sw" | "zweifarb" | "frei") {
+                setzkasten.color_mode = trimmed;
+            }
+        }
+        if let Some(ref ist) = overrides.setzkasten_initial_style {
+            let trimmed = ist.trim().to_ascii_lowercase();
+            if !trimmed.is_empty() {
+                setzkasten.initial_style = trimmed;
             }
         }
         if let Some(ref pc) = overrides.setzkasten_primary {

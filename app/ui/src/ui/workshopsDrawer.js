@@ -1,5 +1,6 @@
 import { parseDelimitedText } from "../editor/prosaBlocks.js";
 import { importedTableToModalData, parseHtmlTable } from "../editor/tableHtmlImport.js";
+import { loadWasmModule } from "../wasmLoader.js";
 import { repeatBlindtext } from "./blindtext.js";
 
 const DIAGRAM_TEMPLATES = {
@@ -434,6 +435,69 @@ export function setupWorkshopsDrawer({
   document.getElementById("ws-btn-insert-zierkasten")?.addEventListener("click", () => insertSetzkastenSnippet?.("zierkasten"));
   document.getElementById("ws-btn-insert-vignette")?.addEventListener("click", () => insertSetzkastenSnippet?.("vignette"));
   document.getElementById("ws-btn-open-sk-layout")?.addEventListener("click", () => openSetzkastenSettings?.());
+
+  // Spec 030: Prozeduraler Zierrat (zierrat.wasm) Live-Vorschau im Setzkasten
+  const zrKindEl = document.getElementById("ws-zr-kind");
+  const zrStyleEl = document.getElementById("ws-zr-style");
+  const zrLetterEl = document.getElementById("ws-zr-letter");
+  const zrLinesEl = document.getElementById("ws-zr-lines");
+  const zrSeedEl = document.getElementById("ws-zr-seed");
+  const zrModeEl = document.getElementById("ws-zr-colormode");
+  const zrAccentEl = document.getElementById("ws-zr-accent");
+  const zrPreviewEl = document.getElementById("ws-zr-preview");
+  let zrWasmPromise = null;
+
+  async function renderZierratPreview() {
+    if (!zrPreviewEl || !zrKindEl) return;
+    try {
+      if (!zrWasmPromise) {
+        zrWasmPromise = loadWasmModule({ pluginId: "zierrat", file: "zierrat.wasm" }).catch((err) => {
+          zrWasmPromise = null;
+          throw err;
+        });
+      }
+      const handle = await zrWasmPromise;
+      const kind = zrKindEl.value || "initial_plate";
+      const lines = parseInt(zrLinesEl?.value || "3", 10) || 3;
+      const szMm = lines === 2 ? 12 : lines === 4 ? 22 : 17;
+      const resp = handle.callJson("render_ornament", {
+        kind,
+        style: zrStyleEl?.value || "rahmen",
+        width_mm: kind === "frame" ? 80 : kind === "divider" ? 90 : szMm,
+        height_mm: kind === "frame" ? 28 : kind === "divider" ? 6 : szMm,
+        seed: parseInt(zrSeedEl?.value || "42", 10) || 42,
+        color_mode: zrModeEl?.value || "buchdruck-sw",
+        primary: "currentColor",
+        accent: zrAccentEl?.value || "#9e1b1b",
+        letter: kind === "initial_plate" ? zrLetterEl?.value || "E" : "",
+      });
+      if (resp?.ok && resp.svg) {
+        zrPreviewEl.innerHTML = resp.svg;
+      } else {
+        zrPreviewEl.textContent = resp?.error || "Vorschau nicht verfügbar.";
+      }
+    } catch {
+      zrPreviewEl.innerHTML = '<span class="field-hint">zierrat.wasm wird geladen / nicht aktiv.</span>';
+    }
+  }
+
+  [zrKindEl, zrStyleEl, zrLinesEl, zrModeEl].forEach((el) => el?.addEventListener("change", renderZierratPreview));
+  [zrLetterEl, zrSeedEl, zrAccentEl].forEach((el) => el?.addEventListener("input", renderZierratPreview));
+  document.getElementById("ws-tab-setzkasten")?.addEventListener("click", renderZierratPreview);
+  document.getElementById("ws-btn-insert-zierrat")?.addEventListener("click", () => {
+    const kind = zrKindEl?.value || "initial_plate";
+    const stil = zrStyleEl?.value || "rahmen";
+    const seed = parseInt(zrSeedEl?.value || "42", 10) || 42;
+    const lines = parseInt(zrLinesEl?.value || "3", 10) || 3;
+    const letter = (zrLetterEl?.value || "E").trim() || "E";
+    if (kind === "initial_plate") {
+      insertSetzkastenSnippet?.(`#initiale(stil: "${stil}", zeilen: ${lines}, seed: ${seed})[${letter}]`);
+    } else if (kind === "frame") {
+      insertSetzkastenSnippet?.(`#zierkasten(stil: "${stil}", hoehe: 5cm, seed: ${seed})[\n  Motto oder Zitat\n]`);
+    } else {
+      insertSetzkastenSnippet?.(`#szene`);
+    }
+  });
 
   const skStatusEl = document.getElementById("ws-sk-status");
   const skVignettesEl = document.getElementById("ws-sk-vignettes");

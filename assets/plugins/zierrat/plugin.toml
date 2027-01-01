@@ -1,0 +1,7 @@
+id = "zierrat"
+name = "Prozeduraler Zierrat & Schmuckinitialen"
+version = "1.0.0"
+description = "Erzeugt prozedurale Buchdruck-Rahmen (Schwellzug, Handdruck, Mäander, Flechtband, Guilloche) und 2-Schichten-Schmuckinitialen (Blood-WASM auf svg_kern)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

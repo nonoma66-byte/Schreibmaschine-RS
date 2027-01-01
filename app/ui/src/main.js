@@ -3875,6 +3875,8 @@ async function init() {
       else if (kind === "brief") insertBlockSnippet("#brief[\n  Lieber Freund,\n  \n]");
       else if (kind === "zierkasten") insertBlockSnippet("#zierkasten[\n  Motto oder Zitat\n]");
       else if (kind === "vignette") insertAtCursor(editorView, '#vignette("name")');
+      else if (typeof kind === "string" && kind.startsWith("#zierkasten")) insertBlockSnippet(kind);
+      else if (typeof kind === "string" && kind.startsWith("#")) insertAtCursor(editorView, kind);
     },
     insertVignetteName: (name) => insertAtCursor(editorView, `#vignette("${name}")`),
     openSetzkastenSettings: () => {

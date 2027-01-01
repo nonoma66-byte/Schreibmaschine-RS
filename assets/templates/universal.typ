@@ -241,25 +241,38 @@
 #let _recipe_hervorhebung = _recipes.at("hervorhebung", default: true)
 
 // --- 3d. Setzkasten-Hilfsfunktionen & Farb-Injektion (Spec 023) ---
-#let _sk_primary_hex = if use_pure_black {
+#let _sk_color_mode = lower(str(_sk.at("color_mode", default: if _sk_res != none { _sk_res.at("color_mode", default: "") } else { "" })))
+#let _sk_initial_style = lower(str(_sk.at("initial_style", default: if _sk_res != none { _sk_res.at("initial_style", default: "klassisch") } else { "klassisch" })))
+#let _sk_is_bw = _sk_color_mode == "buchdruck-sw" or use_pure_black
+#let _sk_primary_hex = if _sk_is_bw or _sk_color_mode == "zweifarb" {
   "#000000"
 } else if _sk_res != none and str(_sk_res.at("primary", default: "")).trim() != "" {
   str(_sk_res.at("primary")).trim()
 } else {
   "#2b2b2b"
 }
-#let _sk_accent_hex = if _sk_res != none and str(_sk_res.at("accent", default: "")).trim() != "" {
+#let _sk_accent_hex = if _sk_is_bw {
+  "#000000"
+} else if _sk_res != none and str(_sk_res.at("accent", default: "")).trim() != "" {
   str(_sk_res.at("accent")).trim()
 } else {
   "#8b2626"
 }
-#let _sk_primary_col = _sm_parse_hex_color(_sk_primary_hex, luma(35))
-#let _sk_accent_col = _sm_parse_hex_color(_sk_accent_hex, rgb("#8b2626"))
+#let _sk_primary_col = if _sk_is_bw { cmyk(0%, 0%, 0%, 100%) } else { _sm_parse_hex_color(_sk_primary_hex, luma(35)) }
+#let _sk_accent_col = if _sk_is_bw { cmyk(0%, 0%, 0%, 100%) } else { _sm_parse_hex_color(_sk_accent_hex, rgb("#8b2626")) }
 
-#let _sm_sk_svg_bytes(raw_svg, is_html) = {
-  let out = str(raw_svg).replace("{{primary}}", _sk_primary_hex).replace("{{accent}}", _sk_accent_hex)
+#let _sm_sk_svg_bytes(raw_svg, is_html, accent_override: none) = {
+  let eff_prim = if is_html and _sk_is_bw { "currentColor" } else { _sk_primary_hex }
+  let eff_acc = if accent_override != none and not _sk_is_bw {
+    str(accent_override)
+  } else if is_html and _sk_is_bw {
+    "currentColor"
+  } else {
+    _sk_accent_hex
+  }
+  let out = str(raw_svg).replace("{{primary}}", eff_prim).replace("{{accent}}", eff_acc)
   if not is_html {
-    out = out.replace("currentColor", _sk_primary_hex)
+    out = out.replace("currentColor", eff_prim)
   }
   bytes(out)
 }
@@ -2861,26 +2874,48 @@
   }))
 }
 
-#let initiale(zeilen: 3, rahmen: auto, body) = context {
+#let _sm_resolve_sk_col(farbe) = {
+  if farbe == auto or farbe == none {
+    _sk_accent_col
+  } else if str(farbe) == "primär" or str(farbe) == "primary" {
+    _sk_primary_col
+  } else if str(farbe) == "akzent" or str(farbe) == "accent" {
+    _sk_accent_col
+  } else if _sk_is_bw {
+    cmyk(0%, 0%, 0%, 100%)
+  } else {
+    _sm_parse_hex_color(str(farbe), _sk_accent_col)
+  }
+}
+
+#let initiale(zeilen: 3, rahmen: auto, stil: auto, farbe: auto, seed: 42, plate: none, body) = context {
   let is_html = if "target" in std { target() == "html" } else { false }
   let lines = calc.max(2, calc.min(4, int(zeilen)))
+  let eff_stil = if stil != auto and stil != none { lower(str(stil)) } else { _sk_initial_style }
   let frame_svg = _sm_sk_elem("dropcap_frame")
-  let use_frame = not is_html and rahmen != false and frame_svg != none
-  let box_size = if lines == 2 { 2.0em } else if lines == 4 { 3.3em } else { 2.65em }
-  let cap_size = if lines == 2 { 1.75em } else if lines == 4 { 2.85em } else { 2.25em }
+  let has_plate = not is_html and plate != none
+  let use_frame = not is_html and not has_plate and rahmen != false and frame_svg != none
+  let box_size = if lines == 2 { 2.05em } else if lines == 4 { 3.35em } else { 2.7em }
+  let body_txt = if type(body) == str { body } else { "" }
+  let is_syllable = body_txt.clusters().len() >= 2
+  let base_cap = if lines == 2 { 1.75em } else if lines == 4 { 2.85em } else { 2.25em }
+  let cap_size = if is_syllable { base_cap * 0.62 } else { base_cap }
+  let txt_col = if eff_stil == "negativ" and has_plate { white } else { _sm_resolve_sk_col(farbe) }
   if is_html {
-    text(weight: "bold", size: cap_size, fill: _sk_accent_col, body)
+    text(weight: "bold", size: cap_size, fill: if _sk_is_bw { black } else { _sm_resolve_sk_col(farbe) }, body)
   } else {
     box(
       baseline: if lines == 2 { 22% } else if lines == 4 { 42% } else { 32% },
-      width: if use_frame { box_size } else { auto },
-      height: if use_frame { box_size } else { auto },
-      inset: if use_frame { 0pt } else { (right: 0.14em) },
+      width: if has_plate or use_frame { box_size } else { auto },
+      height: if has_plate or use_frame { box_size } else { auto },
+      inset: if has_plate or use_frame { 0pt } else { (right: 0.14em) },
       [
-        #if use_frame [
+        #if has_plate [
+          #place(center + horizon, image(str(plate), width: box_size, height: box_size))
+        ] else if use_frame [
           #place(center + horizon, image(_sm_sk_svg_bytes(frame_svg, false), width: box_size, height: box_size))
         ]
-        #align(center + horizon, text(font: eff_heading_fonts, weight: "bold", size: cap_size, fill: _sk_accent_col, body))
+        #align(center + horizon, text(font: eff_heading_fonts, weight: "bold", size: cap_size, fill: txt_col, body))
       ],
     )
   }
@@ -2912,18 +2947,29 @@
   )
 }
 
-#let zierkasten(titel: none, body) = context {
+#let zierkasten(titel: none, stil: auto, seed: 42, farbe: auto, hoehe: auto, frame: none, corner: none, body) = context {
   let is_html = if "target" in std { target() == "html" } else { false }
-  let corner_svg = if not is_html { _sm_sk_elem("corner") } else { none }
+  let has_full_frame = not is_html and frame != none
+  let corner_svg = if not is_html and not has_full_frame { _sm_sk_elem("corner") } else { none }
+  let has_proc_corner = not is_html and not has_full_frame and corner != none
+  let stroke_col = if farbe != auto and farbe != none { _sm_resolve_sk_col(farbe) } else { _sk_primary_col }
   block(
     width: 100%,
+    height: if hoehe != auto { hoehe } else { auto },
     inset: (x: 1.5em, y: 1.1em),
     above: 1.1em,
     below: 1.1em,
-    stroke: if corner_svg != none { none } else { 0.6pt + _sk_primary_col },
+    stroke: if has_full_frame or has_proc_corner or corner_svg != none { none } else { 0.6pt + stroke_col },
     breakable: false,
     [
-      #if corner_svg != none [
+      #if has_full_frame [
+        #place(top + left, dx: -1.5em, dy: -1.1em, image(str(frame), width: 100% + 3em, height: 100% + 2.2em))
+      ] else if has_proc_corner [
+        #place(top + left, dx: -1.1em, dy: -0.75em, image(str(corner), height: 16pt))
+        #place(top + right, dx: 1.1em, dy: -0.75em, scale(x: -100%, origin: center, image(str(corner), height: 16pt)))
+        #place(bottom + left, dx: -1.1em, dy: 0.75em, scale(y: -100%, origin: center, image(str(corner), height: 16pt)))
+        #place(bottom + right, dx: 1.1em, dy: 0.75em, scale(x: -100%, y: -100%, origin: center, image(str(corner), height: 16pt)))
+      ] else if corner_svg != none [
         #place(top + left, dx: -1.1em, dy: -0.75em, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt))
         #place(top + right, dx: 1.1em, dy: -0.75em, scale(x: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt)))
         #place(bottom + left, dx: -1.1em, dy: 0.75em, scale(y: -100%, origin: center, image(_sm_sk_svg_bytes(corner_svg, false), height: 14pt)))
@@ -2938,8 +2984,9 @@
     ],
   )
 }
+#let zierrahmen = zierkasten
 
-#let vignette(name, hoehe: 1.05em) = context {
+#let vignette(name, hoehe: 1.05em, breite: auto, farbe: auto) = context {
   let is_html = if "target" in std { target() == "html" } else { false }
   let key = lower(str(name).trim())
   let svg = if _sk_res != none {
@@ -2948,10 +2995,15 @@
   } else {
     none
   }
-  if svg != none {
-    box(baseline: 15%, image(_sm_sk_svg_bytes(svg, is_html), height: hoehe))
+  let acc_ov = if farbe != auto and farbe != none and str(farbe) != "akzent" and str(farbe) != "auto" {
+    str(farbe)
   } else {
-    text(fill: _sk_accent_col)[◈]
+    none
+  }
+  if svg != none {
+    box(baseline: 15%, image(_sm_sk_svg_bytes(svg, is_html, accent_override: acc_ov), height: hoehe, width: breite))
+  } else {
+    text(fill: _sm_resolve_sk_col(farbe))[◈]
   }
 }
 
@@ -2971,6 +3023,7 @@
   initiale: initiale,
   brief: brief,
   zierkasten: zierkasten,
+  zierrahmen: zierrahmen,
   vignette: vignette,
   tiny: tiny,
   scriptsize: scriptsize,

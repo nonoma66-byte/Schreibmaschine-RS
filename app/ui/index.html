@@ -1205,6 +1205,65 @@
           <button id="ws-btn-insert-vignette" class="btn" type="button" title="Inline-Vignette einfügen">Inline-Vignette (<code>#vignette</code>)</button>
         </div>
 
+        <div class="section-label" style="margin-top: 10px;">Prozeduraler Zierrat (<code>zierrat.wasm</code>)</div>
+        <div class="ws-zierrat-controls">
+          <div class="ws-modal-meta-row">
+            <label class="ws-inline-field">
+              <span>Art</span>
+              <select id="ws-zr-kind" class="field-control">
+                <option value="initial_plate" selected>Initiale</option>
+                <option value="frame">Vollrahmen</option>
+                <option value="divider">Trennlinie</option>
+              </select>
+            </label>
+            <label class="ws-inline-field ws-inline-grow">
+              <span>Stil</span>
+              <select id="ws-zr-style" class="field-control">
+                <option value="rahmen" selected>Rahmen</option>
+                <option value="klassisch">Klassisch</option>
+                <option value="kupferstich">Kupferstich</option>
+                <option value="negativ">Negativ</option>
+                <option value="maeander">Mäander</option>
+                <option value="guilloche">Guilloche</option>
+                <option value="schwellzug">Schwellzug</option>
+                <option value="handdruck">Handdruck</option>
+                <option value="flechtband">Flechtband</option>
+              </select>
+            </label>
+          </div>
+          <div class="ws-modal-meta-row">
+            <label class="ws-inline-field">
+              <span>Initiale</span>
+              <input id="ws-zr-letter" class="field-control" type="text" value="Sch" maxlength="4" style="width: 58px;" />
+            </label>
+            <label class="ws-inline-field">
+              <span>Zeilen</span>
+              <select id="ws-zr-lines" class="field-control">
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+              </select>
+            </label>
+            <label class="ws-inline-field">
+              <span>Seed</span>
+              <input id="ws-zr-seed" class="field-control field-number" type="number" value="42" min="1" max="99999" style="width: 68px;" />
+            </label>
+          </div>
+          <div class="ws-modal-meta-row">
+            <label class="ws-inline-field ws-inline-grow">
+              <span>Farbe</span>
+              <select id="ws-zr-colormode" class="field-control">
+                <option value="buchdruck-sw" selected>Buchdruck S/W (100% K)</option>
+                <option value="zweifarb">Zweifarbdruck</option>
+                <option value="frei">Freie Farbe</option>
+              </select>
+            </label>
+            <input id="ws-zr-accent" class="ws-table-color-picker" type="color" value="#9e1b1b" title="Schmuckfarbe" />
+          </div>
+          <div id="ws-zr-preview" class="ws-zierrat-preview"></div>
+          <button id="ws-btn-insert-zierrat" class="btn btn-full" type="button">Prozeduralen Baustein einfügen</button>
+        </div>
+
         <div class="section-label" style="margin-top: 10px;">Aktives Stilpaket &amp; Vignetten</div>
         <div id="ws-sk-status" class="field-hint">Kein Stilpaket aktiv.</div>
         <div id="ws-sk-vignettes" class="ws-symbol-grid" style="margin-top: 6px;"></div>

@@ -2042,6 +2042,12 @@ fn fill_project_meta_overrides(overrides: &mut ExportOverrides, loaded: &LoadedP
     if overrides.setzkasten_paket.is_none() {
         overrides.setzkasten_paket = layout_ov.setzkasten_paket.clone();
     }
+    if overrides.setzkasten_color_mode.is_none() {
+        overrides.setzkasten_color_mode = layout_ov.setzkasten_color_mode.clone();
+    }
+    if overrides.setzkasten_initial_style.is_none() {
+        overrides.setzkasten_initial_style = layout_ov.setzkasten_initial_style.clone();
+    }
     if overrides.setzkasten_primary.is_none() {
         overrides.setzkasten_primary = layout_ov.setzkasten_primary.clone();
     }
