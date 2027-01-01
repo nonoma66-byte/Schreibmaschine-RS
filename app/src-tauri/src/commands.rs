@@ -3447,6 +3447,10 @@ pub struct ExportPandocRequest {
     pub reference_doc: Option<String>,
     #[serde(default)]
     pub cover_image: Option<String>,
+    #[serde(default)]
+    pub staged_chapters: Option<Vec<StagedChapterInput>>,
+    #[serde(default)]
+    pub generated_assets: Option<HashMap<String, String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3484,6 +3488,22 @@ pub fn export_pandoc(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(PathBuf::from);
+    let generated_assets: HashMap<String, Vec<u8>> = request
+        .generated_assets
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(k, v)| (k, v.into_bytes()))
+        .collect();
+    let normalize_rel = |p: &str| -> String {
+        let s = p.replace('\\', "/");
+        s.trim_start_matches("./").trim_start_matches('/').to_string()
+    };
+    let staged_map: HashMap<String, String> = request
+        .staged_chapters
+        .unwrap_or_default()
+        .into_iter()
+        .map(|ch| (normalize_rel(&ch.file), ch.content))
+        .collect();
 
     if request.scope == "chapters_batch" {
         let proj_path = request
@@ -3525,8 +3545,13 @@ pub fn export_pandoc(
 
         for (idx, ch) in chapters.iter().enumerate() {
             let rel = ch.file.as_deref().unwrap_or_default();
-            let abs = loaded.resolve_project_file(rel).map_err(|e| e.to_string())?;
-            let src = read_manuscript(&abs).map_err(|e| e.to_string())?;
+            let norm_rel = normalize_rel(rel);
+            let src = if let Some(staged_txt) = staged_map.get(&norm_rel) {
+                staged_txt.clone()
+            } else {
+                let abs = loaded.resolve_project_file(rel).map_err(|e| e.to_string())?;
+                read_manuscript(&abs).map_err(|e| e.to_string())?
+            };
             let fname = sm_core::sanitize_batch_filename(
                 idx,
                 &ch.title,
@@ -3548,6 +3573,7 @@ pub fn export_pandoc(
                 reference_doc: ref_doc.clone(),
                 cover_image: cover_img.clone(),
                 proof_mode: request.proof_mode,
+                generated_assets: generated_assets.clone(),
             })
             .map_err(|e| e.to_string())?;
             total_bytes += res.output_bytes;
@@ -3584,15 +3610,23 @@ pub fn export_pandoc(
                     continue;
                 }
                 if let Some(ref rel) = blk.file {
-                    if let Ok(abs) = loaded.resolve_project_file(rel) {
+                    let norm_rel = normalize_rel(rel);
+                    let txt_opt = if let Some(staged_txt) = staged_map.get(&norm_rel) {
+                        Some(staged_txt.clone())
+                    } else if let Ok(abs) = loaded.resolve_project_file(rel) {
                         if abs.is_file() {
-                            if let Ok(txt) = read_manuscript(&abs) {
-                                if !combined.is_empty() {
-                                    combined.push_str("\n\n");
-                                }
-                                combined.push_str(&txt);
-                            }
+                            read_manuscript(&abs).ok()
+                        } else {
+                            None
                         }
+                    } else {
+                        None
+                    };
+                    if let Some(txt) = txt_opt {
+                        if !combined.is_empty() {
+                            combined.push_str("\n\n");
+                        }
+                        combined.push_str(&txt);
                     }
                 }
             }
@@ -3678,6 +3712,7 @@ pub fn export_pandoc(
         reference_doc: ref_doc,
         cover_image: cover_img,
         proof_mode: request.proof_mode,
+        generated_assets,
     })
     .map_err(|e| e.to_string())?;
 

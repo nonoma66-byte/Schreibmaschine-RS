@@ -87,8 +87,8 @@ pub use import::{
     ImportAnalysis, ImportIssue, ImportIssueKind, ImportResult,
 };
 pub use pandoc::{
-    run_pandoc_export, translate_prosa_for_pandoc, PandocExportRequest, PandocExportResult,
-    PandocFormat,
+    run_pandoc_export, stage_pandoc_assets, translate_prosa_for_pandoc, PandocExportRequest,
+    PandocExportResult, PandocFormat,
 };
 pub use preflight::{
     create_print_package, format_preflight_report_txt, run_project_preflight, ImageDpiReport,

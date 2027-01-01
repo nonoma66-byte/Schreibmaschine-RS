@@ -18,6 +18,7 @@ fn content_type_for(path: &Path) -> &'static str {
         .as_deref()
     {
         Some("js") | Some("mjs") => "text/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
         Some("css") => "text/css; charset=utf-8",
         Some("json") => "application/json; charset=utf-8",
         Some("svg") => "image/svg+xml",
@@ -227,4 +228,15 @@ pub fn handle_theme_protocol(
         .header(header::CACHE_CONTROL, "no-store")
         .body(bytes)
         .expect("Theme-Asset-Antwort")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wasm_content_type_is_application_wasm() {
+        assert_eq!(content_type_for(Path::new("mikrotypo.wasm")), "application/wasm");
+        assert_eq!(content_type_for(Path::new("TEST.WASM")), "application/wasm");
+    }
 }

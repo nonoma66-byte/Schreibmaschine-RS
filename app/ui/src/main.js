@@ -2896,6 +2896,20 @@ async function handlePersistLayoutSettings() {
   showToast("Layout als // @sm-Kopfzeile im Dokument gespeichert.");
 }
 
+function hasChapterChanges(beforeChapters, afterChapters) {
+  if (!Array.isArray(beforeChapters) || !Array.isArray(afterChapters)) return false;
+  if (beforeChapters.length !== afterChapters.length) return true;
+  for (let i = 0; i < beforeChapters.length; i += 1) {
+    if (
+      beforeChapters[i]?.file !== afterChapters[i]?.file ||
+      beforeChapters[i]?.content !== afterChapters[i]?.content
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function fetchPreviewData({ scope, correctionMode }) {
   if (!isTauriRuntime()) {
     throw new Error("Die F5-Vorschau ist nur in der Desktop-App (Tauri) verfügbar.");
@@ -2943,6 +2957,7 @@ async function fetchPreviewData({ scope, correctionMode }) {
     ];
   }
 
+  const origChapters = jobChapters.map((ch) => ({ file: ch.file, content: ch.content }));
   const job = await pluginHost.runBeforeCompile({
     scope: effectiveScope === "book" ? "project" : "current",
     presetId: preset.id,
@@ -2952,6 +2967,7 @@ async function fetchPreviewData({ scope, correctionMode }) {
   });
 
   const hasAssets = job.assets && Object.keys(job.assets).length > 0;
+  const hasChangedChapters = hasChapterChanges(origChapters, job.chapters);
   return renderPreviewSvgs({
     preset_id: preset.id,
     scope: effectiveScope,
@@ -2960,9 +2976,8 @@ async function fetchPreviewData({ scope, correctionMode }) {
     file_path: state.filePath || null,
     content: effectiveScope === "chapter" ? (job.chapters[0]?.content ?? docContent) : docContent,
     cursor_ratio: effectiveScope === "chapter" ? cursorRatio : null,
-    staged_chapters: hasAssets
-      ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
-      : effectiveScope === "book"
+    staged_chapters:
+      hasAssets || hasChangedChapters || effectiveScope === "book"
         ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
         : null,
     generated_assets: hasAssets ? job.assets : null,
@@ -3160,6 +3175,36 @@ async function handleExportPdf() {
     btn.disabled = true;
     btn.textContent = "Exportiere…";
     try {
+      const currentText = editorView?.state.doc.toString() || "";
+      let jobChapters = [];
+      if ((scope === "project" || scope === "chapters_batch") && state.project?.manifest_path) {
+        const loadedChapters = await readProjectChapters(state.project.manifest_path);
+        jobChapters = loadedChapters.map((ch) => ({
+          title: ch.title,
+          file: ch.file,
+          content: ch.content,
+        }));
+      } else {
+        jobChapters = [
+          {
+            title: state.fileName.replace(/\.typ$/i, ""),
+            file: "manuscript.typ",
+            content: currentText,
+          },
+        ];
+      }
+      const origChapters = jobChapters.map((ch) => ({ file: ch.file, content: ch.content }));
+      const job = await pluginHost.runBeforeCompile({
+        scope: scope === "current" ? "current" : "project",
+        presetId: preset?.id || "",
+        format,
+        chapters: jobChapters,
+        assets: {},
+        overrides: collectLayoutOverridesFromForm(),
+      });
+      const hasAssets = job.assets && Object.keys(job.assets).length > 0;
+      const hasChangedChapters = hasChapterChanges(origChapters, job.chapters);
+
       const res = await exportPandoc({
         format,
         scope,
@@ -3167,7 +3212,13 @@ async function handleExportPdf() {
         batch_dir: batchDir,
         project_path: state.project?.manifest_path || null,
         file_path: state.filePath || null,
-        content: editorView?.state.doc.toString() || "",
+        content:
+          scope === "current" ? (job.chapters[0]?.content ?? currentText) : null,
+        staged_chapters:
+          hasAssets || hasChangedChapters
+            ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
+            : null,
+        generated_assets: hasAssets ? job.assets : null,
         include_frontmatter: includeFrontmatter,
         proof_mode: proofMode,
         reference_doc: document.getElementById("opt-ref-doc")?.value?.trim() || null,
@@ -3231,6 +3282,7 @@ async function handleExportPdf() {
       ];
     }
 
+    const origChapters = jobChapters.map((ch) => ({ file: ch.file, content: ch.content }));
     const job =
       scope === "chapters_batch"
         ? { chapters: [], assets: {}, overrides }
@@ -3243,6 +3295,8 @@ async function handleExportPdf() {
           });
 
     const hasAssets = job.assets && Object.keys(job.assets).length > 0;
+    const hasChangedChapters =
+      scope !== "chapters_batch" && hasChapterChanges(origChapters, job.chapters);
     const request = {
       preset_id: preset.id,
       output_pdf: outputPdf,
@@ -3250,9 +3304,10 @@ async function handleExportPdf() {
       project_path: state.project?.manifest_path || null,
       file_path: scope === "current" ? state.filePath : null,
       content: scope === "current" ? job.chapters[0]?.content ?? "" : null,
-      staged_chapters: hasAssets
-        ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
-        : null,
+      staged_chapters:
+        hasAssets || hasChangedChapters
+          ? job.chapters.map((ch) => ({ file: ch.file, content: ch.content }))
+          : null,
       generated_assets: hasAssets ? job.assets : null,
       overrides: job.overrides || overrides,
       include_frontmatter: includeFrontmatter,

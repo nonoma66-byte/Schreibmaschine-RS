@@ -161,7 +161,33 @@ Text mit #ins[neu] und #del[weg] und #sub[alt][besser]. #notiz[Prüfen]
     assert!(proof.contains("[- alt -] [+ besser +]"));
     assert!(proof.contains("Notiz: Prüfen"));
 
+    let gen_fig = translate_prosa_for_pandoc(
+        "#figure(image(\"/_sm_gen/chart_1.svg\", width: 80%))",
+        false,
+        Some(&root),
+    );
+    assert!(gen_fig.contains("image(\"_sm_gen/chart_1.svg\""));
+    assert!(!gen_fig.contains("image(\"/_sm_gen/"));
+
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn stage_pandoc_assets_writes_safe_paths_and_rejects_traversal() {
+    let stage = tmp_dir("pandoc_stage_assets");
+    let mut ok_assets = std::collections::HashMap::new();
+    ok_assets.insert(
+        "_sm_gen/test.svg".to_string(),
+        b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".to_vec(),
+    );
+    sm_core::stage_pandoc_assets(&stage, &ok_assets).expect("sicheres Asset muss gestagt werden");
+    assert!(stage.join("_sm_gen/test.svg").is_file());
+
+    let mut bad_assets = std::collections::HashMap::new();
+    bad_assets.insert("../escape.svg".to_string(), b"bad".to_vec());
+    assert!(sm_core::stage_pandoc_assets(&stage, &bad_assets).is_err());
+
+    let _ = fs::remove_dir_all(&stage);
 }
 
 #[test]

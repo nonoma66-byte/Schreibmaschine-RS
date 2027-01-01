@@ -1,8 +1,9 @@
 //! Optionaler Fremdformat-Export über Pandoc (DOCX, EPUB, ODT, HTML) samt
 //! Prosa-Typst-Vor-Übersetzer im Staging-Ordner (Spec 017).
 
+use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -66,6 +67,7 @@ pub struct PandocExportRequest {
     pub reference_doc: Option<PathBuf>,
     pub cover_image: Option<PathBuf>,
     pub proof_mode: bool,
+    pub generated_assets: HashMap<String, Vec<u8>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -567,7 +569,41 @@ pub fn translate_prosa_for_pandoc(
         i += ch.len_utf8();
     }
 
-    out
+    out.replace("image(\"/_sm_gen/", "image(\"_sm_gen/")
+}
+
+/// Schreibt generierte Staging-Assets (z. B. `_sm_gen/*.svg`) Traversal-sicher in `stage_dir`.
+pub fn stage_pandoc_assets(
+    stage_dir: &Path,
+    assets: &HashMap<String, Vec<u8>>,
+) -> Result<(), CoreError> {
+    for (raw_rel, bytes) in assets {
+        let norm = raw_rel.replace('\\', "/");
+        let norm = norm.trim_start_matches('/');
+        if norm.is_empty() {
+            return Err(CoreError::InvalidPath(format!(
+                "Leerer Asset-Pfad im Pandoc-Staging: '{raw_rel}'"
+            )));
+        }
+        let rel_path = Path::new(norm);
+        if !rel_path
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+        {
+            return Err(CoreError::InvalidPath(format!(
+                "Unzulässiger Asset-Pfad im Pandoc-Staging: '{raw_rel}'"
+            )));
+        }
+        let dest = stage_dir.join(rel_path);
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|source| CoreError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        fs::write(&dest, bytes).map_err(|source| CoreError::Io { path: dest, source })?;
+    }
+    Ok(())
 }
 
 /// Exportiert vorverarbeitetes Prosa-Typst über Pandoc nach DOCX, EPUB, ODT oder HTML.
@@ -581,6 +617,8 @@ pub fn run_pandoc_export(req: &PandocExportRequest) -> Result<PandocExportResult
         path: stage_dir.clone(),
         source,
     })?;
+
+    stage_pandoc_assets(&stage_dir, &req.generated_assets)?;
 
     let translated =
         translate_prosa_for_pandoc(&req.typst_source, req.proof_mode, req.project_root.as_deref());
@@ -609,8 +647,12 @@ pub fn run_pandoc_export(req: &PandocExportRequest) -> Result<PandocExportResult
         req.output_path.to_string_lossy().into_owned(),
     ];
 
+    let mut resource_paths: Vec<&Path> = vec![&stage_dir];
     if let Some(ref root) = req.project_root {
-        args.push(format!("--resource-path={}", root.to_string_lossy()));
+        resource_paths.push(root.as_path());
+    }
+    if let Ok(joined) = std::env::join_paths(resource_paths) {
+        args.push(format!("--resource-path={}", joined.to_string_lossy()));
     }
     if !req.title.trim().is_empty() {
         args.push("--metadata".to_string());
