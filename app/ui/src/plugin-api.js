@@ -25,6 +25,7 @@ export function createPluginHost({
   drawers,
   openLektoratTab = null,
   mechanics = null,
+  projectApi = null,
   notify,
   configStore,
   listPluginsFn,
@@ -157,6 +158,19 @@ export function createPluginHost({
               ? { pluginId: meta.id, file: fileOrUrl }
               : fileOrUrl;
           return loadWasmModule(target, options);
+        },
+      },
+      project: {
+        getDir: () => projectApi?.getDir?.() || null,
+        listDataFiles: () => {
+          const dir = projectApi?.getDir?.();
+          if (!dir || typeof projectApi?.listDataFiles !== "function") return Promise.resolve([]);
+          return projectApi.listDataFiles(dir);
+        },
+        readCsv: (relPath) => {
+          const dir = projectApi?.getDir?.();
+          if (!dir || !relPath || typeof projectApi?.readCsv !== "function") return Promise.resolve(null);
+          return projectApi.readCsv(dir, relPath);
         },
       },
       mechanics: {

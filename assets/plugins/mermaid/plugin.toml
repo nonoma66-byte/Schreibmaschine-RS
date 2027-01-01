@@ -1,7 +1,7 @@
 id = "mermaid"
-name = "Mermaid-Diagramme"
-version = "1.0.0"
-description = "Rendert ```mermaid-Blöcke offline als Live-SVG im Editor und als Vektorgrafik im Typst-PDF."
+name = "Diagramm- & Daten-Werkstatt"
+version = "2.0.0"
+description = "Vereinte Werkstatt: Strukturdiagramme (```mermaid via mermaid.min.js) und Buchdruck-Datendiagramme (```chart via buchdiagramm.wasm mit echten geklippten Vektor-Schraffuren)."
 author = "Schreibmaschine RS"
 entry = "index.js"
 enabled_by_default = true

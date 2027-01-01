@@ -286,6 +286,10 @@ export async function readCsvFull(projectDir, relPath) {
   return invoke("read_csv_full", { projectDir, relPath });
 }
 
+export async function listProjectDataFiles(projectDir) {
+  return invoke("list_project_data_files", { projectDir });
+}
+
 export async function writeCsvFull(projectDir, relPath, rows, delimiter) {
   return invoke("write_csv_full", { projectDir, relPath, rows, delimiter });
 }

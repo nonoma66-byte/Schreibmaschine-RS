@@ -845,6 +845,34 @@ pub fn write_csv_full(
 }
 
 #[tauri::command]
+pub fn list_project_data_files(project_dir: String) -> Result<Vec<String>, String> {
+    let dir = PathBuf::from(&project_dir).join("daten");
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files = Vec::new();
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Ordner daten/ nicht lesbar: {e}"))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_default();
+        if ext == "csv" || ext == "tsv" {
+            if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+                files.push(format!("daten/{name}"));
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+#[tauri::command]
 pub fn read_project_chapters(path: String) -> Result<Vec<ProjectChapterContentDto>, String> {
     let loaded = load_project(PathBuf::from(&path).as_path()).map_err(|e| e.to_string())?;
     let mut out = Vec::with_capacity(loaded.manifest.chapters.len());

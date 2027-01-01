@@ -2155,47 +2155,37 @@
       </div>
     </div>
 
-    <!-- Diagramm-Werkstatt-Modal (Daten-Editor + Mermaid-Code + Live-Vorschau) -->
+    <!-- Vereinte Diagramm- & Daten-Werkstatt (Spec 029: Buchdruck-WASM + Mermaid) -->
     <div id="diagram-modal-backdrop" class="csv-modal-backdrop" hidden>
-      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Diagramm-Werkstatt">
+      <div class="csv-modal sm-modal ws-modal-wide" role="dialog" aria-modal="true" aria-label="Diagramm- &amp; Daten-Werkstatt">
         <div class="csv-modal-header">
           <div>
-            <h2 id="diagram-modal-title" class="drawer-title">Diagramm-Werkstatt</h2>
-            <div class="field-hint">Metadaten werden kompatibel als <code>%% sm: …</code>-Kommentar gespeichert.</div>
+            <h2 id="diagram-modal-title" class="drawer-title">Diagramm- &amp; Daten-Werkstatt</h2>
+            <div class="field-hint">Daten-Diagramme als <code>```chart</code> (<code>buchdiagramm.wasm</code>, echte Vektor-Schraffuren), Struktur als <code>```mermaid</code>.</div>
           </div>
           <button id="diagram-btn-close" class="pin-btn" type="button" title="Schließen (Esc)">×</button>
         </div>
 
         <div class="ws-modal-meta-row">
           <label class="ws-inline-field">
-            <span>Stil</span>
-            <select id="diagram-style" class="field-control">
-              <option value="standard">Standard</option>
-              <option value="neutral">Neutral / Grau</option>
-              <option value="pastell">Pastell</option>
-              <option value="kontrast">Kontrast</option>
-              <option value="schraffur-sw">Schraffur S/W (Druck)</option>
-            </select>
-          </label>
-          <label class="ws-inline-field">
             <span>Breite</span>
             <select id="diagram-width" class="field-control">
               <option value="60%">60 %</option>
               <option value="75%">75 %</option>
-              <option value="85%">85 %</option>
-              <option value="92%" selected>92 %</option>
+              <option value="85%" selected>85 %</option>
+              <option value="92%">92 %</option>
               <option value="100%">100 %</option>
             </select>
           </label>
           <label class="ws-inline-field ws-inline-grow">
             <span>Bildunterschrift</span>
-            <input id="diagram-caption" class="field-control" type="text" placeholder="Optional, z. B. Umsatzentwicklung" />
+            <input id="diagram-caption" class="field-control" type="text" placeholder="Optional, z. B. Verteilung der Archivbestände (1820)" />
           </label>
         </div>
 
         <div class="ws-tabs" role="tablist">
-          <button id="diagram-mode-data" class="ws-tab is-active" type="button">Daten-Editor</button>
-          <button id="diagram-mode-code" class="ws-tab" type="button">Mermaid-Code</button>
+          <button id="diagram-mode-data" class="ws-tab is-active" type="button">Daten (Buchdruck-Diagramm)</button>
+          <button id="diagram-mode-code" class="ws-tab" type="button">Struktur (Mermaid)</button>
         </div>
 
         <div class="ws-diagram-split">
@@ -2205,15 +2195,45 @@
                 <label class="ws-inline-field">
                   <span>Typ</span>
                   <select id="diagram-data-type" class="field-control">
-                    <option value="bar">Balkendiagramm</option>
-                    <option value="line">Liniendiagramm</option>
-                    <option value="pie">Kreisdiagramm</option>
+                    <option value="bar">Balken (vertikal)</option>
+                    <option value="bar-h">Balken (horizontal)</option>
+                    <option value="bar-stacked">Balken (gestapelt)</option>
+                    <option value="bar-grouped">Balken (gruppiert)</option>
+                    <option value="pie">Kreis (Pie)</option>
+                    <option value="doughnut">Ring (Doughnut)</option>
                   </select>
                 </label>
+                <label class="ws-inline-field">
+                  <span>Preset</span>
+                  <select id="diagram-chart-style" class="field-control">
+                    <option value="buchdruck-sw" selected>Buchdruck S/W</option>
+                    <option value="buchdruck-akzent">Buchdruck + Akzent</option>
+                    <option value="farbe-schraffur">Farbe + Schraffur</option>
+                  </select>
+                </label>
+              </div>
+              <div class="ws-modal-meta-row">
                 <label class="ws-inline-field ws-inline-grow">
                   <span>Titel</span>
-                  <input id="diagram-data-title" class="field-control" type="text" placeholder="Diagrammtitel" />
+                  <input id="diagram-data-title" class="field-control" type="text" placeholder="Optionaler Diagrammtitel" />
                 </label>
+                <label id="diagram-center-wrap" class="ws-inline-field" hidden>
+                  <span>Zentrum</span>
+                  <input id="diagram-chart-center" class="field-control" type="text" placeholder="Auto (Summe)" style="width: 110px;" />
+                </label>
+                <label class="check-row" style="white-space: nowrap;">
+                  <input id="diagram-chart-clear-bg" type="checkbox" checked />
+                  <span>Labels freistellen</span>
+                </label>
+              </div>
+              <div class="ws-modal-meta-row">
+                <label class="ws-inline-field ws-inline-grow">
+                  <span>CSV-Quelle</span>
+                  <select id="diagram-csv-source" class="field-control">
+                    <option value="">Eingebettete Daten</option>
+                  </select>
+                </label>
+                <button id="diagram-btn-load-csv" class="btn" type="button">CSV laden</button>
               </div>
               <div class="csv-modal-tools">
                 <button id="diagram-btn-add-row" class="btn" type="button">+ Zeile</button>
@@ -2222,10 +2242,23 @@
                 <button id="diagram-btn-del-col" class="btn" type="button">− Reihe</button>
                 <button id="diagram-btn-paste-csv" class="btn" type="button">Aus Zwischenablage (CSV/TSV)</button>
               </div>
+              <div id="diagram-pattern-bar" class="ws-pattern-bar"></div>
               <div id="diagram-data-grid-host" class="csv-modal-table-host"></div>
             </div>
 
             <div id="diagram-pane-code" class="ws-diagram-pane" hidden>
+              <div class="ws-modal-meta-row">
+                <label class="ws-inline-field">
+                  <span>Mermaid-Stil</span>
+                  <select id="diagram-style" class="field-control">
+                    <option value="standard">Standard</option>
+                    <option value="neutral" selected>Neutral / Grau</option>
+                    <option value="pastell">Pastell</option>
+                    <option value="kontrast">Kontrast</option>
+                    <option value="schraffur-sw">Schraffur S/W (Druck)</option>
+                  </select>
+                </label>
+              </div>
               <textarea id="diagram-code-input" class="field-control ws-code-textarea" spellcheck="false"></textarea>
             </div>
           </div>

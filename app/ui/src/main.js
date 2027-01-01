@@ -68,6 +68,7 @@ import {
   parseStandaloneRecipe,
   pickRasterImageForVectorize,
   listPresets,
+  listProjectDataFiles,
   listSnapshots,
   listThemes,
   loadThemeCss,
@@ -3716,7 +3717,17 @@ async function init() {
   });
 
   diagramModal = setupDiagramModal({
-    onInsertNew: (code) => insertBlockSnippet(`\`\`\`mermaid\n${code}\n\`\`\``),
+    getProjectDir: getActiveProjectDir,
+    listProjectDataFiles: (dir) => (isTauriRuntime() ? listProjectDataFiles(dir) : Promise.resolve([])),
+    readCsvFull: (dir, relPath) => (isTauriRuntime() ? readCsvFull(dir, relPath) : Promise.resolve(null)),
+    onInsertNew: (payload) => {
+      if (payload && typeof payload === "object") {
+        const lang = payload.language === "mermaid" ? "mermaid" : "chart";
+        insertBlockSnippet(`\`\`\`${lang}\n${payload.code}\n\`\`\``);
+      } else {
+        insertBlockSnippet(`\`\`\`mermaid\n${payload}\n\`\`\``);
+      }
+    },
     notify: showToast,
   });
 
@@ -3757,7 +3768,12 @@ async function init() {
 
   window.addEventListener("sm:open-diagram-workshop", (event) => {
     const detail = event.detail || {};
-    diagramModal.open({ code: detail.code || null, onApply: detail.onApply || null });
+    diagramModal.open({
+      language: detail.language || null,
+      code: detail.code || null,
+      initialMode: detail.initialMode || null,
+      onApply: detail.onApply || null,
+    });
   });
 
   editorView = createProsaEditor({
@@ -4488,6 +4504,11 @@ async function init() {
     drawers,
     openLektoratTab: (tab) => lektoratDrawer?.openTab(tab),
     mechanics,
+    projectApi: {
+      getDir: getActiveProjectDir,
+      listDataFiles: (dir) => (isTauriRuntime() ? listProjectDataFiles(dir) : Promise.resolve([])),
+      readCsv: (dir, relPath) => (isTauriRuntime() ? readCsvFull(dir, relPath) : Promise.resolve(null)),
+    },
     notify: showToast,
     configStore: {
       read: (id) => (isTauriRuntime() ? readPluginConfig(id) : Promise.resolve({})),

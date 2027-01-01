@@ -150,6 +150,7 @@ pub fn run() {
             commands::import_csv,
             commands::read_csv_preview,
             commands::read_csv_full,
+            commands::list_project_data_files,
             commands::write_csv_full,
             commands::read_project_chapters,
             commands::list_presets,
