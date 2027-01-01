@@ -1,0 +1,271 @@
+{
+"schema_version": "1.0",
+"spec": "028_mikrotypografie_engine_v2",
+"default_options": {
+"date_space": "nbsp",
+"numeric_date": "preserve",
+"austrian_months": true,
+"tight_year_ranges": true,
+"archive_signature_guard": true
+},
+"cases": [
+{
+"id": "DT-01",
+"category": "date_full",
+"input": "am 1. Mai 1827 in Dessau",
+"expected_auto": "am 1.\u00A0Mai\u00A01827 in Dessau",
+"expected_rules": ["date.full"],
+"expected_review_count": 0
+},
+{
+"id": "DT-02",
+"category": "date_full",
+"input": "Dessau, den 12. Mai 1819",
+"expected_auto": "Dessau, den 12.\u00A0Mai\u00A01819",
+"expected_rules": ["date.full"],
+"expected_review_count": 0
+},
+{
+"id": "DT-03",
+"category": "date_abbrev",
+"input": "am 3. Feb. 1912",
+"expected_auto": "am 3.\u00A0Feb.\u00A01912",
+"expected_rules": ["date.abbrev_month"],
+"expected_review_count": 0
+},
+{
+"id": "DT-04",
+"category": "date_austrian",
+"input": "im Jänner 1848",
+"expected_auto": "im Jänner\u00A01848",
+"expected_rules": ["date.month_year"],
+"expected_review_count": 0
+},
+{
+"id": "DT-05",
+"category": "date_partial",
+"input": "am 14. März ohne Jahr",
+"expected_auto": "am 14.\u00A0März ohne Jahr",
+"expected_rules": ["date.day_month"],
+"expected_review_count": 0
+},
+{
+"id": "DT-06",
+"category": "date_full",
+"input": "Montag, den 1. Januar 2027",
+"expected_auto": "Montag, den 1.\u00A0Januar\u00A02027",
+"expected_rules": ["date.full"],
+"expected_review_count": 0
+},
+{
+"id": "DT-07",
+"category": "date_dual_calendar",
+"input": "am 12./24. Mai 1819 (jul./greg.)",
+"expected_auto": "am 12./24.\u00A0Mai\u00A01819 (jul./greg.)",
+"expected_rules": ["date.dual_calendar"],
+"expected_review_count": 0
+},
+{
+"id": "DR-01",
+"category": "date_numeric",
+"input": "(Abruf: 01.01.2027)",
+"expected_auto": "(Abruf: 01.01.2027)",
+"expected_rules": [],
+"expected_review_count": 0,
+"note": "Kompaktes Zifferndatum bleibt im Modus preserve unverändert"
+},
+{
+"id": "DR-02",
+"category": "date_numeric",
+"input": "am 1. 1. 2027 erschienen",
+"expected_auto": "am 1.\u202F1.\u202F2027 erschienen",
+"expected_rules": ["date.numeric_spaced"],
+"expected_review_count": 0
+},
+{
+"id": "DR-03",
+"category": "range_years",
+"input": "in den Jahren 1810-1815",
+"expected_auto": "in den Jahren 1810\u20131815",
+"expected_rules": ["range.years"],
+"expected_review_count": 0
+},
+{
+"id": "DR-04",
+"category": "range_years",
+"input": "Zeitraum 1810 - 1815",
+"expected_auto": "Zeitraum 1810\u20131815",
+"expected_rules": ["range.years_tighten"],
+"expected_review_count": 0
+},
+{
+"id": "DR-05",
+"category": "range_date_compound",
+"input": "vom 3. Mai - 12. Juni 1827",
+"expected_auto": "vom 3.\u00A0Mai\u00A0\u2013 12.\u00A0Juni\u00A01827",
+"expected_rules": ["range.date_compound"],
+"expected_review_count": 0
+},
+{
+"id": "DR-06",
+"category": "range_day_month",
+"input": "vom 12.-14. Mai 1827",
+"expected_auto": "vom 12.\u201314.\u00A0Mai\u00A01827",
+"expected_rules": ["range.day_month"],
+"expected_review_count": 0
+},
+{
+"id": "DR-07",
+"category": "date_slash_year",
+"input": "Wintersemester 1819/20",
+"expected_auto": "Wintersemester 1819/20",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "DR-08",
+"category": "range_open",
+"input": "geb. 1819-",
+"expected_auto": "geb. 1819\u2013",
+"expected_rules": ["range.open_end"],
+"expected_review_count": 0
+},
+{
+"id": "HI-01",
+"category": "historical",
+"input": "im 18./19. Jh. erbaut",
+"expected_auto": "im 18./19.\u00A0Jh. erbaut",
+"expected_rules": ["hist.century"],
+"expected_review_count": 0
+},
+{
+"id": "HI-02",
+"category": "historical",
+"input": "im 3. Jh. v. Chr. belegt",
+"expected_auto": "im 3.\u00A0Jh.\u00A0v.\u202FChr. belegt",
+"expected_rules": ["hist.era"],
+"expected_review_count": 0
+},
+{
+"id": "HI-03",
+"category": "reference",
+"input": "vgl. Anm. 4, S. 12-14.",
+"expected_auto": "vgl.\u00A0Anm.\u00A04, S.\u00A012\u201314.",
+"expected_rules": ["ref.page_range"],
+"expected_review_count": 0
+},
+{
+"id": "HI-04",
+"category": "reference",
+"input": "nach § 12 Abs. 3",
+"expected_auto": "nach §\u00A012 Abs.\u00A03",
+"expected_rules": ["ref.section"],
+"expected_review_count": 0
+},
+{
+"id": "HI-05",
+"category": "abbr_units",
+"input": "z. B. 12 mm und 300 DPI",
+"expected_auto": "z.\u202FB. 12\u202Fmm und 300\u202FDPI",
+"expected_rules": ["abbr.thin_unit"],
+"expected_review_count": 0
+},
+{
+"id": "RV-01",
+"category": "guard_false_positive",
+"input": "Sie belegte Platz 1. Danach ging sie.",
+"expected_auto": "Sie belegte Platz 1. Danach ging sie.",
+"expected_rules": [],
+"expected_review_count": 0,
+"note": "Satzende nach Ordnungszahl darf nicht als Datum erkannt werden"
+},
+{
+"id": "RV-02",
+"category": "review",
+"input": "Hausnummern 12-14 wurden saniert.",
+"expected_auto": "Hausnummern 12-14 wurden saniert.",
+"expected_rules": ["range.ambiguous_num"],
+"expected_review_count": 1
+},
+{
+"id": "RV-03",
+"category": "review",
+"input": "Vgl. fol. 12v-14r im Bestand.",
+"expected_auto": "Vgl. fol. 12v-14r im Bestand.",
+"expected_rules": ["ref.folio_range"],
+"expected_review_count": 1
+},
+{
+"id": "RV-04",
+"category": "review",
+"input": "Am 1. 5. trafen sie sich.",
+"expected_auto": "Am 1. 5. trafen sie sich.",
+"expected_rules": ["date.numeric_partial"],
+"expected_review_count": 1
+},
+{
+"id": "NT-01",
+"category": "no_touch",
+"input": "urldate = 2027-01-01",
+"expected_auto": "urldate = 2027-01-01",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "NT-02",
+"category": "no_touch",
+"input": "Version v5.6.0.0 und Typst 0.15.1",
+"expected_auto": "Version v5.6.0.0 und Typst 0.15.1",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "NT-03",
+"category": "no_touch",
+"input": "die 1920er-Jahre und die Mai-Ausgabe",
+"expected_auto": "die 1920er-Jahre und die Mai-Ausgabe",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "NT-04",
+"category": "no_touch",
+"input": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
+"expected_auto": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "NT-05",
+"category": "no_touch",
+"input": "#bild("bilder/1. Mai 1827.jpg", breite: 70%)",
+"expected_auto": "#bild("bilder/1. Mai 1827.jpg", breite: 70%)",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "NT-06",
+"category": "no_touch",
+"input": "Siehe @mueller1827, kap:1-2 und https://example.org/1810-1815",
+"expected_auto": "Siehe @mueller1827, kap:1-2 und https://example.org/1810-1815",
+"expected_rules": [],
+"expected_review_count": 0
+},
+{
+"id": "PT-01",
+"category": "prosa_typst",
+"input": "#footnote[Vgl. Brief vom 12. Mai 1819, S. 10-12.]",
+"expected_auto": "#footnote[Vgl.\u00A0Brief vom 12.\u00A0Mai\u00A01819, S.\u00A010\u201312.]",
+"expected_rules": ["date.full", "ref.page_range"],
+"expected_review_count": 0
+},
+{
+"id": "ID-01",
+"category": "idempotence",
+"input": "am 1.\u00A0Mai\u00A01827 (1810\u20131815), z.\u202FB. S.\u00A012\u201314",
+"expected_auto": "am 1.\u00A0Mai\u00A01827 (1810\u20131815), z.\u202FB. S.\u00A012\u201314",
+"expected_rules": [],
+"expected_review_count": 0
+}
+]
+}
