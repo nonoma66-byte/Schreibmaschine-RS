@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 
 pub const VOCABULARY_FILE_NAME: &str = "woerterbuch.txt";
+pub const STYLE_MAROTTEN_FILE_NAME: &str = "stil_marotten.txt";
 
 /// DTO für die Anzeige und Verwaltung des Projekt- und persönlichen Wörterbuchs im Frontend.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -235,9 +236,73 @@ pub fn remove_word_from_file(path: &Path, word: &str) -> Result<Vec<String>, Cor
     Ok(words.into_iter().collect())
 }
 
+/// Lädt persönliche Autoren-Lieblingsmarotten aus zwei Plaintext-Ebenen (Spec 032):
+/// 1. `<data_dir>/stil_marotten.txt` (global über alle Bücher)
+/// 2. `<projekt>/stil_marotten.txt` (projektspezifisch)
+///
+/// Ignoriert leere Zeilen und `#`-Kommentare; dedupliziert case-insensitiv.
+pub fn load_style_marotten(project_dir: Option<&Path>, data_dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    let mut append_file = |path: PathBuf| {
+        if let Ok(words) = read_word_file(&path) {
+            for entry in words {
+                let key = entry.to_lowercase();
+                if seen.insert(key) {
+                    out.push(entry);
+                }
+            }
+        }
+    };
+
+    append_file(data_dir.join(STYLE_MAROTTEN_FILE_NAME));
+    if let Some(dir) = project_dir {
+        if dir.exists() {
+            append_file(dir.join(STYLE_MAROTTEN_FILE_NAME));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn style_marotten_merges_two_layers_and_dedups() {
+        let dir = std::env::temp_dir().join(format!(
+            "sm_marotten_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let proj = dir.join("proj");
+        let data = dir.join("data");
+        fs::create_dir_all(&proj).unwrap();
+        fs::create_dir_all(&data).unwrap();
+
+        fs::write(
+            data.join(STYLE_MAROTTEN_FILE_NAME),
+            "# Globale Marotten\nplötzlich\n\nschließlich\nirgendwie\n",
+        )
+        .unwrap();
+        fs::write(
+            proj.join(STYLE_MAROTTEN_FILE_NAME),
+            "# Projekt-Marotten\nPlötzlich\nblickte er\n",
+        )
+        .unwrap();
+
+        let list = load_style_marotten(Some(&proj), &data);
+        assert_eq!(list.len(), 4);
+        assert!(list.iter().any(|w| w.eq_ignore_ascii_case("plötzlich")));
+        assert!(list.iter().any(|w| w == "schließlich"));
+        assert!(list.iter().any(|w| w == "irgendwie"));
+        assert!(list.iter().any(|w| w == "blickte er"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn vocabulary_roundtrip_and_lookup() {

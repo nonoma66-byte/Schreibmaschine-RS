@@ -31,7 +31,6 @@ pub mod settings;
 pub mod setzkasten;
 pub mod snapshots;
 pub mod spellcheck;
-pub mod style_check;
 pub mod tables;
 pub mod taxo;
 pub mod theme;
@@ -201,9 +200,6 @@ pub use spellcheck::{
     check_text_spelling, list_available_dictionaries, load_dictionary, read_hunspell_text,
     suggest_word, DictInfo, SpellDictionary, SpellIssue,
 };
-pub use style_check::{
-    analyze_style, load_filler_words, StyleIssue, StyleOptions,
-};
 pub use tables::{
     escape_typst_cell_text, extract_docx_tables, extract_odt_tables, extract_office_tables,
     infer_safe_header_rows, normalize_spans, sanitize_spans_for_header,
@@ -228,6 +224,6 @@ pub use theme::{
 };
 pub use thesaurus::{find_thesaurus_file, SynonymEntry, SynonymGroup, ThesaurusIndex};
 pub use vocabulary::{
-    add_word_to_file, remove_word_from_file, ProjectVocabulary, VocabularyDto,
-    VOCABULARY_FILE_NAME,
+    add_word_to_file, load_style_marotten, remove_word_from_file, ProjectVocabulary,
+    VocabularyDto, STYLE_MAROTTEN_FILE_NAME, VOCABULARY_FILE_NAME,
 };

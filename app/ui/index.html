@@ -1394,7 +1394,7 @@
         <ul id="lek-corr-list" class="lek-list"></ul>
       </section>
 
-      <!-- Sub-Tab 3: Stil & Synonyme -->
+      <!-- Sub-Tab 3: Stilmetrik, Lesbarkeit & Kapitel-Röntgen (Spec 032, WASM) -->
       <section id="lek-pane-style" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
         <div class="section-label">OpenThesaurus (Offline-Synonyme)</div>
         <div class="lek-syn-row">
@@ -1405,28 +1405,102 @@
           <span class="field-hint">Wort eingeben oder im Text anklicken.</span>
         </div>
 
-        <div class="section-label" style="margin-top: 12px;">Regelbasierte Stil-Helfer</div>
-        <label class="check-row"><input id="lek-style-fillers" type="checkbox" checked /><span>Füllwörter prüfen</span></label>
-        <label class="check-row"><input id="lek-style-hl" type="checkbox" /><span>Füllwörter im Text markieren</span></label>
-        <label class="check-row"><input id="lek-style-repeats" type="checkbox" checked /><span>Wortwiederholungen</span></label>
-        <label class="check-row"><input id="lek-style-long" type="checkbox" checked /><span>Lange Schachtelsätze</span></label>
-        <label class="check-row"><input id="lek-style-starts" type="checkbox" checked /><span>Gleiche Satzanfänge</span></label>
-        <div class="sm-hours-row">
-          <label class="field-row" for="lek-style-window">
-            <span>Abstand</span>
-            <input id="lek-style-window" class="field-control field-number" type="number" min="5" max="100" value="25" />
-          </label>
-          <label class="field-row" for="lek-style-maxlen">
-            <span>Max. Wörter</span>
-            <input id="lek-style-maxlen" class="field-control field-number" type="number" min="12" max="120" value="35" />
-          </label>
+        <div class="stil-mode-tabs" role="tablist" aria-label="Stilmetrik-Ansicht" style="margin-top: 10px;">
+          <button id="lek-style-mode-chapter" class="stil-mode-btn is-active" type="button" role="tab" aria-selected="true">Aktuelles Kapitel</button>
+          <button id="lek-style-mode-book" class="stil-mode-btn" type="button" role="tab" aria-selected="false">Buch-Vergleich</button>
         </div>
-        <button id="lek-btn-style-scan" class="btn btn-primary btn-full" type="button">Stil prüfen</button>
-        <div class="section-label-row" style="margin-top: 6px;">
-          <span class="section-label">Hinweise</span>
-          <span id="lek-style-count" class="field-hint">—</span>
+
+        <div class="stil-controls">
+          <label class="field-row" for="lek-style-profile">
+            <span>Profil</span>
+            <select id="lek-style-profile" class="input-sm">
+              <option value="roman">Roman / Belletristik</option>
+              <option value="sachbuch" selected>Sachbuch / Biografie</option>
+              <option value="wissenschaft">Wissenschaft / Archiv</option>
+              <option value="brief">Brief / Klar &amp; Direkt</option>
+            </select>
+          </label>
+          <div class="stil-toggles">
+            <label class="check-row"><input id="lek-style-inc-fn" type="checkbox" /><span>Fußnoten einbeziehen</span></label>
+            <label class="check-row"><input id="lek-style-excl-quotes" type="checkbox" checked /><span>Zitate ausblenden</span></label>
+          </div>
+          <div class="sm-hours-row">
+            <label class="field-row" for="lek-style-window">
+              <span>Echo-Fenster</span>
+              <input id="lek-style-window" class="field-control field-number" type="number" min="5" max="150" value="50" />
+            </label>
+            <label class="field-row" for="lek-style-maxlen">
+              <span>Bandwurm ab</span>
+              <input id="lek-style-maxlen" class="field-control field-number" type="number" min="12" max="120" value="30" />
+            </label>
+          </div>
         </div>
-        <ul id="lek-style-list" class="lek-list"></ul>
+
+        <!-- Ansicht: Aktuelles Kapitel -->
+        <div id="lek-style-view-chapter" class="stil-view">
+          <button id="lek-btn-style-scan" class="btn btn-primary btn-full" type="button">Stil &amp; Rhythmus analysieren</button>
+          <div id="lek-style-meta" class="field-hint" style="margin-top: 4px;">Engine: <code>stilmetrik.wasm</code> (offline)</div>
+
+          <div id="lek-style-cards" class="stil-cards">
+            <div class="stil-card"><span class="stil-card-label">LIX</span><strong id="stil-m-lix">—</strong><span id="stil-m-lix-hint" class="stil-card-sub">Ziel 45–55</span></div>
+            <div class="stil-card"><span class="stil-card-label">WSTF</span><strong id="stil-m-wstf">—</strong><span class="stil-card-sub">Wiener Index</span></div>
+            <div class="stil-card"><span class="stil-card-label">Flesch-DE</span><strong id="stil-m-flesch">—</strong><span class="stil-card-sub">0–100</span></div>
+            <div class="stil-card"><span class="stil-card-label">MATTR</span><strong id="stil-m-mattr">—</strong><span class="stil-card-sub">Vielfalt</span></div>
+            <div class="stil-card"><span class="stil-card-label">Ø Satz</span><strong id="stil-m-avgs">—</strong><span id="stil-m-avgs-hint" class="stil-card-sub">Ziel 14–22</span></div>
+            <div class="stil-card"><span class="stil-card-label">Zitat %</span><strong id="stil-m-quote">—</strong><span id="stil-m-fn-hint" class="stil-card-sub">FN —</span></div>
+          </div>
+
+          <div class="section-label-row" style="margin-top: 8px;">
+            <span class="section-label">Satzrhythmus (Klick → Sprung)</span>
+            <span id="stil-rhythm-dist" class="field-hint">—</span>
+          </div>
+          <div id="lek-style-sparkline" class="stil-sparkline" aria-label="Satzrhythmus-Sparkline"></div>
+
+          <div id="lek-style-marotten-box" class="stil-marotten-box" hidden>
+            <div class="section-label">Lieblingsmarotten (<code>stil_marotten.txt</code>)</div>
+            <div id="lek-style-marotten-chips" class="stil-chips"></div>
+          </div>
+
+          <div class="section-label" style="margin-top: 8px;">Papier-Heatmap (1 Kategorie aktiv)</div>
+          <div id="lek-style-heatmap-chips" class="stil-chips">
+            <button type="button" class="stil-chip is-active" data-hm="">Aus</button>
+            <button type="button" class="stil-chip" data-hm="bandwurm">Bandwurm</button>
+            <button type="button" class="stil-chip" data-hm="repetition">Wiederholungen</button>
+            <button type="button" class="stil-chip" data-hm="filler">Füllwörter</button>
+            <button type="button" class="stil-chip" data-hm="marotte">Marotten</button>
+            <button type="button" class="stil-chip" data-hm="nominal">Nominalstil</button>
+            <button type="button" class="stil-chip" data-hm="passive">Passiv</button>
+          </div>
+
+          <div class="section-label-row" style="margin-top: 8px;">
+            <span class="section-label">Hinweise</span>
+            <span id="lek-style-count" class="field-hint">—</span>
+          </div>
+          <ul id="lek-style-list" class="lek-list"></ul>
+        </div>
+
+        <!-- Ansicht: Buch-Vergleich / Kapitel-Röntgen -->
+        <div id="lek-style-view-book" class="stil-view" hidden>
+          <button id="lek-btn-book-xray" class="btn btn-primary btn-full" type="button">Kapitel-Röntgen starten</button>
+          <div id="lek-book-xray-status" class="field-hint" style="margin-top: 4px;">Alle aktiven Projektkapitel vergleichen (Klick öffnet Kapitel).</div>
+          <div class="stil-table-wrap">
+            <table id="lek-book-xray-table" class="stil-table">
+              <thead>
+                <tr>
+                  <th data-sort="title">Kapitel</th>
+                  <th data-sort="words">Wörter</th>
+                  <th data-sort="avg">Ø S.</th>
+                  <th data-sort="lix">LIX</th>
+                  <th data-sort="wstf">WSTF</th>
+                  <th data-sort="mattr">MATTR</th>
+                  <th data-sort="quote">Zitat %</th>
+                  <th>Rhythmus</th>
+                </tr>
+              </thead>
+              <tbody id="lek-book-xray-body"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- Sub-Tab 4: Mikrotypografie v2 (WASM) & 80/20-Kommavorschläge -->

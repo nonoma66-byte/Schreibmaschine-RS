@@ -24,7 +24,7 @@ use sm_core::{
     BibEntry, BibFetchResult, BibHygieneReport, BibPreviewResult, BibRadarHit,
     FootnoteMatchCandidate, ManualBibSection, ParsedReferenceCandidate,
     analyze_commas as core_analyze_commas,
-    analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
+    analyze_quotes as core_analyze_quotes,
     apply_hyphenation_exceptions, apply_project_quote_conversion, build_chapter_context,
     build_lookup_url, check_text_spelling, compile_inline, compile_staged,
     create_project_with_template, create_snapshot as core_create_snapshot,
@@ -38,7 +38,7 @@ use sm_core::{
     list_available_csl_styles, list_available_dictionaries, list_notes as core_list_notes,
     list_resources_with_status, list_snapshot_files as core_list_snapshot_files,
     list_snapshots as core_list_snapshots, list_taxo_cards as core_list_taxo_cards,
-    load_dictionary, load_filler_words, load_hyphenation_exceptions, load_all_presets,
+    load_dictionary, load_hyphenation_exceptions, load_all_presets, load_style_marotten,
     load_project, load_resource_manifest, load_settings, load_theme_css as core_load_theme_css,
     maybe_create_auto_snapshot, migrate_legacy_yaml as core_migrate_legacy_yaml,
     move_book_block as core_move_book_block, move_project_chapter, prepare_book_export,
@@ -61,7 +61,7 @@ use sm_core::{
     ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions, ProjectTypography,
     ProjectUiConfig, ProjectVocabulary, QuoteReport, RadarHit, RadarSectionGroup, RecentEntry,
     ResourceResolver, ResourceStatusDto, RulerButtonsSettings, SnapshotInfo, SpellDictionary,
-    SpellIssue, StagedCompileRequest, StyleIssue, StyleOptions, SynonymGroup, TaxoCard,
+    SpellIssue, StagedCompileRequest, SynonymGroup, TaxoCard,
     TaxoProfile, ThemeAtmosphere, ThemeDesk, ThemeMechanics, ThemePreview, ThemeRuler,
     ThemeSettings, ThesaurusIndex, TypstCompiler, UiSettings, VocabularyDto, ZipSummary,
     NOTES_DIR_NAME, PROJECT_MANIFEST_NAME, VOCABULARY_FILE_NAME,
@@ -1628,19 +1628,17 @@ pub async fn lookup_synonyms(
 }
 
 #[tauri::command]
-pub async fn analyze_style(
+pub fn read_style_marotten(
     app: tauri::AppHandle,
-    text: String,
     project_dir: Option<String>,
-    opts: StyleOptions,
-) -> Result<Vec<StyleIssue>, String> {
-    let resolver = build_resolver(&app, project_dir.as_deref())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let fillers = load_filler_words(&resolver);
-        Ok(core_analyze_style(&text, &fillers, &opts))
-    })
-    .await
-    .map_err(|e| format!("Stilprüfung fehlgeschlagen: {e}"))?
+) -> Result<Vec<String>, String> {
+    let data_dir = resolve_data_dir(&app)?;
+    let proj = project_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    Ok(load_style_marotten(proj.as_deref(), &data_dir.path))
 }
 
 #[tauri::command]

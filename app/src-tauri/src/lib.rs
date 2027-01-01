@@ -188,7 +188,7 @@ pub fn run() {
             commands::add_vocabulary_word,
             commands::remove_vocabulary_word,
             commands::lookup_synonyms,
-            commands::analyze_style,
+            commands::read_style_marotten,
             commands::open_lookup_url,
             commands::open_dicts_folder,
             commands::analyze_commas,

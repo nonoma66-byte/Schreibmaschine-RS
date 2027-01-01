@@ -1,0 +1,7 @@
+id = "stilmetrik"
+name = "Stilmetrik & Kapitel-Röntgen"
+version = "1.0.0"
+description = "Deterministische Stil-, Rhythmus-, Lesbarkeits- und Kapitel-Röntgen-Engine (Blood-WASM) im Lektorats-Tab „Stil & Synonyme“."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

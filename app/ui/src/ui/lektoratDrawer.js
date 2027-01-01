@@ -14,7 +14,7 @@ import {
   updateMarkAttrs,
 } from "../editor/lektoratMarks.js";
 import { analyzeQuotesLocal, resolveQuotePair } from "../editor/smartQuotes.js";
-import { loadWasmModule } from "../wasmLoader.js";
+import { loadWasmModule, pluginAssetUrl } from "../wasmLoader.js";
 import { readPluginConfig, writePluginConfig } from "../api/tauri.js";
 
 const DEFAULT_LOOKUP_SOURCES = [
@@ -62,6 +62,7 @@ export function setupLektoratDrawer({
   getProjectTypography,
   saveQuoteStylePreference,
   getManifestPath,
+  openChapterFile,
   isTauriRuntime,
   drawers,
   api,
@@ -71,8 +72,8 @@ export function setupLektoratDrawer({
   let settings = {
     spell_lang: "de_DE",
     spell_squiggles: true,
-    repeat_window_words: 25,
-    max_sentence_words: 35,
+    repeat_window_words: 50,
+    max_sentence_words: 30,
     smart_quotes_typing: true,
     quote_ratio_warn_percent: 30,
     quote_min_words: 3,
@@ -81,7 +82,14 @@ export function setupLektoratDrawer({
   let activeTab = "spell";
   let focusModeActive = false;
   let lastSpellIssues = [];
+  let lastStyleResult = null;
   let lastStyleIssues = [];
+  let activeHeatmapCategory = "";
+  let styleViewMode = "chapter";
+  let lastBookXrayRows = [];
+  let bookXraySort = { key: "order", dir: 1 };
+  let styleListsCache = null;
+  let styleWasmPromise = null;
   let lastMicroMatches = [];
   let lastCommaHints = [];
   let ignoredMicroIds = new Set();
@@ -527,15 +535,181 @@ export function setupLektoratDrawer({
     }
   }
 
+  // --- Sub-Tab 3: Stilmetrik, Lesbarkeit & Kapitel-Röntgen (stilmetrik.wasm, Spec 032) ---
+  const STYLE_PROFILES = {
+    roman: { label: "Roman / Belletristik", slGoal: "10–18", lixGoal: "35–48", bandwurm: 25 },
+    sachbuch: { label: "Sachbuch / Biografie", slGoal: "14–22", lixGoal: "45–55", bandwurm: 30 },
+    wissenschaft: { label: "Wissenschaft / Archiv", slGoal: "16–26", lixGoal: "55–65", bandwurm: 40 },
+    brief: { label: "Brief / Klar & Direkt", slGoal: "10–16", lixGoal: "35–45", bandwurm: 24 },
+  };
+
+  function parseTomlStringArrays(src) {
+    const out = {};
+    const re = /^\s*([A-Za-z0-9_]+)\s*=\s*\[([\s\S]*?)\]/gm;
+    let m;
+    while ((m = re.exec(src || "")) !== null) {
+      const items = [];
+      const qre = /"((?:[^"\\]|\\.)*)"/g;
+      let q;
+      while ((q = qre.exec(m[2])) !== null) {
+        items.push(q[1].replace(/\\"/g, '"'));
+      }
+      out[m[1]] = items;
+    }
+    return out;
+  }
+
+  async function ensureStyleLists() {
+    if (styleListsCache) return styleListsCache;
+    let extra_fillers = null;
+    let funktionsverben = null;
+    try {
+      const r1 = await fetch(pluginAssetUrl("stilmetrik", "lists/fuellwoerter_de.toml"));
+      if (r1.ok) {
+        const parsed = parseTomlStringArrays(await r1.text());
+        const items = [];
+        for (const [cat, words] of Object.entries(parsed)) {
+          for (const w of words) items.push({ word: w, category: cat });
+        }
+        if (items.length > 0) extra_fillers = items;
+      }
+    } catch {
+      // Engine-Defaults greifen
+    }
+    try {
+      const r2 = await fetch(pluginAssetUrl("stilmetrik", "lists/funktionsverben_de.toml"));
+      if (r2.ok) {
+        const parsed = parseTomlStringArrays(await r2.text());
+        if (Array.isArray(parsed.phrases) && parsed.phrases.length > 0) {
+          funktionsverben = parsed.phrases;
+        }
+      }
+    } catch {
+      // Engine-Defaults greifen
+    }
+    styleListsCache = { extra_fillers, funktionsverben };
+    return styleListsCache;
+  }
+
+  async function getStyleWasm() {
+    if (!styleWasmPromise) {
+      styleWasmPromise = loadWasmModule({
+        pluginId: "stilmetrik",
+        file: "stilmetrik.wasm",
+      }).catch((err) => {
+        styleWasmPromise = null;
+        throw err;
+      });
+    }
+    return styleWasmPromise;
+  }
+
   function getStyleOpts() {
+    const profile = document.getElementById("lek-style-profile")?.value || "sachbuch";
+    const profCfg = STYLE_PROFILES[profile] || STYLE_PROFILES.sachbuch;
     return {
-      check_fillers: document.getElementById("lek-style-fillers")?.checked ?? true,
-      check_repetitions: document.getElementById("lek-style-repeats")?.checked ?? true,
-      check_long_sentences: document.getElementById("lek-style-long")?.checked ?? true,
-      check_sentence_starts: document.getElementById("lek-style-starts")?.checked ?? true,
-      repeat_window_words: parseInt(document.getElementById("lek-style-window")?.value || "25", 10) || 25,
-      max_sentence_words: parseInt(document.getElementById("lek-style-maxlen")?.value || "35", 10) || 35,
+      profile,
+      include_footnotes: document.getElementById("lek-style-inc-fn")?.checked ?? false,
+      exclude_quotes: document.getElementById("lek-style-excl-quotes")?.checked ?? true,
+      repeat_window_words: Math.max(5, parseInt(document.getElementById("lek-style-window")?.value || "50", 10) || 50),
+      max_sentence_words: Math.max(12, parseInt(document.getElementById("lek-style-maxlen")?.value || String(profCfg.bandwurm), 10) || profCfg.bandwurm),
     };
+  }
+
+  async function buildStyleContextExtras() {
+    const projDir = getProjectDir?.() || null;
+    const lists = await ensureStyleLists();
+    let marotten = [];
+    if (isTauriRuntime() && typeof api.readStyleMarotten === "function") {
+      try {
+        marotten = (await api.readStyleMarotten(projDir)) || [];
+      } catch {
+        marotten = [];
+      }
+    }
+    const vocabSet = new Set();
+    for (const w of currentVocab?.project_words || []) vocabSet.add(w);
+    for (const w of currentVocab?.personal_words || []) vocabSet.add(w);
+    if (projDir && isTauriRuntime() && typeof api.taxoList === "function") {
+      try {
+        const cards = (await api.taxoList(projDir)) || [];
+        for (const c of cards) {
+          if (c?.title) vocabSet.add(c.title);
+          if (Array.isArray(c?.aliases)) {
+            for (const a of c.aliases) vocabSet.add(a);
+          }
+        }
+      } catch {
+        // Optional
+      }
+    }
+    return {
+      extra_fillers: lists.extra_fillers || undefined,
+      funktionsverben: lists.funktionsverben || undefined,
+      marotten: marotten.length > 0 ? marotten : undefined,
+      vocab_ignore: vocabSet.size > 0 ? [...vocabSet] : undefined,
+    };
+  }
+
+  function renderSparklineSvg(sentences, { width = 260, height = 38, interactive = false, view = null } = {}) {
+    if (!Array.isArray(sentences) || sentences.length === 0) {
+      return '<span class="field-hint">Keine Sätze erkannt.</span>';
+    }
+    const maxW = Math.max(10, ...sentences.map((s) => s.words || 0));
+    const n = sentences.length;
+    const gap = n > 60 ? 0.5 : 1;
+    const bw = Math.max(1.5, (width - gap * (n - 1)) / n);
+    const totalW = Math.max(width, n * (bw + gap));
+    const colorMap = {
+      short: "var(--stil-bar-short, #60a5fa)",
+      medium: "var(--stil-bar-med, #34d399)",
+      long: "var(--stil-bar-long, #fbbf24)",
+      bandwurm: "var(--stil-bar-band, #f87171)",
+    };
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 ${totalW.toFixed(1)} ${height}`);
+    svg.setAttribute("class", interactive ? "stil-spark-svg is-interactive" : "stil-spark-svg is-mini");
+    svg.setAttribute("preserveAspectRatio", "none");
+
+    sentences.forEach((s, idx) => {
+      const h = Math.max(3, Math.round(((s.words || 1) / maxW) * (height - 4)));
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", (idx * (bw + gap)).toFixed(1));
+      rect.setAttribute("y", (height - h).toFixed(1));
+      rect.setAttribute("width", bw.toFixed(1));
+      rect.setAttribute("height", String(h));
+      rect.setAttribute("rx", "1");
+      rect.setAttribute("fill", colorMap[s.bucket] || colorMap.medium);
+      if (interactive) {
+        rect.setAttribute("class", "stil-spark-bar");
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        title.textContent = `Satz ${idx + 1} (${s.words} W.): ${s.preview || ""}`;
+        rect.appendChild(title);
+        rect.addEventListener("click", () => {
+          if (view) jumpToEditorPos(view, s.start_u16, s.end_u16, { focus: true });
+        });
+      }
+      svg.appendChild(rect);
+    });
+    return svg;
+  }
+
+  function formatDeNum(v, dec = 1) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+    return v.toFixed(dec).replace(".", ",");
+  }
+
+  function applyStyleHeatmap() {
+    const view = getEditorView?.();
+    if (!view) return;
+    if (!activeHeatmapCategory || focusModeActive) {
+      setFillerHighlights(view, []);
+      return;
+    }
+    const filtered = lastStyleIssues
+      .filter((i) => i.category === activeHeatmapCategory)
+      .map((i) => ({ from_utf16: i.start_u16, to_utf16: i.end_u16 }));
+    setFillerHighlights(view, filtered);
   }
 
   function renderStyleIssues() {
@@ -543,17 +717,78 @@ export function setupLektoratDrawer({
     const countEl = document.getElementById("lek-style-count");
     const view = getEditorView?.();
     if (!list || !view) return;
-    const hlFillers = document.getElementById("lek-style-hl")?.checked ?? false;
-    setFillerHighlights(
-      view,
-      hlFillers && !focusModeActive ? lastStyleIssues.filter((i) => i.kind === "filler") : [],
-    );
+
+    applyStyleHeatmap();
+
+    const profCfg = STYLE_PROFILES[lastStyleResult?.profile || getStyleOpts().profile] || STYLE_PROFILES.sachbuch;
+    const m = lastStyleResult?.metrics;
+    const setTxt = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    if (m) {
+      setTxt("stil-m-lix", formatDeNum(m.lix, 1));
+      setTxt("stil-m-lix-hint", `Ziel ${profCfg.lixGoal}`);
+      setTxt("stil-m-wstf", formatDeNum(m.wstf, 1));
+      setTxt("stil-m-flesch", formatDeNum(m.flesch_de, 1));
+      setTxt("stil-m-mattr", formatDeNum(m.mattr, 2));
+      setTxt("stil-m-avgs", formatDeNum(m.avg_sentence_len, 1));
+      setTxt("stil-m-avgs-hint", `Ziel ${profCfg.slGoal} W.`);
+      setTxt("stil-m-quote", `${formatDeNum(m.quote_share_pct, 1)} %`);
+      setTxt("stil-m-fn-hint", `FN ${formatDeNum(m.footnote_share_pct, 1)} %`);
+      setTxt(
+        "stil-rhythm-dist",
+        `${m.word_count} W. · K:${m.short_sentences} M:${m.medium_sentences} L:${m.long_sentences} B:${m.bandwurm_sentences}`,
+      );
+      setTxt(
+        "lek-style-meta",
+        `${lastStyleResult.engine} v${lastStyleResult.version} · Nominal: ${m.nominal_count} · Passiv: ${m.passive_count} · Hilfsverben: ${m.aux_verb_count}`,
+      );
+    }
+
+    const sparkHost = document.getElementById("lek-style-sparkline");
+    if (sparkHost) {
+      sparkHost.innerHTML = "";
+      const svg = renderSparklineSvg(lastStyleResult?.sentences || [], {
+        width: 260,
+        height: 38,
+        interactive: true,
+        view,
+      });
+      if (typeof svg === "string") sparkHost.innerHTML = svg;
+      else sparkHost.appendChild(svg);
+    }
+
+    const marottenBox = document.getElementById("lek-style-marotten-box");
+    const marottenChips = document.getElementById("lek-style-marotten-chips");
+    const mCounts = lastStyleResult?.marotten_counts || [];
+    if (marottenBox && marottenChips) {
+      marottenBox.hidden = mCounts.length === 0;
+      marottenChips.innerHTML = "";
+      for (const mc of mCounts) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "stil-chip";
+        btn.textContent = `${mc.term} ×${mc.count}`;
+        btn.addEventListener("click", () => {
+          const hit = lastStyleIssues.find(
+            (i) => i.category === "marotte" && i.word.toLowerCase() === mc.term.toLowerCase(),
+          );
+          if (hit) jumpToEditorPos(view, hit.start_u16, hit.end_u16, { focus: true });
+        });
+        marottenChips.appendChild(btn);
+      }
+    }
+
+    const shown = activeHeatmapCategory
+      ? lastStyleIssues.filter((i) => i.category === activeHeatmapCategory)
+      : lastStyleIssues;
     if (countEl) {
       countEl.textContent =
-        lastStyleIssues.length === 0 ? "Keine Stil-Hinweise" : `${lastStyleIssues.length} Hinweis(e)`;
+        shown.length === 0 ? "Keine Stil-Hinweise" : `${shown.length} Hinweis(e)`;
     }
     list.innerHTML = "";
-    for (const issue of lastStyleIssues.slice(0, 120)) {
+    for (const issue of shown.slice(0, 150)) {
       const li = document.createElement("li");
       li.className = "lek-item";
       const head = document.createElement("div");
@@ -563,7 +798,12 @@ export function setupLektoratDrawer({
       btn.className = "lek-jump-btn";
       btn.textContent = issue.message;
       btn.addEventListener("click", () => {
-        jumpToEditorPos(view, issue.from_utf16, issue.to_utf16, { focus: true });
+        jumpToEditorPos(view, issue.start_u16, issue.end_u16, { focus: true });
+        if (issue.category === "repetition" && issue.word) {
+          const synInp = document.getElementById("lek-syn-input");
+          if (synInp) synInp.value = issue.word;
+          runSynonymSearch(issue.word);
+        }
       });
       const loc = document.createElement("span");
       loc.className = "field-hint";
@@ -574,23 +814,162 @@ export function setupLektoratDrawer({
       snip.className = "lek-preview";
       snip.textContent = issue.snippet;
       li.append(head, snip);
-      list.append(li);
+      list.appendChild(li);
     }
   }
 
   async function runStyleScan() {
-    if (!isTauriRuntime()) return;
     const view = getEditorView?.();
     if (!view) return;
+    const metaEl = document.getElementById("lek-style-meta");
     try {
-      lastStyleIssues = await api.analyzeStyle(
-        view.state.doc.toString(),
-        getProjectDir?.() || null,
-        getStyleOpts(),
-      );
+      const handle = await getStyleWasm();
+      const opts = getStyleOpts();
+      const extras = await buildStyleContextExtras();
+      const resp = handle.callJson("analyze_style", {
+        text: view.state.doc.toString(),
+        ...opts,
+        ...extras,
+      });
+      if (!resp?.ok) {
+        notify?.(`Stilmetrik-Fehler: ${resp?.error || "Unbekannt"}`, true);
+        return;
+      }
+      lastStyleResult = resp;
+      lastStyleIssues = resp.findings || [];
       renderStyleIssues();
     } catch (err) {
+      if (metaEl) metaEl.textContent = `Fehler beim Laden von stilmetrik.wasm: ${err}`;
       notify?.(`Stilprüfung fehlgeschlagen: ${err}`, true);
+    }
+  }
+
+  function renderBookXrayTable() {
+    const tbody = document.getElementById("lek-book-xray-body");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    if (lastBookXrayRows.length === 0) return;
+
+    const lixVals = lastBookXrayRows.map((r) => r.lix).filter((v) => v > 0);
+    const avgLix = lixVals.length ? lixVals.reduce((a, b) => a + b, 0) / lixVals.length : 0;
+    const wordVals = [...lastBookXrayRows.map((r) => r.words)].sort((a, b) => a - b);
+    const medianWords = wordVals.length ? wordVals[Math.floor(wordVals.length / 2)] : 0;
+
+    const sorted = [...lastBookXrayRows].sort((a, b) => {
+      const k = bookXraySort.key;
+      const va = a[k] ?? 0;
+      const vb = b[k] ?? 0;
+      if (typeof va === "string") return va.localeCompare(String(vb), "de") * bookXraySort.dir;
+      return (va - vb) * bookXraySort.dir;
+    });
+
+    const projDir = getProjectDir?.() || "";
+    for (const row of sorted) {
+      const tr = document.createElement("tr");
+      const isOutlier =
+        (avgLix > 0 && Math.abs(row.lix - avgLix) > 8) ||
+        (medianWords > 200 && row.words < medianWords * 0.35);
+      if (isOutlier) tr.className = "is-outlier";
+      tr.title = isOutlier ? "Ausreißer-Kapitel im Buch-Vergleich — Klick öffnet Kapitel" : "Klick öffnet Kapitel";
+      tr.addEventListener("click", () => {
+        if (!row.file || typeof openChapterFile !== "function") return;
+        const full = projDir ? `${projDir.replace(/[\\/]+$/, "")}/${row.file.replace(/^[\\/]+/, "")}` : row.file;
+        openChapterFile(full);
+      });
+
+      const tdTitle = document.createElement("td");
+      tdTitle.className = "stil-td-title";
+      tdTitle.textContent = row.title || row.file;
+
+      const tdWords = document.createElement("td");
+      tdWords.textContent = String(row.words);
+      const tdAvg = document.createElement("td");
+      tdAvg.textContent = formatDeNum(row.avg, 1);
+      const tdLix = document.createElement("td");
+      tdLix.textContent = formatDeNum(row.lix, 1);
+      const tdWstf = document.createElement("td");
+      tdWstf.textContent = formatDeNum(row.wstf, 1);
+      const tdMattr = document.createElement("td");
+      tdMattr.textContent = formatDeNum(row.mattr, 2);
+      const tdQuote = document.createElement("td");
+      tdQuote.textContent = `${formatDeNum(row.quote, 0)}%`;
+      const tdSpark = document.createElement("td");
+      const svg = renderSparklineSvg(row.sentences, { width: 58, height: 16, interactive: false });
+      if (typeof svg === "string") tdSpark.innerHTML = svg;
+      else tdSpark.appendChild(svg);
+
+      tr.append(tdTitle, tdWords, tdAvg, tdLix, tdWstf, tdMattr, tdQuote, tdSpark);
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function runBookXray() {
+    const statusEl = document.getElementById("lek-book-xray-status");
+    const manifestPath = getManifestPath?.();
+    if (!manifestPath || !isTauriRuntime() || typeof api.readProjectChapters !== "function") {
+      if (statusEl) statusEl.textContent = "Kein Buchprojekt geöffnet.";
+      return;
+    }
+    try {
+      if (statusEl) statusEl.textContent = "Lade Kapitel & analysiere mit stilmetrik.wasm…";
+      const [handle, chapters, extras] = await Promise.all([
+        getStyleWasm(),
+        api.readProjectChapters(manifestPath),
+        buildStyleContextExtras(),
+      ]);
+      const opts = getStyleOpts();
+      const rows = [];
+      for (let idx = 0; idx < (chapters || []).length; idx += 1) {
+        const ch = chapters[idx];
+        const res = handle.callJson("analyze_style", {
+          text: ch.content || "",
+          ...opts,
+          ...extras,
+        });
+        const m = res?.metrics || {};
+        rows.push({
+          order: idx,
+          title: ch.title || ch.file,
+          file: ch.file,
+          words: m.word_count || 0,
+          avg: m.avg_sentence_len || 0,
+          lix: m.lix || 0,
+          wstf: m.wstf || 0,
+          mattr: m.mattr || 0,
+          quote: m.quote_share_pct || 0,
+          sentences: (res?.sentences || []).slice(0, 60),
+        });
+      }
+      lastBookXrayRows = rows;
+      renderBookXrayTable();
+      if (statusEl) {
+        const totalWords = rows.reduce((a, r) => a + r.words, 0);
+        statusEl.textContent = `${rows.length} Kapitel analysiert (${totalWords} Wörter).`;
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `Fehler beim Kapitel-Röntgen: ${err}`;
+      notify?.(`Kapitel-Röntgen fehlgeschlagen: ${err}`, true);
+    }
+  }
+
+  function setStyleViewMode(mode) {
+    styleViewMode = mode === "book" ? "book" : "chapter";
+    const chBtn = document.getElementById("lek-style-mode-chapter");
+    const bkBtn = document.getElementById("lek-style-mode-book");
+    const chView = document.getElementById("lek-style-view-chapter");
+    const bkView = document.getElementById("lek-style-view-book");
+    if (chBtn) {
+      chBtn.classList.toggle("is-active", styleViewMode === "chapter");
+      chBtn.setAttribute("aria-selected", String(styleViewMode === "chapter"));
+    }
+    if (bkBtn) {
+      bkBtn.classList.toggle("is-active", styleViewMode === "book");
+      bkBtn.setAttribute("aria-selected", String(styleViewMode === "book"));
+    }
+    if (chView) chView.hidden = styleViewMode !== "chapter";
+    if (bkView) bkView.hidden = styleViewMode !== "book";
+    if (styleViewMode === "book" && lastBookXrayRows.length === 0) {
+      runBookXray();
     }
   }
 
@@ -1225,15 +1604,42 @@ export function setupLektoratDrawer({
     }
   });
   document.getElementById("lek-btn-style-scan")?.addEventListener("click", runStyleScan);
-  ["lek-style-fillers", "lek-style-repeats", "lek-style-long", "lek-style-starts", "lek-style-window", "lek-style-maxlen"].forEach((id) => {
+  document.getElementById("lek-btn-book-xray")?.addEventListener("click", runBookXray);
+  document.getElementById("lek-style-mode-chapter")?.addEventListener("click", () => setStyleViewMode("chapter"));
+  document.getElementById("lek-style-mode-book")?.addEventListener("click", () => setStyleViewMode("book"));
+  document.getElementById("lek-style-profile")?.addEventListener("change", (e) => {
+    const profCfg = STYLE_PROFILES[e.target.value] || STYLE_PROFILES.sachbuch;
+    const maxLen = document.getElementById("lek-style-maxlen");
+    if (maxLen) maxLen.value = String(profCfg.bandwurm);
+    if (styleViewMode === "book") runBookXray();
+    else runStyleScan();
+  });
+  ["lek-style-inc-fn", "lek-style-excl-quotes", "lek-style-window", "lek-style-maxlen"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", () => {
       settings.repeat_window_words = getStyleOpts().repeat_window_words;
       settings.max_sentence_words = getStyleOpts().max_sentence_words;
       persistSettings();
-      runStyleScan();
+      if (styleViewMode === "book") runBookXray();
+      else runStyleScan();
     });
   });
-  document.getElementById("lek-style-hl")?.addEventListener("change", renderStyleIssues);
+  document.querySelectorAll("#lek-style-heatmap-chips .stil-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeHeatmapCategory = btn.dataset.hm || "";
+      document.querySelectorAll("#lek-style-heatmap-chips .stil-chip").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      renderStyleIssues();
+    });
+  });
+  document.querySelectorAll("#lek-book-xray-table th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.sort;
+      if (bookXraySort.key === k) bookXraySort.dir *= -1;
+      else bookXraySort = { key: k, dir: k === "title" ? 1 : -1 };
+      renderBookXrayTable();
+    });
+  });
 
   // Mikrotypografie v2 (WASM)
   document.getElementById("lek-micro-profile")?.addEventListener("change", (e) => {
@@ -1367,9 +1773,9 @@ export function setupLektoratDrawer({
       const sq = document.getElementById("lek-spell-squiggles");
       if (sq) sq.checked = settings.spell_squiggles !== false;
       const win = document.getElementById("lek-style-window");
-      if (win) win.value = String(settings.repeat_window_words || 25);
+      if (win) win.value = String(settings.repeat_window_words || 50);
       const maxLen = document.getElementById("lek-style-maxlen");
-      if (maxLen) maxLen.value = String(settings.max_sentence_words || 35);
+      if (maxLen) maxLen.value = String(settings.max_sentence_words || 30);
       const sqTyping = document.getElementById("lek-smart-quotes");
       if (sqTyping) sqTyping.checked = settings.smart_quotes_typing !== false;
       const minW = document.getElementById("lek-quote-min-words");

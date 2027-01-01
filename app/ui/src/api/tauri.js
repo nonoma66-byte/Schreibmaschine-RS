@@ -114,8 +114,8 @@ export async function lookupSynonyms(word, projectDir = null) {
   return invoke("lookup_synonyms", { word, projectDir: projectDir || null });
 }
 
-export async function analyzeStyle(text, projectDir = null, opts = {}) {
-  return invoke("analyze_style", { text, projectDir: projectDir || null, opts });
+export async function readStyleMarotten(projectDir = null) {
+  return invoke("read_style_marotten", { projectDir: projectDir || null });
 }
 
 export async function openLookupUrl(template, word) {

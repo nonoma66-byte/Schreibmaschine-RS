@@ -1,0 +1,27 @@
+# Schreibmaschine RS — Kategorisierte Füllwörter, Verstärker, Weichmacher & Kanzleisprache (UTF-8)
+# Wird von stilmetrik.wasm (Spec 032) im Lektorats-Tab „Stil & Synonyme“ gelesen.
+
+filler = [
+  "aber", "allerdings", "also", "eigentlich", "einfach", "etwa",
+  "halt", "ja", "jedenfalls", "mal", "nun", "nur", "schon",
+  "übrigens", "zwar",
+]
+
+amplifier = [
+  "absolut", "äußerst", "besonders", "enorm", "extrem", "ganz",
+  "geradezu", "höchst", "riesig", "sehr", "sogar", "total",
+  "überaus", "unglaublich", "völlig", "wirklich", "ziemlich",
+]
+
+softener = [
+  "einigermaßen", "etwas", "gewissermaßen", "irgendwie", "irgendwo",
+  "kaum", "möglicherweise", "natürlich", "offenbar", "quasi",
+  "recht", "scheinbar", "schlicht", "sicherlich", "sozusagen",
+  "überhaupt", "vielleicht", "wohl",
+]
+
+bureaucracy = [
+  "beziehungsweise", "diesbezüglich", "erfolgen", "gegebenenfalls",
+  "hinsichtlich", "infolge", "insbesondere", "jedoch", "mittels",
+  "nichtsdestotrotz", "seitens", "sowie", "zwecks",
+]

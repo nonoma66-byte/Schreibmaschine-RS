@@ -9,7 +9,6 @@ import {
   analyzeCommas,
   analyzeImportText,
   analyzeQuotes,
-  analyzeStyle,
   applyDiffMarks,
   audioListAmbiencePresets,
   audioListProfiles,
@@ -108,6 +107,7 @@ import {
   readNote,
   readPluginConfig,
   readProjectChapters,
+  readStyleMarotten,
   recordRecentItem,
   removeChapter,
   removeBookBlock,
@@ -4372,6 +4372,7 @@ async function init() {
     getProjectLang: () => state.project?.meta?.lang || "de",
     getProjectTypography: () => state.project?.typography || null,
     getManifestPath: () => state.project?.manifest_path || null,
+    openChapterFile: (path) => handleOpenSpecificFile(path, { checkDirty: true }),
     saveQuoteStylePreference: async ({ quotes, italicize_quote_marks }) => {
       if (state.project?.manifest_path && isTauriRuntime()) {
         try {
@@ -4408,7 +4409,9 @@ async function init() {
       addVocabularyWord,
       removeVocabularyWord,
       lookupSynonyms,
-      analyzeStyle,
+      readStyleMarotten,
+      readProjectChapters,
+      taxoList,
       analyzeCommas,
       textCoreCheckCommas,
       analyzeQuotes,
