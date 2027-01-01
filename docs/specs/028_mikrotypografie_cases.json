@@ -1,269 +1,455 @@
 {
-"schema_version": "1.0",
+"schema_version": "2.0",
 "spec": "028_mikrotypografie_engine_v2",
 "default_options": {
+"profile": "buchsatz",
 "date_space": "nbsp",
 "numeric_date": "preserve",
+"dim_space": "nnbsp",
 "austrian_months": true,
 "tight_year_ranges": true,
-"archive_signature_guard": true
+"archive_signature_guard": true,
+"proper_nouns_mode": "review"
 },
 "cases": [
 {
-"id": "DT-01",
-"category": "date_full",
+"id": "G1-01",
+"group": "date",
 "input": "am 1. Mai 1827 in Dessau",
-"expected_auto": "am 1.\u00A0Mai\u00A01827 in Dessau",
+"expected_safe": "am 1.\u00A0Mai\u00A01827 in Dessau",
 "expected_rules": ["date.full"],
 "expected_review_count": 0
 },
 {
-"id": "DT-02",
-"category": "date_full",
+"id": "G1-02",
+"group": "date",
 "input": "Dessau, den 12. Mai 1819",
-"expected_auto": "Dessau, den 12.\u00A0Mai\u00A01819",
+"expected_safe": "Dessau, den 12.\u00A0Mai\u00A01819",
 "expected_rules": ["date.full"],
 "expected_review_count": 0
 },
 {
-"id": "DT-03",
-"category": "date_abbrev",
-"input": "am 3. Feb. 1912",
-"expected_auto": "am 3.\u00A0Feb.\u00A01912",
-"expected_rules": ["date.abbrev_month"],
+"id": "G1-03",
+"group": "date",
+"input": "am 3. Feb. 1912 und im Jänner 1848",
+"expected_safe": "am 3.\u00A0Feb.\u00A01912 und im Jänner\u00A01848",
+"expected_rules": ["date.abbrev_month", "date.month_year"],
 "expected_review_count": 0
 },
 {
-"id": "DT-04",
-"category": "date_austrian",
-"input": "im Jänner 1848",
-"expected_auto": "im Jänner\u00A01848",
-"expected_rules": ["date.month_year"],
-"expected_review_count": 0
-},
-{
-"id": "DT-05",
-"category": "date_partial",
-"input": "am 14. März ohne Jahr",
-"expected_auto": "am 14.\u00A0März ohne Jahr",
-"expected_rules": ["date.day_month"],
-"expected_review_count": 0
-},
-{
-"id": "DT-06",
-"category": "date_full",
-"input": "Montag, den 1. Januar 2027",
-"expected_auto": "Montag, den 1.\u00A0Januar\u00A02027",
-"expected_rules": ["date.full"],
-"expected_review_count": 0
-},
-{
-"id": "DT-07",
-"category": "date_dual_calendar",
+"id": "G1-04",
+"group": "date",
 "input": "am 12./24. Mai 1819 (jul./greg.)",
-"expected_auto": "am 12./24.\u00A0Mai\u00A01819 (jul./greg.)",
+"expected_safe": "am 12./24.\u00A0Mai\u00A01819 (jul./greg.)",
 "expected_rules": ["date.dual_calendar"],
 "expected_review_count": 0
 },
 {
-"id": "DR-01",
-"category": "date_numeric",
-"input": "(Abruf: 01.01.2027)",
-"expected_auto": "(Abruf: 01.01.2027)",
-"expected_rules": [],
-"expected_review_count": 0,
-"note": "Kompaktes Zifferndatum bleibt im Modus preserve unverändert"
-},
-{
-"id": "DR-02",
-"category": "date_numeric",
-"input": "am 1. 1. 2027 erschienen",
-"expected_auto": "am 1.\u202F1.\u202F2027 erschienen",
+"id": "G1-05",
+"group": "date",
+"input": "(Abruf: 01.01.2027) und am 1. 1. 2027",
+"expected_safe": "(Abruf: 01.01.2027) und am 1.\u202F1.\u202F2027",
 "expected_rules": ["date.numeric_spaced"],
 "expected_review_count": 0
 },
 {
-"id": "DR-03",
-"category": "range_years",
-"input": "in den Jahren 1810-1815",
-"expected_auto": "in den Jahren 1810\u20131815",
-"expected_rules": ["range.years"],
+"id": "G1-06",
+"group": "date",
+"input": "Am 1. 5. trafen sie sich um 14:30 Uhr.",
+"expected_safe": "Am 1. 5. trafen sie sich um 14:30\u00A0Uhr.",
+"expected_rules": ["date.numeric_partial", "date.time"],
+"expected_review_count": 1
+},
+{
+"id": "G2-01",
+"group": "name_addr",
+"input": "Fürst Leopold I. und Leopold III. Friedrich Franz",
+"expected_safe": "Fürst Leopold\u00A0I. und Leopold\u00A0III. Friedrich Franz",
+"expected_rules": ["name.regnal"],
 "expected_review_count": 0
 },
 {
-"id": "DR-04",
-"category": "range_years",
-"input": "Zeitraum 1810 - 1815",
-"expected_auto": "Zeitraum 1810\u20131815",
-"expected_rules": ["range.years_tighten"],
+"id": "G2-02",
+"group": "name_addr",
+"input": "Friedrich II. und Papst Pius IX. trafen ein.",
+"expected_safe": "Friedrich\u00A0II. und Papst Pius\u00A0IX. trafen ein.",
+"expected_rules": ["name.regnal"],
 "expected_review_count": 0
 },
 {
-"id": "DR-05",
-"category": "range_date_compound",
-"input": "vom 3. Mai - 12. Juni 1827",
-"expected_auto": "vom 3.\u00A0Mai\u00A0\u2013 12.\u00A0Juni\u00A01827",
-"expected_rules": ["range.date_compound"],
+"id": "G2-03",
+"group": "name_addr",
+"input": "I. Einleitung zum Werk",
+"expected_safe": "I. Einleitung zum Werk",
+"expected_rules": [],
+"expected_review_count": 0,
+"note": "Römische Gliederung am Zeilenanfang bleibt unberührt"
+},
+{
+"id": "G2-04",
+"group": "name_addr",
+"input": "im 1. König, 2. Buch Mose und 3. Kapitel der 2. Auflage",
+"expected_safe": "im 1.\u00A0König, 2.\u00A0Buch Mose und 3.\u00A0Kapitel der 2.\u00A0Auflage",
+"expected_rules": ["name.ordinal"],
 "expected_review_count": 0
 },
 {
-"id": "DR-06",
-"category": "range_day_month",
-"input": "vom 12.-14. Mai 1827",
-"expected_auto": "vom 12.\u201314.\u00A0Mai\u00A01827",
-"expected_rules": ["range.day_month"],
-"expected_review_count": 0
-},
-{
-"id": "DR-07",
-"category": "date_slash_year",
-"input": "Wintersemester 1819/20",
-"expected_auto": "Wintersemester 1819/20",
+"id": "G2-05",
+"group": "name_addr",
+"input": "Sie belegte Platz 1. Danach ging sie.",
+"expected_safe": "Sie belegte Platz 1. Danach ging sie.",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
-"id": "DR-08",
-"category": "range_open",
-"input": "geb. 1819-",
-"expected_auto": "geb. 1819\u2013",
+"id": "G2-06",
+"group": "name_addr",
+"input": "1. Weltkrieg: Folgen für Anhalt.",
+"expected_safe": "1. Weltkrieg: Folgen für Anhalt.",
+"expected_review_suggestions": ["Erster Weltkrieg"],
+"expected_rules": ["name.proper_nouns"],
+"expected_review_count": 1,
+"note": "Nominativ stark am Satzanfang"
+},
+{
+"id": "G2-07",
+"group": "name_addr",
+"input": "Der 1. Weltkrieg veränderte Europa.",
+"expected_safe": "Der 1. Weltkrieg veränderte Europa.",
+"expected_review_suggestions": ["Erste Weltkrieg"],
+"expected_rules": ["name.proper_nouns"],
+"expected_review_count": 1,
+"note": "Nominativ schwach nach 'Der'"
+},
+{
+"id": "G2-08",
+"group": "name_addr",
+"input": "Im 1. Weltkrieg und während des 2. Weltkriegs.",
+"expected_safe": "Im 1. Weltkrieg und während des 2. Weltkriegs.",
+"expected_review_suggestions": ["Ersten Weltkrieg", "Zweiten Weltkriegs"],
+"expected_rules": ["name.proper_nouns"],
+"expected_review_count": 2,
+"note": "Obliquer Kasus nach 'Im' und 'des' inkl. Genitiv-s"
+},
+{
+"id": "G2-09",
+"group": "name_addr",
+"input": "In der französischen Revolution und im heiligen römischen Reich.",
+"expected_safe": "In der französischen Revolution und im heiligen römischen Reich.",
+"expected_review_suggestions": ["Französischen Revolution", "Heiligen Römischen Reich"],
+"expected_rules": ["name.proper_nouns"],
+"expected_review_count": 2
+},
+{
+"id": "G2-10",
+"group": "name_addr",
+"input": "Er zitierte: „im 1. Weltkrieg 1916“ aus dem Original.",
+"expected_safe": "Er zitierte: „im 1. Weltkrieg 1916“ aus dem Original.",
+"expected_rules": [],
+"expected_review_count": 0,
+"note": "Zitat-Schutz: historische Quellenschreibweise bleibt unberührt"
+},
+{
+"id": "G2-11",
+"group": "name_addr",
+"input": "J. W. von Goethe, F. W. v. Erdmannsdorff und Prof. Dr. h. c. Müller an St. Johannis",
+"expected_safe": "J.\u202FW.\u00A0von Goethe, F.\u202FW.\u00A0v.\u00A0Erdmannsdorff und Prof.\u00A0Dr.\u00A0h.\u202Fc.\u00A0Müller an St.\u00A0Johannis",
+"expected_rules": ["name.initials", "name.title"],
+"expected_review_count": 0
+},
+{
+"id": "G2-12",
+"group": "name_addr",
+"input": "Kavalierstraße 12, Poststraße 12-14, Askanische Straße 4 a in 06844 Dessau-Roßlau",
+"expected_safe": "Kavalierstraße\u00A012, Poststraße\u00A012\u201314, Askanische Straße\u00A04\u202Fa in 06844\u00A0Dessau-Roßlau",
+"expected_rules": ["addr.de"],
+"expected_review_count": 0
+},
+{
+"id": "G2-13",
+"group": "name_addr",
+"input": "Johann-Sebastian-Bach-Straße 5 und Straße des 17. Juni",
+"expected_safe": "Johann-Sebastian-Bach-Straße\u00A05 und Straße des 17.\u00A0Juni",
+"expected_rules": ["addr.de", "date.day_month"],
+"expected_review_count": 0
+},
+{
+"id": "G2-14",
+"group": "name_addr",
+"input": "Er wohnte 12, rue de Rivoli nahe Boulevard Saint-Germain 45 und Place Vendôme 8.",
+"expected_safe": "Er wohnte 12,\u00A0rue de Rivoli nahe Boulevard Saint-Germain\u00A045 und Place Vendôme\u00A08.",
+"expected_rules": ["addr.fr"],
+"expected_review_count": 0,
+"note": "Französische Straßen inkl. Bindestrich-Schutz bei Saint-Germain"
+},
+{
+"id": "G2-15",
+"group": "name_addr",
+"input": "In Rom an der Via del Corso 18, Via Condotti, n. 12 und Piazza di Spagna 26.",
+"expected_safe": "In Rom an der Via del Corso\u00A018, Via Condotti, n.\u00A012 und Piazza di Spagna\u00A026.",
+"expected_rules": ["addr.it"],
+"expected_review_count": 0
+},
+{
+"id": "G2-16",
+"group": "name_addr",
+"input": "In Madrid: Calle de Alcalá 42 und Plaza Mayor, n.º 4.",
+"expected_safe": "In Madrid: Calle de Alcalá\u00A042 und Plaza Mayor, n.º\u00A04.",
+"expected_rules": ["addr.es"],
+"expected_review_count": 0
+},
+{
+"id": "G2-17",
+"group": "name_addr",
+"input": "In London: 10 Downing Street, 221B Baker Street, 12-14 Fleet Street und St. James’s Place 4.",
+"expected_safe": "In London: 10\u00A0Downing Street, 221B\u00A0Baker Street, 12\u201314\u00A0Fleet Street und St.\u00A0James’s Place\u00A04.",
+"expected_rules": ["addr.en", "name.title"],
+"expected_review_count": 0
+},
+{
+"id": "G3-01",
+"group": "num_unit",
+"input": "Öl auf Leinwand, 45 x 60 cm",
+"expected_safe": "Öl auf Leinwand, 45\u202F\u00D7\u202F60\u202Fcm",
+"expected_rules": ["unit.dim"],
+"expected_review_count": 0
+},
+{
+"id": "G3-02",
+"group": "num_unit",
+"input": "Marmorrelief, 45 * 60 * 12 cm",
+"expected_safe": "Marmorrelief, 45\u202F\u00D7\u202F60\u202F\u00D7\u202F12\u202Fcm",
+"expected_rules": ["unit.dim"],
+"expected_review_count": 0
+},
+{
+"id": "G3-03",
+"group": "num_unit",
+"input": "Blattmaß 12,5x19,0 cm (Plattenmaß 10,2*15,4 cm)",
+"expected_safe": "Blattmaß 12,5\u202F\u00D7\u202F19,0\u202Fcm (Plattenmaß 10,2\u202F\u00D7\u202F15,4\u202Fcm)",
+"expected_rules": ["unit.dim"],
+"expected_review_count": 0
+},
+{
+"id": "G3-04",
+"group": "num_unit",
+"input": "Winkel 45 ° bei -5 °C, 50 % (50%ig) und 12,50 €",
+"expected_safe": "Winkel 45° bei \u22125\u202F°C, 50\u202F% (50%ig) und 12,50\u202F€",
+"expected_rules": ["unit.degree", "num.minus", "unit.percent", "unit.currency"],
+"expected_review_count": 0
+},
+{
+"id": "G3-05",
+"group": "num_unit",
+"input": "Koordinaten 51° 50' 18" N",
+"expected_safe": "Koordinaten 51° 50' 18" N",
+"expected_review_suggestions": ["51°\u202F50\u2032\u202F18\u2033\u202FN"],
+"expected_rules": ["unit.prime"],
+"expected_review_count": 1
+},
+{
+"id": "G3-06",
+"group": "num_unit",
+"input": "Rund 10.000 Besucher kamen 1827.",
+"expected_safe": "Rund 10.000 Besucher kamen 1827.",
+"expected_review_suggestions": ["10\u202F000"],
+"expected_rules": ["num.thousands"],
+"expected_review_count": 1,
+"note": "Jahreszahl 1827 bleibt unberührt"
+},
+{
+"id": "G3-07",
+"group": "num_unit",
+"input": "Wilhelm Müller († 1827)",
+"expected_safe": "Wilhelm Müller (†\u00A01827)",
+"expected_rules": ["num.genealogy"],
+"expected_review_count": 0
+},
+{
+"id": "G4-01",
+"group": "dash_range",
+"input": "in den Jahren 1810-1815 und 1820 - 1825",
+"expected_safe": "in den Jahren 1810\u20131815 und 1820\u20131825",
+"expected_rules": ["range.years", "range.years_tighten"],
+"expected_review_count": 0
+},
+{
+"id": "G4-02",
+"group": "dash_range",
+"input": "vom 3. Mai - 12. Juni 1827 und 12.-14. Mai 1827",
+"expected_safe": "vom 3.\u00A0Mai\u00A0\u2013 12.\u00A0Juni\u00A01827 und 12.\u201314.\u00A0Mai\u00A01827",
+"expected_rules": ["range.date_compound", "range.day_month"],
+"expected_review_count": 0
+},
+{
+"id": "G4-03",
+"group": "dash_range",
+"input": "Wintersemester 1819/20, geb. 1819-",
+"expected_safe": "Wintersemester 1819/20, geb. 1819\u2013",
 "expected_rules": ["range.open_end"],
 "expected_review_count": 0
 },
 {
-"id": "HI-01",
-"category": "historical",
-"input": "im 18./19. Jh. erbaut",
-"expected_auto": "im 18./19.\u00A0Jh. erbaut",
-"expected_rules": ["hist.century"],
+"id": "G4-04",
+"group": "dash_range",
+"input": "Der Bau - ein Hauptwerk - wurde 1773 vollendet.",
+"expected_safe": "Der Bau\u00A0\u2013 ein Hauptwerk\u00A0\u2013 wurde 1773 vollendet.",
+"expected_rules": ["dash.parenthetical"],
 "expected_review_count": 0
 },
 {
-"id": "HI-02",
-"category": "historical",
-"input": "im 3. Jh. v. Chr. belegt",
-"expected_auto": "im 3.\u00A0Jh.\u00A0v.\u202FChr. belegt",
-"expected_rules": ["hist.era"],
-"expected_review_count": 0
+"id": "G4-05",
+"group": "dash_range",
+"input": "Die Bahnstrecke Dessau-Leipzig und Hausnummern 12-14.",
+"expected_safe": "Die Bahnstrecke Dessau-Leipzig und Hausnummern 12-14.",
+"expected_rules": ["dash.route", "range.ambiguous_num"],
+"expected_review_count": 2
 },
 {
-"id": "HI-03",
-"category": "reference",
-"input": "vgl. Anm. 4, S. 12-14.",
-"expected_auto": "vgl.\u00A0Anm.\u00A04, S.\u00A012\u201314.",
-"expected_rules": ["ref.page_range"],
-"expected_review_count": 0
-},
-{
-"id": "HI-04",
-"category": "reference",
-"input": "nach § 12 Abs. 3",
-"expected_auto": "nach §\u00A012 Abs.\u00A03",
-"expected_rules": ["ref.section"],
-"expected_review_count": 0
-},
-{
-"id": "HI-05",
-"category": "abbr_units",
-"input": "z. B. 12 mm und 300 DPI",
-"expected_auto": "z.\u202FB. 12\u202Fmm und 300\u202FDPI",
-"expected_rules": ["abbr.thin_unit"],
-"expected_review_count": 0
-},
-{
-"id": "RV-01",
-"category": "guard_false_positive",
-"input": "Sie belegte Platz 1. Danach ging sie.",
-"expected_auto": "Sie belegte Platz 1. Danach ging sie.",
-"expected_rules": [],
+"id": "G4-06",
+"group": "dash_range",
+"input": "Per E-Mail und U-Bahn für 12,-- € zum Ein- und Ausgang.",
+"expected_safe": "Per E\u2011Mail und U\u2011Bahn für 12,\u2014\u202F€ zum Ein- und Ausgang.",
+"expected_rules": ["dash.nbhyphen", "dash.price"],
 "expected_review_count": 0,
-"note": "Satzende nach Ordnungszahl darf nicht als Datum erkannt werden"
+"note": "Ergänzungsstrich 'Ein- und Ausgang' bleibt normaler Bindestrich"
 },
 {
-"id": "RV-02",
-"category": "review",
-"input": "Hausnummern 12-14 wurden saniert.",
-"expected_auto": "Hausnummern 12-14 wurden saniert.",
-"expected_rules": ["range.ambiguous_num"],
-"expected_review_count": 1
+"id": "G5-01",
+"group": "punct",
+"input": "Und so weiter ... [...] Er ging ....",
+"expected_safe": "Und so weiter\u00A0\u2026 [\u2026] Er ging\u00A0\u2026",
+"expected_rules": ["punct.ellipsis"],
+"expected_review_count": 0
 },
 {
-"id": "RV-03",
-"category": "review",
+"id": "G5-02",
+"group": "punct",
+"input": "So geht´s nicht, ‚ne gute Idee aus den ‘90ern.",
+"expected_safe": "So geht\u2019s nicht, \u2019ne gute Idee aus den \u201990ern.",
+"expected_rules": ["punct.apostrophe"],
+"expected_review_count": 0
+},
+{
+"id": "G5-03",
+"group": "punct",
+"input": "Region Dessau-Roßlau / Wittenberg (und/oder Köthen)",
+"expected_safe": "Region Dessau-Roßlau\u00A0/ Wittenberg (und/oder Köthen)",
+"expected_rules": ["punct.slash"],
+"expected_review_count": 0
+},
+{
+"id": "G6-01",
+"group": "abbr_ref",
+"input": "im 18./19. Jh. sowie im 3. Jh. v. Chr. belegt",
+"expected_safe": "im 18./19.\u00A0Jh. sowie im 3.\u00A0Jh.\u00A0v.\u202FChr. belegt",
+"expected_rules": ["ref.century", "ref.era"],
+"expected_review_count": 0
+},
+{
+"id": "G6-02",
+"group": "abbr_ref",
+"input": "vgl. Anm. 4, S. 12-14, S. 20f., S. 30ff. und § 12 Abs. 3.",
+"expected_safe": "vgl.\u00A0Anm.\u00A04, S.\u00A012\u201314, S.\u00A020\u202Ff., S.\u00A030\u202Fff. und §\u00A012 Abs.\u00A03.",
+"expected_rules": ["ref.page_range", "ref.folio_f", "ref.section"],
+"expected_review_count": 0
+},
+{
+"id": "G6-03",
+"group": "abbr_ref",
+"input": "z. B. 12 mm, u. a. 300 DPI usw..",
+"expected_safe": "z.\u202FB. 12\u202Fmm, u.\u202Fa. 300\u202FDPI usw.",
+"expected_rules": ["abbr.thin", "unit.thin", "abbr.double_dot"],
+"expected_review_count": 0
+},
+{
+"id": "G6-04",
+"group": "abbr_ref",
 "input": "Vgl. fol. 12v-14r im Bestand.",
-"expected_auto": "Vgl. fol. 12v-14r im Bestand.",
-"expected_rules": ["ref.folio_range"],
+"expected_safe": "Vgl. fol. 12v-14r im Bestand.",
+"expected_rules": ["ref.folio"],
 "expected_review_count": 1
 },
 {
-"id": "RV-04",
-"category": "review",
-"input": "Am 1. 5. trafen sie sich.",
-"expected_auto": "Am 1. 5. trafen sie sich.",
-"expected_rules": ["date.numeric_partial"],
+"id": "G7-01",
+"group": "typst",
+"input": "Wilhelm Müller lebte in Dessau #footnote[Vgl. Brief vom 12. Mai 1819, S. 10-12.].",
+"expected_safe": "Wilhelm Müller lebte in Dessau#footnote[Vgl.\u00A0Brief vom 12.\u00A0Mai\u00A01819, S.\u00A010\u201312.].",
+"expected_rules": ["typst.footnote_space", "date.full", "ref.page_range"],
+"expected_review_count": 0
+},
+{
+"id": "G7-02",
+"group": "typst",
+"input": "Er schrieb „eine arkadische Landschaft“ #footnote[Reisetagebuch 1766.].",
+"expected_safe": "Er schrieb „eine arkadische Landschaft“#footnote[Reisetagebuch 1766.].",
+"expected_review_suggestions": ["„eine arkadische Landschaft“"],
+"expected_rules": ["typst.footnote_space", "typst.italic_quote_nesting"],
 "expected_review_count": 1
+},
+{
+"id": "G7-03",
+"group": "typst",
+"input": "#notiz(prio: "hoch")[Am 1. Mai 1827 prüfen, 45 * 60 cm]",
+"expected_safe": "#notiz(prio: "hoch")[Am 1.\u00A0Mai\u00A01827 prüfen, 45\u202F\u00D7\u202F60\u202Fcm]",
+"expected_rules": ["date.full", "unit.dim"],
+"expected_review_count": 0
+},
+{
+"id": "G8-01",
+"group": "nerd",
+"options_override": { "profile": "feinsatz" },
+"input": "Die Auflage der Kauffrau beim Dorffest auf der Schilfinsel.",
+"expected_safe": "Die Auflage der Kauffrau beim Dorffest auf der Schilfinsel.",
+"expected_rules": ["nerd.ligature_fuge"],
+"expected_review_count": 4,
+"note": "Wortfugen-Ligaturen im Manuskript nur als Hinweis; ZWNJ erst im Export-Staging"
 },
 {
 "id": "NT-01",
-"category": "no_touch",
-"input": "urldate = 2027-01-01",
-"expected_auto": "urldate = 2027-01-01",
+"group": "no_touch",
+"input": "urldate = 2027-01-01 und Version v5.6.0.0 sowie Typst 0.15.1",
+"expected_safe": "urldate = 2027-01-01 und Version v5.6.0.0 sowie Typst 0.15.1",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
 "id": "NT-02",
-"category": "no_touch",
-"input": "Version v5.6.0.0 und Typst 0.15.1",
-"expected_auto": "Version v5.6.0.0 und Typst 0.15.1",
+"group": "no_touch",
+"input": "die 1920er-Jahre, die Mai-Ausgabe, Sachsen-Anhalt und Anhalt-Dessau",
+"expected_safe": "die 1920er-Jahre, die Mai-Ausgabe, Sachsen-Anhalt und Anhalt-Dessau",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
 "id": "NT-03",
-"category": "no_touch",
-"input": "die 1920er-Jahre und die Mai-Ausgabe",
-"expected_auto": "die 1920er-Jahre und die Mai-Ausgabe",
+"group": "no_touch",
+"input": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
+"expected_safe": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
 "id": "NT-04",
-"category": "no_touch",
-"input": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
-"expected_auto": "Sign. A-14/2026, Rep. C 9e Nr. 12-1 und Inv.-Nr. HK-5161",
+"group": "no_touch",
+"input": "#bild("bilder/1. Mai 1827.jpg", breite: 70%) und @mueller1827 sowie kap:1-2",
+"expected_safe": "#bild("bilder/1. Mai 1827.jpg", breite: 70%) und @mueller1827 sowie kap:1-2",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
 "id": "NT-05",
-"category": "no_touch",
-"input": "#bild("bilder/1. Mai 1827.jpg", breite: 70%)",
-"expected_auto": "#bild("bilder/1. Mai 1827.jpg", breite: 70%)",
+"group": "no_touch",
+"input": "Das wichtige Gemälde von 1827 kostet 3 * 4 Taler und 1. Mai 1827.",
+"expected_safe": "Das wichtige Gemälde von 1827 kostet 3 * 4 Taler und 1. Mai 1827.",
 "expected_rules": [],
-"expected_review_count": 0
-},
-{
-"id": "NT-06",
-"category": "no_touch",
-"input": "Siehe @mueller1827, kap:1-2 und https://example.org/1810-1815",
-"expected_auto": "Siehe @mueller1827, kap:1-2 und https://example.org/1810-1815",
-"expected_rules": [],
-"expected_review_count": 0
-},
-{
-"id": "PT-01",
-"category": "prosa_typst",
-"input": "#footnote[Vgl. Brief vom 12. Mai 1819, S. 10-12.]",
-"expected_auto": "#footnote[Vgl.\u00A0Brief vom 12.\u00A0Mai\u00A01819, S.\u00A010\u201312.]",
-"expected_rules": ["date.full", "ref.page_range"],
 "expected_review_count": 0
 },
 {
 "id": "ID-01",
-"category": "idempotence",
-"input": "am 1.\u00A0Mai\u00A01827 (1810\u20131815), z.\u202FB. S.\u00A012\u201314",
-"expected_auto": "am 1.\u00A0Mai\u00A01827 (1810\u20131815), z.\u202FB. S.\u00A012\u201314",
+"group": "idempotence",
+"input": "Leopold\u00A0I., 1.\u00A0Mai\u00A01827, 45\u202F\u00D7\u202F60\u202Fcm, 12,\u00A0rue de Rivoli, E\u2011Mail, \u2019ne Idee\u00A0\u2026",
+"expected_safe": "Leopold\u00A0I., 1.\u00A0Mai\u00A01827, 45\u202F\u00D7\u202F60\u202Fcm, 12,\u00A0rue de Rivoli, E\u2011Mail, \u2019ne Idee\u00A0\u2026",
 "expected_rules": [],
 "expected_review_count": 0
 }
