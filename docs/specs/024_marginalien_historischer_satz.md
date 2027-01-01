@@ -40,6 +40,7 @@ Im Frühjahr des Jahres 1524 breiteten sich die Unruhen rasch aus ...
 - Im Außenrand läuft eine feine vertikale Linie über die Höhe des Satzspiegels.
 - Exakt auf Höhe des `#zeit(...)`-Markers setzt Typst einen Knotenpunkt (oder ein kleines Vektor-Symbol) mit Jahreszahl und Kurztext.
 - **Seitenübergreifende Orientierung:** Auf Folgeseiten ohne neuen Marker läuft die Linie optional dezent weiter und zeigt oben am Rand klein die zuletzt aktive Jahreszahl.
+- **Abgrenzung zu Spec 033:** Eigenständige Block-Zeitstrahlen und 2-Spur-Synchronopsen (```` ```zeitstrahl ````) werden separat in [`033_zeitstrahl_synchronopse.md`](033_zeitstrahl_synchronopse.md) (`zeitstrahl.wasm`) umgesetzt.
 
 ---
 

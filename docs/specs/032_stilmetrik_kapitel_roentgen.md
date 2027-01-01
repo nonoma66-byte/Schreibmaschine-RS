@@ -2,7 +2,7 @@
 
 * **Status:** Post-v1.0 Entwurf (Regel- & Metrik-Pilotmodul für Blood-WASM / sprachagnostische WASM-Engine)
 * **Dateipfad:** `docs/specs/032_stilmetrik_kapitel_roentgen.md`
-* **Heimat:** Ausbau und **vollständige Ablösung** der bisherigen einfachen Füllwort-/Wiederholungs-Prüfung im Lektorats-Sub-Tab *Stil & Synonyme* (Spec 011) + neues `stilmetrik.wasm`
+* **Heimat:** Ausbau und **vollständige Ablösung** der bisherigen einfachen Füllwort-/Wiederholungs-Prüfung `analyze_style` im Lektorats-Sub-Tab *Stil & Synonyme* (`app/ui/src/ui/lektoratDrawer.js`, Spec 011) durch `stilmetrik.wasm` über den gemeinsamen Loader `app/ui/src/wasmLoader.js`
 * **Voraussetzung:** `.wasm`-Auslieferung (`application/wasm`) im `sm-plugin`-Protokoll (Spec 028)
 * **Bezug zur Verfassung (`GEMINI.md`):** Plaintext-First (reines UTF-8 & editierbare TOML/TXT-Listen), 100 % offline, Vanilla JS + CodeMirror 6, 0 MB KI-Gewichte, niemals automatische Textänderungen.
 
@@ -10,7 +10,7 @@
 
 ## 1. Ziel & Architektur-Entscheidung
 
-Die bisherigen einfachen Füllwort- und Wortwiederholungs-Helfer aus dem Lektorat (Spec 011) werden durch eine schnelle, **100 % deterministische Stilmetrik-Engine (`stilmetrik.wasm`)** im WebView ersetzt – kein „Doppelt-Gemoppelt“, sondern ein einziger, ruhiger Ort für Stil, Klang und Lesbarkeit.
+Die bisherigen einfachen Füllwort- und Wortwiederholungs-Helfer aus dem Lektorat (Spec 011) werden durch eine schnelle, **100 % deterministische Stilmetrik-Engine (`stilmetrik.wasm`)** im WebView ersetzt – kein „Doppelt-Gemoppelt“, sondern ein einziger, ruhiger Ort für Stil, Klang und Lesbarkeit. `app/ui/src/ui/lektoratDrawer.js` bindet `stilmetrik.wasm` direkt über den gemeinsamen JS-WASM-Loader `app/ui/src/wasmLoader.js` (via `sm-plugin://stilmetrik/stilmetrik.wasm`) ein; die bisherige Rust-Doppelung `analyze_style` (`crates/sm-core/src/style_check.rs`, `app/src-tauri/src/commands.rs`, `app/src-tauri/src/lib.rs`, `app/ui/src/api/tauri.js`) wird dabei sauber entfernt.
 
 * **Text-Spiegel statt Bevormundung:** `stilmetrik.wasm` verändert niemals automatisch Text und nutzt kein LLM. Es liefert reproduzierbare Kennzahlen, klickbare Rhythmus-Grafiken und zuschaltbare Papier-Markierungen.
 * **Null Latenz im WebView:** Läuft direkt im Frontend (< 5 ms pro Kapitel) ohne IPC-Overhead; bei Projekt-Vergleichen analysiert das Modul alle Kapitel sequenziell im Hintergrund.
@@ -82,7 +82,7 @@ Wohnt ruhig im rechten **Lektorat**-Drawer im aufgewerteten Sub-Tab **Stil & Syn
    * **Zuschaltbare Papier-Heatmap (1 Kategorie aktiv):** Filter-Chips (*Bandwurmsätze*, *Wiederholungen*, *Füllwörter*, *Lieblingsmarotten*, *Nominalstil*, *Passiv*) legen auf Wunsch eine dezente CodeMirror-Markierung über exakt diese Treffer im Papier.
    * Trefferlisten + direkter Zugang zum **OpenThesaurus**.
 2. **Ansicht „Buch-Vergleich“ (Kapitel-Röntgen):**
-   * Bei geöffnetem Projekt analysiert `stilmetrik.wasm` alle im Buch-Bauplan aktiven Kapitel und zeigt eine sortierbare Vergleichstabelle:
+   * Bei geöffnetem Projekt lädt die UI die Kapitel über den bestehenden Tauri-Command `read_project_chapters`; `stilmetrik.wasm` analysiert alle im Buch-Bauplan aktiven Kapitel und zeigt eine sortierbare Vergleichstabelle:
      `Kapitel | Wörter | Ø Satzlänge | LIX | WSTF | MATTR | Dialog/Zitat % | Mini-Sparkline`
    * Ausreißer-Kapitel (z. B. ein plötzlich extrem zähes oder ungewöhnlich kurzes Kapitel) werden dezent hervorgehoben; ein Klick öffnet das Kapitel direkt im Editor.
 
@@ -93,12 +93,14 @@ Wohnt ruhig im rechten **Lektorat**-Drawer im aufgewerteten Sub-Tab **Stil & Syn
 ```text
 assets/plugins/stilmetrik/
 ├── plugin.toml
-├── index.js                      # Lektorat-Sub-Tab, Heatmap-Dekoration & Kapitel-Röntgen
+├── index.js                      # Schlanke Plugin-Brücke (Konfig & optionaler Shortcut)
 ├── stilmetrik.wasm               # Stil- & Lesbarkeits-Engine (Blood-WASM / Rust-WASM)
 └── lists/
     ├── fuellwoerter_de.toml      # Kategorisierte Füllwörter, Verstärker, Kanzleisprache
     └── funktionsverben_de.toml   # Typische Nominalstil-/Funktionsverbgefüge
 ```
+
+`app/ui/src/ui/lektoratDrawer.js` (Sub-Tab *Stil & Synonyme*) lädt `stilmetrik.wasm` direkt über den gemeinsamen Loader `app/ui/src/wasmLoader.js` (`sm-plugin://stilmetrik/stilmetrik.wasm`).
 
 ### Lineare Speicher-ABI (`stilmetrik.wasm`)
 * `alloc(len: u32) -> u32`
@@ -115,11 +117,11 @@ assets/plugins/stilmetrik/
 
 ## 7. Akzeptanzkriterien (Definition of Done)
 
-- [ ] Die alten einfachen Füllwort-/Wiederholungs-Prüfungen aus Spec 011 sind sauber durch `stilmetrik.wasm` im Sub-Tab *Stil & Synonyme* abgelöst (keine doppelten Menüs).
+- [ ] Die alten einfachen Füllwort-/Wiederholungs-Prüfungen aus Spec 011 (inkl. Rust-Doppelung `analyze_style` in `style_check.rs`, `commands.rs`, `lib.rs` und `tauri.js`) sind sauber entfernt und durch `stilmetrik.wasm` (via `app/ui/src/wasmLoader.js`) in `app/ui/src/ui/lektoratDrawer.js` abgelöst (keine doppelten Menüs).
 - [ ] LIX, Wiener Sachtextformel (WSTF), Flesch-DE und MATTR werden deterministisch berechnet; Fußnoten und wörtliche Zitate lassen sich sauber ein- und ausblenden.
 - [ ] Persönliche Lieblingsmarotten werden aus `<projekt>/stil_marotten.txt` und `<data_dir>/stil_marotten.txt` geladen und als eigene Kategorie angezeigt.
 - [ ] Die Satzrhythmus-Sparkline und die zuschaltbare Papier-Heatmap (1 Kategorie aktiv) springen präzise an die richtige Textstelle.
-- [ ] Die Ansicht **Buch-Vergleich (Kapitel-Röntgen)** listet alle Projektkapitel mit Kennzahlen und Mini-Sparklines übersichtlich nebeneinander.
+- [ ] Die Ansicht **Buch-Vergleich (Kapitel-Röntgen)** nutzt den bestehenden Command `read_project_chapters` und listet alle Projektkapitel mit Kennzahlen und Mini-Sparklines übersichtlich nebeneinander.
 - [ ] Alle vier Property-Test-Invarianten laufen grün durch.
 
 ## 8. Explizite Nicht-Ziele für Spec 032

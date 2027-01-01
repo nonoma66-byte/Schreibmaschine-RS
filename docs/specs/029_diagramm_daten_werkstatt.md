@@ -2,7 +2,7 @@
 
 * **Status:** Post-v1.0 Entwurf (Pilotmodul auf `svg-kern` / sprachagnostische WASM-Engine)
 * **Dateipfad:** `docs/specs/029_diagramm_daten_werkstatt.md`
-* **Plugin-ID:** `mermaid` (Ausbau von `assets/plugins/mermaid/` zur *Diagramm- & Daten-Werkstatt*)
+* **Plugin-ID:** `mermaid` (Ausbau des bestehenden Core-Modals `app/ui/src/ui/diagramModal.js` + `assets/plugins/mermaid/` zur *Diagramm- & Daten-Werkstatt*)
 * **Voraussetzung:** `.wasm`-Auslieferung (`application/wasm`) im `sm-plugin`-Protokoll (Spec 028)
 * **Bezug zur Verfassung (`GEMINI.md`):** Plaintext-First (lesbare `.typ`-Blöcke), 100 % offline, Vanilla JS + CodeMirror 6, rückstandsfreies Export-Staging (`beforeCompile`).
 
@@ -10,7 +10,7 @@
 
 ## 1. Ziel & Architektur-Entscheidung
 
-Die bestehende Mermaid-Integration wird nach dem bewährten Vorbild aus der Python-Version zu einer **vereinten Diagramm- & Daten-Werkstatt unter einem Dach** ausgebaut. Ein einziger Overlay-Dialog deckt beide Welten ab:
+Die bestehende Mermaid-Integration wird zusammen mit dem bereits vorhandenen Core-Modal `app/ui/src/ui/diagramModal.js` (inkl. CSV-/Zwischenablage-Import) nach dem bewährten Vorbild aus der Python-Version zu einer **vereinten Diagramm- & Daten-Werkstatt unter einem Dach** ausgebaut — ohne einen zweiten konkurrierenden Diagramm-Dialog einzuführen. Ein einziger Overlay-Dialog deckt beide Welten ab:
 
 1. **Modus 1 – Struktur & Abläufe (`mermaid.min.js`):**
    Fluss-, Sequenz-, Ablauf-, Baum- und Mindmap-Diagramme bleiben bei lokalem `mermaid.min.js` (kein unnötiger Nachbau von Graph-Layout-Engines).
@@ -41,6 +41,7 @@ Die bestehende Mermaid-Integration wird nach dem bewährten Vorbild aus der Pyth
 ### Buchdruck-Details der Engine
 * **Kein `<pattern>`:** Alle Linien, Wellen und Punkte werden mathematisch gegen die Rechteck-Kante bzw. Kreisbogen-Strahlen geklippt und als reine `<path>`-Elemente ausgegeben (100 % PDF/X-3/4-sicher).
 * **Freistellungs-Fenster hinter Labels:** Prozent- und Zahlenwerte auf schraffierten Flächen erhalten optional ein kleines weißes Schutzrechteck bzw. ausgesparte Schraffurlinien für perfekte Lesbarkeit.
+* **Schriftmetrik-Schätzung:** Da `buchdiagramm.wasm` zustandslos ohne Zugriff auf Font-Binaries rendert, berechnet es Label-Größen und Freistellungs-Fenster über eine konservative Zeichenbreiten-Tabelle + Sicherheitspuffer und nutzt saubere `<tspan>`-Umbrüche.
 * **Synchronisierte Legende:** Legenden-Kästchen nutzen exakt dieselbe Strichstärke, Dichte und Geometrie wie das zugehörige Segment.
 * **Presets:** *Buchdruck S/W* (Standard, `currentColor`), *Buchdruck + Akzentfarbe*, *Farbe + Schraffur* (barrierefrei für Farbsehschwächen).
 
@@ -48,7 +49,7 @@ Die bestehende Mermaid-Integration wird nach dem bewährten Vorbild aus der Pyth
 
 ## 3. Benutzeroberfläche & Daten-Import (Werkstatt-Dialog)
 
-Erreichbar über Befehlspalette (`Strg+P` → *Diagramm- & Daten-Werkstatt*) oder per Klick auf eine bestehende Diagramm-Karte im Editor:
+Erreichbar über Befehlspalette (`Strg+P` → *Diagramm- & Daten-Werkstatt*) oder per Klick auf eine bestehende Diagramm-Karte im Editor (Ausbau des bestehenden Modals `app/ui/src/ui/diagramModal.js`):
 
 * **Modus-Umschalter:** `Struktur (Mermaid)` | `Daten (Buchdruck-Diagramm)`.
 * **Vorlagen-Auswahl (Daten-Modus):**
@@ -89,10 +90,12 @@ labels_freistellen: true
 ```text
 assets/plugins/mermaid/
 ├── plugin.toml              # Ausbau zur Diagramm- & Daten-Werkstatt
-├── index.js                 # Vereinter Dialog, Mermaid + buchdiagramm.wasm
+├── index.js                 # Mermaid-Plugin-Brücke + beforeCompile-Hook (chart & mermaid)
 ├── mermaid.min.js           # Lokales Mermaid-Bundle
 └── buchdiagramm.wasm        # Vektor-Daten-Diagramm-Engine (Blood-WASM / Rust-WASM)
 ```
+
+`app/ui/src/ui/diagramModal.js` und der `beforeCompile`-Hook laden `buchdiagramm.wasm` über den gemeinsamen Loader `app/ui/src/wasmLoader.js` (`sm-plugin://mermaid/buchdiagramm.wasm`).
 
 ### Lineare Speicher-ABI (`buchdiagramm.wasm`)
 * `alloc(len: u32) -> u32`
@@ -116,3 +119,4 @@ assets/plugins/mermaid/
 ## 7. Explizite Nicht-Ziele für Spec 029
 * Keine Schmuckinitialen, keine Zierrahmen, keine Vignetten (siehe Spec 030).
 * Kein Ersatz von `mermaid.min.js` für Fluss- oder Sequenzdiagramme.
+* **Abgrenzung zu Spec 025 §2.3:** Balken-, Kreis- und Doughnut-Diagramme aus Projekt-CSVs werden zentral hier in Spec 029 (`buchdiagramm.wasm`) umgesetzt, nicht doppelt als native Typst-Plots in Spec 025.

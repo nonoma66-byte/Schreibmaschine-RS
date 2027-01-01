@@ -241,8 +241,8 @@
 {
 "id": "G3-05",
 "group": "num_unit",
-"input": "Koordinaten 51° 50' 18" N",
-"expected_safe": "Koordinaten 51° 50' 18" N",
+"input": "Koordinaten 51° 50' 18\" N",
+"expected_safe": "Koordinaten 51° 50' 18\" N",
 "expected_review_suggestions": ["51°\u202F50\u2032\u202F18\u2033\u202FN"],
 "expected_rules": ["unit.prime"],
 "expected_review_count": 1
@@ -381,17 +381,17 @@
 {
 "id": "G7-02",
 "group": "typst",
-"input": "Er schrieb „eine arkadische Landschaft“ #footnote[Reisetagebuch 1766.].",
-"expected_safe": "Er schrieb „eine arkadische Landschaft“#footnote[Reisetagebuch 1766.].",
-"expected_review_suggestions": ["„eine arkadische Landschaft“"],
+"input": "Er schrieb „_eine arkadische Landschaft_“ #footnote[Reisetagebuch 1766.].",
+"expected_safe": "Er schrieb „_eine arkadische Landschaft_“#footnote[Reisetagebuch 1766.].",
+"expected_review_suggestions": ["_„eine arkadische Landschaft“_"],
 "expected_rules": ["typst.footnote_space", "typst.italic_quote_nesting"],
 "expected_review_count": 1
 },
 {
 "id": "G7-03",
 "group": "typst",
-"input": "#notiz(prio: "hoch")[Am 1. Mai 1827 prüfen, 45 * 60 cm]",
-"expected_safe": "#notiz(prio: "hoch")[Am 1.\u00A0Mai\u00A01827 prüfen, 45\u202F\u00D7\u202F60\u202Fcm]",
+"input": "#notiz(prio: \"hoch\")[Am 1. Mai 1827 prüfen, 45 * 60 cm]",
+"expected_safe": "#notiz(prio: \"hoch\")[Am 1.\u00A0Mai\u00A01827 prüfen, 45\u202F\u00D7\u202F60\u202Fcm]",
 "expected_rules": ["date.full", "unit.dim"],
 "expected_review_count": 0
 },
@@ -432,16 +432,16 @@
 {
 "id": "NT-04",
 "group": "no_touch",
-"input": "#bild("bilder/1. Mai 1827.jpg", breite: 70%) und @mueller1827 sowie kap:1-2",
-"expected_safe": "#bild("bilder/1. Mai 1827.jpg", breite: 70%) und @mueller1827 sowie kap:1-2",
+"input": "#bild(\"bilder/1. Mai 1827.jpg\", breite: 70%) und @mueller1827 sowie <kap:1-2>",
+"expected_safe": "#bild(\"bilder/1. Mai 1827.jpg\", breite: 70%) und @mueller1827 sowie <kap:1-2>",
 "expected_rules": [],
 "expected_review_count": 0
 },
 {
 "id": "NT-05",
 "group": "no_touch",
-"input": "Das wichtige Gemälde von 1827 kostet 3 * 4 Taler und 1. Mai 1827.",
-"expected_safe": "Das wichtige Gemälde von 1827 kostet 3 * 4 Taler und 1. Mai 1827.",
+"input": "Das *wichtige* Gemälde von *1827* kostet $3 * 4$ Taler und `1. Mai 1827`.",
+"expected_safe": "Das *wichtige* Gemälde von *1827* kostet $3 * 4$ Taler und `1. Mai 1827`.",
 "expected_rules": [],
 "expected_review_count": 0
 },

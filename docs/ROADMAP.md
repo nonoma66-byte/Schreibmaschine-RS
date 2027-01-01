@@ -19,7 +19,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 
 ---
 
-## 7 gemeinsame Kern-Bausteine (einmal bauen, mehrfach nutzen)
+## 8 gemeinsame Kern-Bausteine (einmal bauen, mehrfach nutzen)
 
 | Baustein | Datei / Crate | Eingeführt in | Mitgenutzt in |
 | :--- | :--- | :--- | :--- |
@@ -30,6 +30,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **`bib_hygiene`** (Quellen-Qualitätsprüfung) | `crates/sm-core/src/bib_hygiene.rs` | [Spec 015](specs/015_quellen_werkstatt.md) | 017 (`preflight.rs`) |
 | **`preview`** (SVG-Rendering inkl. Seiten-Metadaten) | `crates/sm-typst/src/preview.rs` | [Spec 016](specs/016_layout_vorschau_leuchttisch.md) | `F5`-Vorschau, Leuchttisch, 018 (Brief-Sichtprobe) |
 | **`hardware`** (GPU/VRAM/CUDA/Vulkan/RAM/AVX2) | `crates/sm-core/src/hardware.rs` | [Spec 020](specs/020_hardware_diktat_whisper.md) | 010 (Downloader), 020 (Diktat / `SpeechEngine`), 021 (`text_core`) |
+| **`wasmLoader` & WASM-Plugin-Fundament** (`.wasm`-MIME, `beforeCompile`-Staging-Fix) | `app/ui/src/wasmLoader.js`, `app/src-tauri/src/protocol.rs`, `app/ui/src/main.js` | [Spec 028](specs/028_mikrotypografie_engine_v2.md) | 029, 030, 031, 032, 033 |
 
 ---
 
@@ -76,6 +77,19 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **025** | [`025_wissenschaft_fachsatz.md`](specs/025_wissenschaft_fachsatz.md) | 4 optionale Fachsatz-Module (Geisteswiss., MINT/Bio, Kunst/Archäologie, Musik/`abcjs`) |
 | **026** | [`026_3d_typenhebel_plugin.md`](specs/026_3d_typenhebel_plugin.md) | 3D-Mechanik-Plugin (`typenhebel-3d`, Three.js/Sculta, On-Demand 0 % Idle), Sci-Fi-Laser/Gyroskop, Hintergrundbilder & satiniertes Plexiglas |
 | **027** | [`027_tabellen_rezepte_werkstatt.md`](specs/027_tabellen_rezepte_werkstatt.md) | **Abgeschlossen:** Tabellen-Werkstatt 3.0 (PY-Parität, `.docx`/`.odt`/HTML-Import, Projekt-Standards) & Flexible Rezept-Werkstatt (Dialog, bearbeitbarer Text, `#rezept-spalten`, `#zutat`-Register) |
+
+### Post-v1.0 WASM-Schiene (`028` – `033`)
+
+Empfohlene Umsetzungsreihenfolge: **028** (Fundament + Pilot) → **031** / **032** (reine Logik/Mathe) → **`svg-kern`:** **029** → **033** → **030**.
+
+| Spec | Datei | Schwerpunkt |
+| :--- | :--- | :--- |
+| **028** | [`028_mikrotypografie_engine_v2.md`](specs/028_mikrotypografie_engine_v2.md) | Mikrotypografie-Engine v2 (8 Gruppen, `mikrotypo.wasm`, `wasmLoader.js`, `sm-plugin` `.wasm`, `beforeCompile`-Fix, 53 Fixtures) |
+| **029** | [`029_diagramm_daten_werkstatt.md`](specs/029_diagramm_daten_werkstatt.md) | Vereinte Diagramm- & Daten-Werkstatt (`diagramModal.js`, Mermaid + `buchdiagramm.wasm`, 10 Buchdruck-Schraffuren ohne `<pattern>`) |
+| **030** | [`030_zierrat_initialen_buchdruck.md`](specs/030_zierrat_initialen_buchdruck.md) | Prozeduraler Zierrat (`zierrat.wasm`), 2-Schichten-Schmuckinitialen & 2-Kanal-Buchdruck-Farbsystem im Core-Setzkasten (abgeglichen mit Spec 023) |
+| **031** | [`031_historischer_quellenrechner.md`](specs/031_historischer_quellenrechner.md) | Historischer Quellen-, Einheiten- & Kalender-Rechner (`histcalc.wasm`, TOML-Maßtabellen, Römisch/Apostrophus, Osterarithmetik, Revolutionskalender) |
+| **032** | [`032_stilmetrik_kapitel_roentgen.md`](specs/032_stilmetrik_kapitel_roentgen.md) | Stilmetrik-Engine & Kapitel-Röntgen (`stilmetrik.wasm` in `lektoratDrawer.js`, LIX/WSTF/Flesch-DE/MATTR, `stil_marotten.txt`, löst `analyze_style` ab) |
+| **033** | [`033_zeitstrahl_synchronopse.md`](specs/033_zeitstrahl_synchronopse.md) | Zeitstrahl- & Synchronopse-Werkstatt (`zeitstrahl.wasm`, `vertikal`/`horizontal`/`synchronopse`, TaxoLang-Brücke, Abgrenzung zu Spec 024 §1.4) |
 
 ---
 

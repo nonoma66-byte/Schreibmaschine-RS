@@ -52,7 +52,7 @@ Für Linguistik, Altphilologie und historische Übersetzungen:
 
 ### 2.3 Rand-Elemente & native CSV-Datenplots
 - **Variablen-Legende am Rand:** Kompakte Erklärung von Formelzeichen direkt neben abgesetzten Gleichungen in der Marginalienspalte (Spec 024).
-- **Sparklines & Daten-Diagramme aus `<projekt>/daten/*.csv`:** Rendert Balken-, Linien- und Streudiagramme sowie winzige Rand-Sparklines direkt aus Projekt-CSVs in Typst (in Schriftart und Farben des aktiven Presets) — komplett offline ohne Excel-Screenshots.
+- **Sparklines & Daten-Diagramme aus `<projekt>/daten/*.csv`:** Rendert Linien- und Streudiagramme sowie winzige Rand-Sparklines direkt aus Projekt-CSVs in Typst (in Schriftart und Farben des aktiven Presets) — komplett offline ohne Excel-Screenshots. *(Buchdruck-Balken-, Kreis- und Doughnut-Diagramme aus Projekt-CSVs werden zentral von [Spec 029](029_diagramm_daten_werkstatt.md) / `buchdiagramm.wasm` übernommen.)*
 - **Biologie-Helfer:** `#art("Quercus robur", autor: "L.")` (lateinischer Artname kursiv, Autorenkürzel aufrecht) sowie dichotome Bestimmungsschlüssel mit gepunkteten Führungszeilen.
 
 ---

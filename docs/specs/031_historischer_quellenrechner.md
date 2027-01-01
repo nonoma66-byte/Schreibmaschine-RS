@@ -103,7 +103,7 @@ Löst deutsch- und lateinischsprachige Quellenangaben deterministisch auf:
 
 ### 4. Rückwärts-Steckbrief & Lektorats-Brücke
 * **Datum → Steckbrief:** Ein einzelnes Datum (`12. Mai 1795`) liefert gleichzeitig Wochentag, Lage im Kirchenjahr, julianische Parallele (inkl. Tagesdifferenz) und Datum im Französischen Revolutionskalender.
-* **Optionale Plausibilitätsprüfung im Lektorat (Brücke zu Spec 028):** Prüft Datumsangaben mit Wochentag im offenen Manuskript (z. B. *„Montag, den 12. Mai 1819“*) oder unmögliche Schaltjahre (`29. Februar 1900`) und meldet Abweichungen ausschließlich als **`review`-Hinweis** – niemals automatisch.
+* **Optionale Plausibilitätsprüfung im Lektorat (Brücke zu Spec 028):** Prüft Datumsangaben mit Wochentag im offenen Manuskript (z. B. *„Montag, den 12. Mai 1819“*) oder unmögliche Schaltjahre (`29. Februar 1900`) und meldet Abweichungen ausschließlich als **`review`-Hinweis** – niemals automatisch. **Wichtig:** Die Prüfung berücksichtigt dabei zwingend das konfigurierte regionale Kalender-Umstellungsjahr (z. B. `1582` katholisch vs. `1700` protestantische Reichsstände inkl. Anhalt, Sachsen & Preußen), um Fehlalarme bei Quellen des 16.–17. Jahrhunderts auszuschließen.
 
 ---
 
@@ -137,6 +137,7 @@ assets/plugins/histcalc/
 ```
 
 ### Lineare Speicher-ABI (`histcalc.wasm`)
+Das Plugin lädt `histcalc.wasm` über den gemeinsamen Loader `app/ui/src/wasmLoader.js` (aus Spec 028, via `sm-plugin://histcalc/histcalc.wasm`):
 * `alloc(len: u32) -> u32`
 * `dealloc(ptr: u32, len: u32)`
 * `query(req_ptr: u32, req_len: u32) -> u64` *(obere 32 Bit = `res_ptr`, untere 32 Bit = `res_len`)*

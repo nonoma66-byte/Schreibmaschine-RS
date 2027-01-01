@@ -16,10 +16,10 @@ Das bestehende Referenz-Plugin `mikrotypografie` (`Strg+Umschalt+M`) wird von ei
    Die Engine verändert den Text des Autors **niemals** von selbst beim Tippen oder Speichern. Jede Änderung erfordert eine bewusste Aktion:
    * **`safe` (eindeutige Befunde):** Können einzeln oder gesammelt über den expliziten Button **„Alle sicheren übernehmen“** (`Strg+Umschalt+M`) als **ein einziger Undo-Schritt (`Strg+Z`)** angewendet werden – und jeder einzelne Befund lässt sich vorher abwählen oder dauerhaft ignorieren.
    * **`review` (mehrdeutige / stilistische Befunde):** Werden **niemals** durch „Alle sicheren übernehmen“ erfasst, sondern erscheinen ausschließlich als prüfbare Hinweise im Lektorats-Panel (`[→ Springen]`, `[Übernehmen]`, `[Ignorieren]`).
-2. **Entkoppelte WASM-Engine (`mikrotypo.wasm`):**
-   Lexer und Regelwerk leben in einer kompakten, zustandslosen WebAssembly-Datei direkt im Frontend-Plugin (WebView): null IPC-Latenz, identisches Verhalten auf Windows/Linux, vollständige Sandbox-Isolation.
+2. **Entkoppelte WASM-Engine (`mikrotypo.wasm`) im Lektorat:**
+   Lexer und Regelwerk leben in einer kompakten, zustandslosen WebAssembly-Datei direkt im Frontend (WebView): null IPC-Latenz, identisches Verhalten auf Windows/Linux, vollständige Sandbox-Isolation. `app/ui/src/ui/lektoratDrawer.js` lädt `mikrotypo.wasm` (über `sm-plugin://mikrotypografie/mikrotypo.wasm` inkl. Nutzer-Override) direkt über den gemeinsamen JS-WASM-Loader `app/ui/src/wasmLoader.js`. Die bisherige Rust-Doppelung `analyze_microtypography` (in `crates/sm-core/src/style_check.rs`, `app/src-tauri/src/commands.rs`, `app/src-tauri/src/lib.rs` und `app/ui/src/api/tauri.js`) wird dabei sauber entfernt; `assets/plugins/mikrotypografie/index.js` bleibt schlanke Plugin-Brücke für Shortcut (`Strg+Umschalt+M`), Konfigurations-Registrierung und den `beforeCompile`-Staging-Hook (Gruppe 7/8).
 3. **Sprach-Agnostik (Blood-Pilot mit sicherer Rückfall-Option):**
-   Die Brücke zwischen `index.js` und `mikrotypo.wasm` ist ein strikter JSON-über-UTF-8-Vertrag. Damit eignet sich der Kern ideal als **Blood-WASM-Pilotmodul** (inkl. Property-Testing). Bei Bedarf lässt sich dieselbe ABI ohne jede UI-Änderung durch ein Rust-WASM- oder JS-Modul gegen denselben Testkatalog (`tests/fixtures/mikrotypografie_cases.json`) ersetzen.
+   Die Brücke zwischen `wasmLoader.js` und `mikrotypo.wasm` ist ein strikter JSON-über-UTF-8-Vertrag. Damit eignet sich der Kern ideal als **Blood-WASM-Pilotmodul** (inkl. Property-Testing). Bei Bedarf lässt sich dieselbe ABI ohne jede UI-Änderung durch ein Rust-WASM- oder JS-Modul gegen denselben Testkatalog (`tests/fixtures/mikrotypografie_cases.json`) ersetzen.
 4. **Saubere Trennung zwischen Klartext und Export-Staging:**
    Sichtbare, semantische Zeichen (`U+00A0`, `U+202F`, `–`, `×`, `−`, `…`, `’`) gehören ins UTF-8-Manuskript. Rein optische Satz-Korrekturen (Kursiv-Fußnoten-Ausgleich, Wortfugen-ZWNJ) bleiben aus dem Manuskript heraus und greifen rückstandsfrei erst im temporären **Export-Staging (`beforeCompile`)**.
 5. **Klare Aufgabentrennung im Lektorat:**
@@ -27,12 +27,18 @@ Das bestehende Referenz-Plugin `mikrotypografie` (`Strg+Umschalt+M`) wird von ei
 
 ---
 
-## 2. Minimale Backend-Erweiterung (`app/src-tauri`)
+## 2. Gemeinsames WASM-Fundament (für Spec 028–033)
 
-Analog zur `.glb`-Freischaltung (Spec 026) benötigt das Rust-Backend lediglich eine einzige Ergänzung im Custom-Protokollhandler `sm-plugin`:
+Als kleines gemeinsames Fundament für alle WASM-Specs (`028`–`033`) werden drei überschaubare Bausteine direkt mit Spec 028 umgesetzt:
 
-* Dateiendung `.wasm` mit MIME-Type `application/wasm` ausliefern (unter Beibehaltung von Path-Traversal-Schutz und `Cache-Control: no-store`).
-* Keine neuen Rust-Crates, keine neuen Tauri-Commands.
+1. **`app/src-tauri/src/protocol.rs` (`.wasm`-MIME-Type):**
+   Analog zur `.glb`-Freischaltung (Spec 026) liefert der Custom-Protokollhandler `sm-plugin` Dateien mit Endung `.wasm` als `application/wasm` aus (unter Beibehaltung von Path-Traversal-Schutz und `Cache-Control: no-store`). Keine neuen Rust-Crates, keine neuen Tauri-Commands.
+2. **`app/ui/src/main.js` (`beforeCompile`-Staging-Fix):**
+   * `pluginHost.runBeforeCompile(...)` wird zusätzlich auch vor `exportPandoc(...)` (EPUB/DOCX/ODT/HTML) ausgeführt, damit generierte SVGs (`_sm_gen/*.svg`) und Text-Staging nicht nur in PDF/F5-Vorschau, sondern auch im EPUB-Export greifen.
+   * Im PDF- und Vorschau-Export wird `staged_chapters` immer übergeben, sobald Kapitelinhalte durch einen Hook verändert wurden — nicht nur, wenn `job.assets` nicht leer ist (sonst würden reine Text-Staging-Hooks wie Italic-Kerning/ZWNJ im Projekt-PDF still verworfen).
+3. **`app/ui/src/wasmLoader.js` (gemeinsamer WASM-Loader):**
+   Kompaktes, wiederverwendbares ES-Modul für die einheitliche lineare Speicher-ABI (`alloc`, `dealloc`, `u64`-Rückgabe mit `ptr`/`len`, UTF-8-JSON-Übergabe, Instanz-Caching und saubere Fehler-Isolation), das von allen WASM-Modulen (`028`–`033`) gemeinsam genutzt wird.
+
 * Einstellungen laufen unverändert über `read_plugin_config("mikrotypografie")` / `write_plugin_config(...)` als Klartext-TOML (`<data_dir>/plugin_configs/mikrotypografie.toml`).
 
 ---
@@ -160,13 +166,15 @@ nerd = false
 ```text
 assets/plugins/mikrotypografie/
 ├── plugin.toml                     # id = "mikrotypografie", version = "2.0.0"
-├── index.js                        # ES-Modul: lädt mikrotypo.wasm, Lektorat-UI & Strg+Umschalt+M
+├── index.js                        # Schlanke Brücke: Shortcut Strg+Umschalt+M, Konfig & beforeCompile-Hook
 ├── mikrotypo.wasm                  # Kompilierte Regel-Engine (Blood-WASM oder Rust-WASM)
 ├── lists/
 │   ├── eigennamen_historisch.toml  # Deklinierbare & feststehende historische Eigennamen
 │   └── strassen_europa.toml        # DE/FR/IT/ES/EN Straßengattungen
 └── engine-src/                     # Optional im Repo (nicht im Runtime-Bundle)
 ```
+
+Die Lektorat-UI in `app/ui/src/ui/lektoratDrawer.js` spricht `mikrotypo.wasm` direkt über den gemeinsamen Loader `app/ui/src/wasmLoader.js` (`sm-plugin://mikrotypografie/mikrotypo.wasm`) an.
 
 ### Lineare Speicher-ABI (`mikrotypo.wasm`)
 * `alloc(len: u32) -> u32`
@@ -199,7 +207,7 @@ Offsets (`start`, `end`) sind **UTF-16-Code-Unit-Indizes** für direkte Übergab
 
 ## 5. Qualitätssicherung & Property-Test-Invarianten
 
-Neben den 68 konkreten Fällen in `tests/fixtures/mikrotypografie_cases.json` muss jede Engine-Implementierung vier formale Invarianten bestehen:
+Neben den 53 konkreten Fällen in `tests/fixtures/mikrotypografie_cases.json` muss jede Engine-Implementierung vier formale Invarianten bestehen:
 
 1. **Idempotenz:** `apply_safe(apply_safe(text)) == apply_safe(text)`
 2. **Substanzerhalt:** Kein Buchstabe und keine Ziffer geht je verloren (außer bei explizit bestätigten `name.proper_nouns`-Ersetzungen).
@@ -211,8 +219,11 @@ Neben den 68 konkreten Fällen in `tests/fixtures/mikrotypografie_cases.json` mu
 ## 6. Akzeptanzkriterien (Definition of Done)
 
 - [ ] `sm-plugin` liefert `.wasm`-Dateien mit `application/wasm` aus.
+- [ ] `beforeCompile`-Staging greift auch bei reinen Text-Änderungen (ohne `job.assets`) im Projekt-PDF sowie vor `exportPandoc(...)` (EPUB/DOCX/ODT/HTML).
+- [ ] Der gemeinsame Loader `app/ui/src/wasmLoader.js` kapselt `alloc`/`dealloc`/`u64`-JSON-Aufrufe mit Instanz-Caching und Fehler-Isolation.
+- [ ] `app/ui/src/ui/lektoratDrawer.js` bindet `mikrotypo.wasm` direkt über `wasmLoader.js` ein; die alte Rust-Doppelung `analyze_microtypography` ist sauber entfernt.
 - [ ] Keine vollautomatischen Textänderungen; Änderungen erfolgen ausschließlich nach explizitem Klick auf **„Alle sicheren übernehmen“** (1 Undo-Schritt) oder einzelnes `[Übernehmen]`.
-- [ ] Alle 68 Testfälle aus `tests/fixtures/mikrotypografie_cases.json` laufen grün durch.
+- [ ] Alle 53 Testfälle aus `tests/fixtures/mikrotypografie_cases.json` laufen grün durch.
 - [ ] Alle vier Property-Test-Invarianten bestehen automatisierte Prüfläufe.
 - [ ] Kursive Zitate vor `#footnote[...]` erhalten im Export-Staging das konfigurierbare Ausgleichs-Kerning ohne Änderung an der `.typ`-Quelldatei.
-- [ ] Bei fehlender oder defekter `.wasm`-Datei fängt die Plugin-Isolation den Fehler sauber ab, ohne den Editor zu beeinträchtigen.
+- [ ] Bei fehlender oder defekter `.wasm`-Datei fängt die Fehler-Isolation in `wasmLoader.js` den Fehler sauber ab, ohne den Editor zu beeinträchtigen.
