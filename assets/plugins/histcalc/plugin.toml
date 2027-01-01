@@ -1,0 +1,7 @@
+id = "histcalc"
+name = "Historischer Quellenrechner"
+version = "1.0.0"
+description = "Historischer Einheiten-/Währungsrechner, römische Zahlen (Apostrophus & Chronogramm) sowie Kalender, Osterarithmetik & Urkunden-Resolver (histcalc.wasm)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

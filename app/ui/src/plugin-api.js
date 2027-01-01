@@ -1,3 +1,5 @@
+import { loadWasmModule } from "./wasmLoader.js";
+
 function matchesShortcut(event, shortcut) {
   if (!shortcut) return false;
   const parts = shortcut.split("-").map((p) => p.trim().toLowerCase());
@@ -148,6 +150,15 @@ export function createPluginHost({
         },
       },
       editor: createEditorFacade(track),
+      wasm: {
+        load(fileOrUrl, options = {}) {
+          const target =
+            typeof fileOrUrl === "string" && !/^(https?:|sm-plugin:)/i.test(fileOrUrl)
+              ? { pluginId: meta.id, file: fileOrUrl }
+              : fileOrUrl;
+          return loadWasmModule(target, options);
+        },
+      },
       mechanics: {
         registerRenderer(id, fn) {
           if (!mechanics) return () => {};
