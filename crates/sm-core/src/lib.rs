@@ -202,8 +202,7 @@ pub use spellcheck::{
     suggest_word, DictInfo, SpellDictionary, SpellIssue,
 };
 pub use style_check::{
-    analyze_microtypography, analyze_style, load_filler_words, MicrotypoMatch, MicrotypoOptions,
-    StyleIssue, StyleOptions,
+    analyze_style, load_filler_words, StyleIssue, StyleOptions,
 };
 pub use tables::{
     escape_typst_cell_text, extract_docx_tables, extract_odt_tables, extract_office_tables,

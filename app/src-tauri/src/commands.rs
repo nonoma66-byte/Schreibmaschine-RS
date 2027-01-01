@@ -23,7 +23,7 @@ use sm_core::{
     upsert_bib_entry as core_upsert_bib_entry, upsert_bib_raw as core_upsert_bib_raw,
     BibEntry, BibFetchResult, BibHygieneReport, BibPreviewResult, BibRadarHit,
     FootnoteMatchCandidate, ManualBibSection, ParsedReferenceCandidate,
-    analyze_commas as core_analyze_commas, analyze_microtypography as core_analyze_microtypography,
+    analyze_commas as core_analyze_commas,
     analyze_quotes as core_analyze_quotes, analyze_style as core_analyze_style,
     apply_hyphenation_exceptions, apply_project_quote_conversion, build_chapter_context,
     build_lookup_url, check_text_spelling, compile_inline, compile_staged,
@@ -56,7 +56,7 @@ use sm_core::{
     write_plugin_config as core_write_plugin_config, AtmosphereSettings, BookAuthor, BookBlock,
     ChapterContextPacket, CommaHint, CompileRequest, CsvData, CsvPreview, DictInfo,
     DiscoveredTheme, EditorSettings, ExportOverrides, LektoratSettings, LoadedProject,
-    MicrotypoMatch, MicrotypoOptions, NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
+    NoteEntry, Preset, ProjectBibliography, ProjectFileMatches,
     ProjectFootnotes, ProjectLayout, ProjectMeta, ProjectQuoteConvertResult,
     ProjectQuoteFilePreview, ProjectReplaceResult, ProjectSearchOptions, ProjectTypography,
     ProjectUiConfig, ProjectVocabulary, QuoteReport, RadarHit, RadarSectionGroup, RecentEntry,
@@ -1641,16 +1641,6 @@ pub async fn analyze_style(
     })
     .await
     .map_err(|e| format!("Stilprüfung fehlgeschlagen: {e}"))?
-}
-
-#[tauri::command]
-pub async fn analyze_microtypography(
-    text: String,
-    opts: MicrotypoOptions,
-) -> Result<Vec<MicrotypoMatch>, String> {
-    tauri::async_runtime::spawn_blocking(move || Ok(core_analyze_microtypography(&text, &opts)))
-        .await
-        .map_err(|e| format!("Mikrotypografie-Prüfung fehlgeschlagen: {e}"))?
 }
 
 #[tauri::command]

@@ -118,10 +118,6 @@ export async function analyzeStyle(text, projectDir = null, opts = {}) {
   return invoke("analyze_style", { text, projectDir: projectDir || null, opts });
 }
 
-export async function analyzeMicrotypography(text, opts = {}) {
-  return invoke("analyze_microtypography", { text, opts });
-}
-
 export async function openLookupUrl(template, word) {
   return invoke("open_lookup_url", { template, word });
 }

@@ -14,6 +14,8 @@ import {
   updateMarkAttrs,
 } from "../editor/lektoratMarks.js";
 import { analyzeQuotesLocal, resolveQuotePair } from "../editor/smartQuotes.js";
+import { loadWasmModule } from "../wasmLoader.js";
+import { readPluginConfig, writePluginConfig } from "../api/tauri.js";
 
 const DEFAULT_LOOKUP_SOURCES = [
   { name: "Duden", url: "https://www.duden.de/suchen/dudenonline/{wort}" },
@@ -592,14 +594,84 @@ export function setupLektoratDrawer({
     }
   }
 
-  // --- Sub-Tab 4: Mikrotypografie ---
+  // --- Sub-Tab 4: Mikrotypografie v2 (WASM, Spec 028) ---
+  const MICRO_GROUP_IDS = [
+    "date",
+    "name_addr",
+    "num_unit",
+    "dash_range",
+    "punct",
+    "abbr_ref",
+    "typst",
+    "nerd",
+  ];
+
+  let microConfigLoaded = false;
+
+  async function loadMicroConfigIntoUi() {
+    if (microConfigLoaded || !isTauriRuntime()) return;
+    microConfigLoaded = true;
+    try {
+      const cfg = (await readPluginConfig("mikrotypografie")) || {};
+      const m = cfg.mikrotypografie || cfg;
+      const profileSel = document.getElementById("lek-micro-profile");
+      if (profileSel && (m.profile === "buchsatz" || m.profile === "feinsatz")) {
+        profileSel.value = m.profile;
+      }
+      for (const g of MICRO_GROUP_IDS) {
+        const cb = document.getElementById(`lek-micro-g-${g}`);
+        if (!cb) continue;
+        if (typeof m.groups?.[g] === "boolean") {
+          cb.checked = m.groups[g];
+        } else if (g === "nerd" && m.profile === "feinsatz") {
+          cb.checked = true;
+        }
+      }
+    } catch {
+      // Defaults beibehalten
+    }
+  }
+
   function getMicroOpts() {
+    const profile = document.getElementById("lek-micro-profile")?.value || "buchsatz";
+    const groups = {};
+    for (const g of MICRO_GROUP_IDS) {
+      const cb = document.getElementById(`lek-micro-g-${g}`);
+      groups[g] = cb ? cb.checked : g !== "nerd";
+    }
     return {
-      narrow_nbsp: document.getElementById("lek-micro-nbsp")?.checked ?? true,
-      dashes: document.getElementById("lek-micro-dashes")?.checked ?? true,
-      ellipsis: document.getElementById("lek-micro-ellipsis")?.checked ?? true,
-      double_spaces: document.getElementById("lek-micro-spaces")?.checked ?? true,
+      profile,
+      date_space: "nbsp",
+      numeric_date: "preserve",
+      dim_space: "nnbsp",
+      austrian_months: true,
+      tight_year_ranges: true,
+      archive_signature_guard: true,
+      proper_nouns_mode: "review",
+      groups,
     };
+  }
+
+  async function persistMicroConfig(opts) {
+    if (!isTauriRuntime()) return;
+    try {
+      const prev = (await readPluginConfig("mikrotypografie")) || {};
+      const prevInner = prev.mikrotypografie || {};
+      await writePluginConfig("mikrotypografie", {
+        ...prev,
+        mikrotypografie: {
+          ...prevInner,
+          profile: opts.profile,
+          groups: opts.groups,
+        },
+      });
+    } catch {
+      // Nicht blockierend
+    }
+  }
+
+  function microFindingId(f) {
+    return `${f.rule_id}:${f.start}:${f.end}`;
   }
 
   function renderMicroMatches() {
@@ -608,14 +680,19 @@ export function setupLektoratDrawer({
     const view = getEditorView?.();
     if (!list || !view) return;
     const visible = lastMicroMatches.filter((m) => !ignoredMicroIds.has(m.id));
+    const safeCount = visible.filter((m) => m.safe).length;
+    const reviewCount = visible.length - safeCount;
     if (countEl) {
       countEl.textContent =
-        visible.length === 0 ? "Alles sauber" : `${visible.length} Fundstelle(n)`;
+        visible.length === 0
+          ? "Alles sauber"
+          : `${safeCount} sicher · ${reviewCount} prüfen`;
     }
     list.innerHTML = "";
+    const docLen = view.state.doc.length;
     for (const m of visible) {
       const li = document.createElement("li");
-      li.className = "lek-item";
+      li.className = m.safe ? "lek-item" : "lek-item lek-item-review";
       const head = document.createElement("div");
       head.className = "lek-item-head";
       const jump = document.createElement("button");
@@ -625,15 +702,22 @@ export function setupLektoratDrawer({
       jump.addEventListener("click", () => {
         jumpToEditorPos(view, m.from_utf16, m.to_utf16, { focus: true });
       });
-      const loc = document.createElement("span");
-      loc.className = "field-hint";
-      loc.textContent = `Z. ${m.line}`;
-      head.append(jump, loc);
+      const badge = document.createElement("span");
+      badge.className = "field-hint";
+      const lineNum = view.state.doc.lineAt(Math.min(m.from_utf16, docLen)).number;
+      badge.textContent = `${m.safe ? "Sicher" : "Prüfen"} · Z. ${lineNum}`;
+      head.append(jump, badge);
 
       const diff = document.createElement("div");
       diff.className = "lek-preview lek-micro-diff";
-      const fmtVis = (s) => s.replace(/\u202f/g, "⍽").replace(/ /g, "·");
-      diff.textContent = `${fmtVis(m.before)}  →  ${fmtVis(m.after)}`;
+      const fmtVis = (s) =>
+        String(s)
+          .replace(/\u202f/g, "⍽")
+          .replace(/\u00a0/g, "·")
+          .replace(/\u2011/g, "‑")
+          .replace(/\u200c/g, "¦")
+          .replace(/ /g, "␣");
+      diff.textContent = `${fmtVis(m.before)}  →  ${fmtVis(m.after || "∅")}`;
 
       const actions = document.createElement("div");
       actions.className = "lek-item-actions";
@@ -665,17 +749,36 @@ export function setupLektoratDrawer({
   }
 
   async function runMicrotypoScan() {
-    if (!isTauriRuntime()) return;
     const view = getEditorView?.();
     if (!view) return;
+    await loadMicroConfigIntoUi();
+    const opts = getMicroOpts();
     try {
-      lastMicroMatches = await api.analyzeMicrotypography(
-        view.state.doc.toString(),
-        getMicroOpts(),
-      );
+      const mod = await loadWasmModule({
+        pluginId: "mikrotypografie",
+        file: "mikrotypo.wasm",
+      });
+      const res = mod.callJson("analyze", {
+        text: view.state.doc.toString(),
+        options: opts,
+      });
+      if (res?.error) {
+        notify?.(`Mikrotypografie-Fehler: ${res.error}`, true);
+        return;
+      }
+      lastMicroMatches = (res?.findings || []).map((f) => ({
+        id: microFindingId(f),
+        rule: f.rule_id,
+        rule_label: f.reason || f.rule_id,
+        before: f.original,
+        after: f.replacement,
+        from_utf16: f.start,
+        to_utf16: f.end,
+        safe: f.confidence === "safe",
+      }));
       renderMicroMatches();
     } catch (err) {
-      notify?.(`Mikrotypografie-Fehler: ${err}`, true);
+      notify?.(`Mikrotypografie-WASM konnte nicht geladen werden: ${err?.message || err}`, true);
     }
   }
 
@@ -697,7 +800,7 @@ export function setupLektoratDrawer({
     // Einzelner Strg+Z-Schritt
     view.dispatch({ changes });
     view.focus();
-    notify?.(`Mikrotypografie: ${safe.length} Stelle(n) angewendet.`);
+    notify?.(`Mikrotypografie: ${safe.length} sichere Stelle(n) angewendet (1 Undo-Schritt).`);
     runMicrotypoScan();
   }
 
@@ -1132,10 +1235,18 @@ export function setupLektoratDrawer({
   });
   document.getElementById("lek-style-hl")?.addEventListener("change", renderStyleIssues);
 
-  // Mikrotypografie
-  ["lek-micro-nbsp", "lek-micro-dashes", "lek-micro-ellipsis", "lek-micro-spaces"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("change", () => {
+  // Mikrotypografie v2 (WASM)
+  document.getElementById("lek-micro-profile")?.addEventListener("change", (e) => {
+    const nerdCb = document.getElementById("lek-micro-g-nerd");
+    if (nerdCb) nerdCb.checked = e.target.value === "feinsatz";
+    ignoredMicroIds.clear();
+    persistMicroConfig(getMicroOpts());
+    runMicrotypoScan();
+  });
+  MICRO_GROUP_IDS.forEach((g) => {
+    document.getElementById(`lek-micro-g-${g}`)?.addEventListener("change", () => {
       ignoredMicroIds.clear();
+      persistMicroConfig(getMicroOpts());
       runMicrotypoScan();
     });
   });

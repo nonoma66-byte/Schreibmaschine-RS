@@ -1,8 +1,6 @@
 use std::collections::{HashSet, VecDeque};
 use std::fs;
-use std::sync::OnceLock;
 
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::prosa_lexer::prose_spans;
@@ -26,8 +24,6 @@ const STOPWORDS: &[&str] = &[
     "unser", "unter", "vom", "von", "vor", "war", "waren", "was", "weil", "wenn", "wer", "werden",
     "wie", "wieder", "wir", "wird", "wurde", "wurden", "zu", "zum", "zur", "zwischen",
 ];
-
-const NNBSP: &str = "\u{202f}";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -63,41 +59,6 @@ pub struct StyleIssue {
     pub to_utf16: usize,
     pub line: usize,
     pub column: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MicrotypoOptions {
-    pub narrow_nbsp: bool,
-    pub dashes: bool,
-    pub ellipsis: bool,
-    pub double_spaces: bool,
-}
-
-impl Default for MicrotypoOptions {
-    fn default() -> Self {
-        Self {
-            narrow_nbsp: true,
-            dashes: true,
-            ellipsis: true,
-            double_spaces: true,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MicrotypoMatch {
-    pub id: String,
-    pub rule: String,
-    pub rule_label: String,
-    pub before: String,
-    pub after: String,
-    pub context_before: String,
-    pub context_after: String,
-    pub line: usize,
-    pub from_utf16: usize,
-    pub to_utf16: usize,
-    pub safe: bool,
 }
 
 struct OffsetMap {
@@ -379,232 +340,9 @@ pub fn analyze_style(text: &str, filler_words: &[String], opts: &StyleOptions) -
     issues
 }
 
-struct MicroRule {
-    rule: &'static str,
-    label: &'static str,
-    re: Regex,
-    safe: bool,
-    transform: fn(&regex::Captures<'_>) -> String,
-}
-
-fn micro_rules() -> &'static Vec<MicroRule> {
-    static RULES: OnceLock<Vec<MicroRule>> = OnceLock::new();
-    RULES.get_or_init(|| {
-        vec![
-            MicroRule {
-                rule: "ellipsis",
-                label: "Auslassungspunkte (…)",
-                re: Regex::new(r"\.{3}").unwrap(),
-                safe: true,
-                transform: |_| "…".to_string(),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(i)\.[ \t]+(d)\.[ \t]+(R)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.{NNBSP}{}.", &c[1], &c[2], &c[3]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(z)\.[ \t]+(B)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(u)\.[ \t]+(a)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(d)\.[ \t]+(h)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(v)\.[ \t]+(a)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(s)\.[ \t]+(o|u)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Abkürzung)",
-                re: Regex::new(r"\b(u|o)\.[ \t]+(Ä)\.").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}.", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Verweis)",
-                re: Regex::new(r"\b(S|Nr|Abs|Bd|Jg|vgl)\.[ \t]+(\d)").unwrap(),
-                safe: true,
-                transform: |c| format!("{}.{NNBSP}{}", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (§)",
-                re: Regex::new(r"(§)[ \t]+(\d)").unwrap(),
-                safe: true,
-                transform: |c| format!("{}{NNBSP}{}", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "narrow_nbsp",
-                label: "Schmales Leerzeichen (Einheit)",
-                re: Regex::new(r"(\d)[ \t]+(mm|cm|km|mg|kg|ml|pt|px|em|min|°C|%|€|m|g|l|h|s)\b")
-                    .unwrap(),
-                safe: true,
-                transform: |c| format!("{}{NNBSP}{}", &c[1], &c[2]),
-            },
-            MicroRule {
-                rule: "dashes",
-                label: "Gedankenstrich (–)",
-                re: Regex::new(r" - ").unwrap(),
-                safe: true,
-                transform: |_| " – ".to_string(),
-            },
-        ]
-    })
-}
-
-/// Findet Mikrotypografie-Treffer ausschließlich in Fließtext-Spans (`prosa_lexer`).
-/// Anführungszeichen werden bewusst NICHT angerührt (folgt als Zustandsautomat in Spec 012).
-pub fn analyze_microtypography(text: &str, opts: &MicrotypoOptions) -> Vec<MicrotypoMatch> {
-    let offsets = OffsetMap::new(text);
-    let mut matches: Vec<(usize, usize, MicrotypoMatch)> = Vec::new();
-    let double_space_re = Regex::new(r" {2,}").unwrap();
-
-    for span in prose_spans(text) {
-        let seg = &text[span.start..span.end];
-        for rule in micro_rules() {
-            let enabled = match rule.rule {
-                "narrow_nbsp" => opts.narrow_nbsp,
-                "dashes" => opts.dashes,
-                "ellipsis" => opts.ellipsis,
-                _ => false,
-            };
-            if !enabled {
-                continue;
-            }
-            for caps in rule.re.captures_iter(seg) {
-                let Some(m) = caps.get(0) else { continue };
-                let abs_start = span.start + m.start();
-                let abs_end = span.start + m.end();
-                let before = m.as_str().to_string();
-                let after = (rule.transform)(&caps);
-                if before == after {
-                    continue;
-                }
-                let (line, _) = offsets.line_col(abs_start);
-                let ctx_lo = floor_char(text, abs_start.saturating_sub(14));
-                let ctx_hi = ceil_char(text, abs_end.saturating_add(14));
-                let from_utf16 = offsets.utf16(abs_start);
-                let to_utf16 = offsets.utf16(abs_end);
-                matches.push((
-                    abs_start,
-                    abs_end,
-                    MicrotypoMatch {
-                        id: format!("{}:{from_utf16}:{to_utf16}", rule.rule),
-                        rule: rule.rule.to_string(),
-                        rule_label: rule.label.to_string(),
-                        before,
-                        after,
-                        context_before: text[ctx_lo..abs_start].replace(['\r', '\n'], " "),
-                        context_after: text[abs_end..ctx_hi].replace(['\r', '\n'], " "),
-                        line,
-                        from_utf16,
-                        to_utf16,
-                        safe: rule.safe,
-                    },
-                ));
-            }
-        }
-
-        if opts.double_spaces {
-            // Führende Einrückungen am Zeilenanfang unangetastet lassen.
-            let mut line_off = 0usize;
-            for line_str in seg.split_inclusive('\n') {
-                let trimmed_indent = line_str.len() - line_str.trim_start_matches([' ', '\t']).len();
-                let rest = &line_str[trimmed_indent..];
-                for m in double_space_re.find_iter(rest) {
-                    let abs_start = span.start + line_off + trimmed_indent + m.start();
-                    let abs_end = span.start + line_off + trimmed_indent + m.end();
-                    let (line, _) = offsets.line_col(abs_start);
-                    let ctx_lo = floor_char(text, abs_start.saturating_sub(12));
-                    let ctx_hi = ceil_char(text, abs_end.saturating_add(12));
-                    let from_utf16 = offsets.utf16(abs_start);
-                    let to_utf16 = offsets.utf16(abs_end);
-                    matches.push((
-                        abs_start,
-                        abs_end,
-                        MicrotypoMatch {
-                            id: format!("double_spaces:{from_utf16}:{to_utf16}"),
-                            rule: "double_spaces".to_string(),
-                            rule_label: "Mehrfachleerzeichen".to_string(),
-                            before: m.as_str().to_string(),
-                            after: " ".to_string(),
-                            context_before: text[ctx_lo..abs_start].replace(['\r', '\n'], " "),
-                            context_after: text[abs_end..ctx_hi].replace(['\r', '\n'], " "),
-                            line,
-                            from_utf16,
-                            to_utf16,
-                            safe: true,
-                        },
-                    ));
-                }
-                line_off += line_str.len();
-            }
-        }
-    }
-
-    matches.sort_by_key(|(s, e, _)| (*s, *e));
-
-    // Überlappende Fundstellen bereinigen (früherer / längerer Treffer gewinnt)
-    let mut out = Vec::new();
-    let mut last_end = 0usize;
-    for (s, e, item) in matches {
-        if s >= last_end {
-            last_end = e;
-            out.push(item);
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn microtypo_scans_only_prose_and_never_touches_quotes() {
-        let src = r#"Das ist z. B. 10 cm - und...  "Hallo" mit 'Test'.
-#bild("a - b...c.png")
-```typst
-z. B. 10 cm - ...
-```"#;
-        let found = analyze_microtypography(src, &MicrotypoOptions::default());
-        let rules: Vec<&str> = found.iter().map(|m| m.rule.as_str()).collect();
-        assert!(rules.contains(&"narrow_nbsp"));
-        assert!(rules.contains(&"dashes"));
-        assert!(rules.contains(&"ellipsis"));
-        assert!(rules.contains(&"double_spaces"));
-        // Keine Anführungszeichen-Treffer und nichts aus Zeilen 2-5
-        assert!(found.iter().all(|m| m.line == 1));
-        assert!(found.iter().all(|m| !m.before.contains('"') && !m.before.contains('\'')));
-    }
 
     #[test]
     fn style_check_detects_fillers_repetitions_long_sentence_and_starts() {

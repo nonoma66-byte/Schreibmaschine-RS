@@ -1,7 +1,7 @@
 id = "mikrotypografie"
-name = "Mikrotypografie"
-version = "1.1.0"
-description = "Öffnet die interaktive Mikrotypografie-Prüfung im Lektorat (schmale Leerzeichen, Gedankenstriche, Auslassungspunkte)."
+name = "Mikrotypografie v2"
+version = "2.0.0"
+description = "8-Gruppen-Buchsatz-Engine (Blood-WASM) im Lektorat samt rückstandsfreiem Export-Staging (Kursiv-Fußnoten-Kerning & Feinsatz-ZWNJ)."
 author = "Schreibmaschine RS"
 entry = "index.js"
 enabled_by_default = true

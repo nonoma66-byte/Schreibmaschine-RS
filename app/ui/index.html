@@ -1429,16 +1429,27 @@
         <ul id="lek-style-list" class="lek-list"></ul>
       </section>
 
-      <!-- Sub-Tab 4: Mikrotypografie & 80/20-Kommavorschläge -->
+      <!-- Sub-Tab 4: Mikrotypografie v2 (WASM) & 80/20-Kommavorschläge -->
       <section id="lek-pane-microtypo" class="drawer-section drawer-grow lek-pane" role="tabpanel" hidden>
-        <p class="field-hint">Prüft nur Fließtext (<code>prosa_lexer</code>). Anführungszeichen liegen im Reiter <em>Zitate</em>.</p>
-        <label class="check-row"><input id="lek-micro-nbsp" type="checkbox" checked /><span>Schmale Leerzeichen (z. B., 10 cm, 50 %)</span></label>
-        <label class="check-row"><input id="lek-micro-dashes" type="checkbox" checked /><span>Gedankenstriche (<code> - </code> → <code> – </code>)</span></label>
-        <label class="check-row"><input id="lek-micro-ellipsis" type="checkbox" checked /><span>Auslassungspunkte (<code>...</code> → <code>…</code>)</span></label>
-        <label class="check-row"><input id="lek-micro-spaces" type="checkbox" checked /><span>Mehrfachleerzeichen</span></label>
+        <p class="field-hint">8-Gruppen-Buchsatz (<code>mikrotypo.wasm</code>). Nur bewusste Änderungen — <em>Sicher</em>-Treffer in 1 Undo-Schritt. Anführungszeichen liegen im Reiter <em>Zitate</em>.</p>
+        <label class="field-row" style="margin-bottom: 6px;">
+          <span class="field-label">Profil</span>
+          <select id="lek-micro-profile" class="input-sm">
+            <option value="buchsatz" selected>Buchsatz (Standard)</option>
+            <option value="feinsatz">Feinsatz (inkl. Gruppe 8)</option>
+          </select>
+        </label>
+        <label class="check-row"><input id="lek-micro-g-date" type="checkbox" checked /><span>1. Datum &amp; Zeit</span></label>
+        <label class="check-row"><input id="lek-micro-g-name_addr" type="checkbox" checked /><span>2. Namen, Titel &amp; Straßen</span></label>
+        <label class="check-row"><input id="lek-micro-g-num_unit" type="checkbox" checked /><span>3. Zahlen, Maße (×) &amp; Symbole</span></label>
+        <label class="check-row"><input id="lek-micro-g-dash_range" type="checkbox" checked /><span>4. Striche &amp; Spannen (–)</span></label>
+        <label class="check-row"><input id="lek-micro-g-punct" type="checkbox" checked /><span>5. Interpunktion &amp; Apostroph</span></label>
+        <label class="check-row"><input id="lek-micro-g-abbr_ref" type="checkbox" checked /><span>6. Abkürzungen &amp; Belege</span></label>
+        <label class="check-row"><input id="lek-micro-g-typst" type="checkbox" checked /><span>7. Prosa-Typst-Hygiene</span></label>
+        <label class="check-row"><input id="lek-micro-g-nerd" type="checkbox" /><span>8. Feinsatz (Wortfugen-Ligaturen)</span></label>
         <div class="action-grid">
           <button id="lek-btn-micro-scan" class="btn sm-btn" type="button">Prüfen</button>
-          <button id="lek-btn-micro-apply-all" class="btn btn-primary sm-btn" type="button">Alle sicheren</button>
+          <button id="lek-btn-micro-apply-all" class="btn btn-primary sm-btn" type="button">Alle sicheren übernehmen</button>
         </div>
         <div class="section-label-row" style="margin-top: 8px;">
           <span class="section-label">Fundstellen</span>

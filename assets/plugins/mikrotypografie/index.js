@@ -1,116 +1,84 @@
-const NNBSP = "\u202f";
+const ZWNJ = "\u200c";
 
-const DEFAULT_OPTIONS = {
-  narrowNbspAbbrev: true,
-  narrowNbspUnits: true,
-  ellipsis: true,
-  collapseSpaces: true,
-};
+const FUGE_WORDS = new Map([
+  ["Auflage", `Auf${ZWNJ}lage`],
+  ["auflage", `auf${ZWNJ}lage`],
+  ["Aufführung", `Auf${ZWNJ}führung`],
+  ["aufführung", `auf${ZWNJ}führung`],
+  ["aufessen", `auf${ZWNJ}essen`],
+  ["Kauffrau", `Kauf${ZWNJ}frau`],
+  ["kauffrau", `kauf${ZWNJ}frau`],
+  ["Kaufleute", `Kauf${ZWNJ}leute`],
+  ["Dorffest", `Dorf${ZWNJ}fest`],
+  ["dorffest", `dorf${ZWNJ}fest`],
+  ["Schilfinsel", `Schilf${ZWNJ}insel`],
+  ["schilfinsel", `schilf${ZWNJ}insel`],
+  ["Schifffahrt", `Schiff${ZWNJ}fahrt`],
+  ["schifffahrt", `schiff${ZWNJ}fahrt`],
+  ["Stofffetzen", `Stoff${ZWNJ}fetzen`],
+  ["Prüffrist", `Prüf${ZWNJ}frist`],
+  ["Tiefbau", `Tief${ZWNJ}bau`],
+]);
 
-function transformProseSegment(segment, opts) {
-  let text = segment;
-  let changes = 0;
+const FUGE_RE = new RegExp(`\\b(${[...FUGE_WORDS.keys()].join("|")})\\b`, "g");
+const ITALIC_FOOTNOTE_RE = /([“«]?_)#footnote\[/g;
 
-  const replaceCounted = (regex, replacement) => {
-    const matches = text.match(regex);
-    if (!matches) return;
-    const next = text.replace(regex, replacement);
-    if (next !== text) {
-      changes += matches.length;
-      text = next;
-    }
-  };
+function normalizeKernValue(raw) {
+  if (raw === false || raw === 0) return "";
+  const s = String(raw ?? "0.14em").trim();
+  if (!s || s === "0" || s === "0em" || s === "0pt") return "";
+  return /^[0-9.]+(?:em|pt|px|mm)$/.test(s) ? s : "0.14em";
+}
 
-  if (opts.ellipsis) {
-    replaceCounted(/\.{3}/g, "…");
+function transformProseForStaging(segment, { italicKern, enableNerdZwnj }) {
+  let out = segment;
+  if (italicKern) {
+    out = out.replace(ITALIC_FOOTNOTE_RE, `$1#h(${italicKern}, weak: false)#footnote[`);
   }
-
-  if (opts.narrowNbspAbbrev) {
-    // Typische mehrteilige deutsche Abkürzungen
-    replaceCounted(/\b(i)\.[ \t]+(d)\.[ \t]+(R)\./g, `$1.${NNBSP}$2.${NNBSP}$3.`);
-    replaceCounted(/\b(z)\.[ \t]+(B)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(u)\.[ \t]+(a)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(d)\.[ \t]+(h)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(v)\.[ \t]+(a)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(s)\.[ \t]+(o)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(s)\.[ \t]+(u)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(u)\.[ \t]+(Ä)\./g, `$1.${NNBSP}$2.`);
-    replaceCounted(/\b(o)\.[ \t]+(Ä)\./g, `$1.${NNBSP}$2.`);
-    // Vor Ziffern
-    replaceCounted(/\b(S|Nr|Abs|Bd|Jg|vgl)\.[ \t]+(\d)/g, `$1.${NNBSP}$2`);
-    replaceCounted(/(§)[ \t]+(\d)/g, `$1${NNBSP}$2`);
+  if (enableNerdZwnj) {
+    out = out.replace(FUGE_RE, (m) => FUGE_WORDS.get(m) || m);
   }
-
-  if (opts.narrowNbspUnits) {
-    replaceCounted(
-      /(\d)[ \t]+(mm|cm|km|mg|kg|ml|pt|px|em|min|°C|%|€|m|g|l|h|s)(?![A-Za-zÄÖÜäöüß])/g,
-      `$1${NNBSP}$2`,
-    );
-  }
-
-  if (opts.collapseSpaces) {
-    // Mehrfachleerzeichen innerhalb einer Zeile (führende Einrückung bleibt erhalten)
-    text = text
-      .split("\n")
-      .map((line) => {
-        const match = line.match(/^([ \t]*)(.*)$/);
-        const indent = match[1];
-        const rest = match[2].replace(/ {2,}/g, (m) => {
-          changes += 1;
-          return " ";
-        });
-        return indent + rest;
-      })
-      .join("\n");
-  }
-
-  return { text, changes };
+  return out;
 }
 
 /**
- * Wendet deutsche Mikrotypografie-Regeln auf Prosa an.
- * Eingezäunte Codeblöcke (```...```) und Inline-Raw-Spans (`...`) bleiben unberührt.
+ * Wendet rein optische Export-Staging-Regeln (Spec 028 Gruppe 7 & 8) an,
+ * ohne die Original-`.typ`-Manuskriptdatei anzutasten.
+ * Codeblöcke (```...```) und Inline-Code (`...`) bleiben unberührt.
  */
-export function applyMikrotypografie(input, userOptions = {}) {
-  const opts = { ...DEFAULT_OPTIONS, ...userOptions };
-  const tokenRegex = /(```[\s\S]*?```|`[^`\n]*`)/g;
+export function applyStagingMicrotypo(input, options = {}) {
+  const italicKern = normalizeKernValue(options.footnote_italic_kern);
+  const enableNerdZwnj = Boolean(options.enableNerdZwnj);
+  if (!italicKern && !enableNerdZwnj) return input;
 
+  const tokenRegex = /(```[\s\S]*?```|`[^`\n]*`)/g;
   let out = "";
-  let totalChanges = 0;
   let lastIndex = 0;
   let match;
 
   while ((match = tokenRegex.exec(input)) !== null) {
     if (match.index > lastIndex) {
-      const res = transformProseSegment(input.slice(lastIndex, match.index), opts);
-      out += res.text;
-      totalChanges += res.changes;
+      out += transformProseForStaging(input.slice(lastIndex, match.index), {
+        italicKern,
+        enableNerdZwnj,
+      });
     }
     out += match[0];
     lastIndex = match.index + match[0].length;
   }
-
   if (lastIndex < input.length) {
-    const res = transformProseSegment(input.slice(lastIndex), opts);
-    out += res.text;
-    totalChanges += res.changes;
+    out += transformProseForStaging(input.slice(lastIndex), {
+      italicKern,
+      enableNerdZwnj,
+    });
   }
-
-  return { text: out, changes: totalChanges };
+  return out;
 }
 
 export async function register(ctx) {
-  let stored = {};
-  try {
-    stored = (await ctx.config.read()) || {};
-  } catch {
-    stored = {};
-  }
-  const options = { ...DEFAULT_OPTIONS, ...stored };
-
   ctx.commands.register({
     id: "mikrotypografie.applyDocument",
-    title: "Mikrotypografie prüfen (Lektorat öffnen)",
+    title: "Mikrotypografie v2 prüfen (Lektorat öffnen)",
     shortcut: "Mod-Shift-M",
     run() {
       if (typeof ctx.ui?.openLektoratTab === "function") {
@@ -121,24 +89,29 @@ export async function register(ctx) {
     },
   });
 
-  ctx.commands.register({
-    id: "mikrotypografie.applySelection",
-    title: "Mikrotypografie auf Auswahl anwenden",
-    run() {
-      const selected = ctx.editor.getSelection();
-      if (!selected) {
-        ctx.notify("Bitte zuerst Text markieren.");
-        return;
-      }
-      const { text, changes } = applyMikrotypografie(selected, options);
-      if (changes > 0) {
-        ctx.editor.replaceSelection(text);
-        ctx.notify(`Mikrotypografie (Auswahl): ${changes} Stelle(n) korrigiert.`);
-      } else {
-        ctx.notify("Mikrotypografie: Auswahl bereits sauber.");
-      }
-    },
+  const disposeExport = ctx.export.beforeCompile(async (job) => {
+    let cfg = {};
+    try {
+      cfg = (await ctx.config.read()) || {};
+    } catch {
+      cfg = {};
+    }
+    const m = cfg.mikrotypografie || cfg;
+    const enableNerdZwnj = m.profile === "feinsatz" || Boolean(m.groups?.nerd);
+    const footnote_italic_kern =
+      job?.overrides?.footnote_italic_kern ?? m.footnote_italic_kern ?? "0.14em";
+
+    const chapters = (job?.chapters || []).map((ch) => {
+      const nextContent = applyStagingMicrotypo(ch.content || "", {
+        footnote_italic_kern,
+        enableNerdZwnj,
+      });
+      return nextContent === ch.content ? ch : { ...ch, content: nextContent };
+    });
+    return { ...job, chapters };
   });
 
-  return () => {};
+  return () => {
+    if (typeof disposeExport === "function") disposeExport();
+  };
 }
