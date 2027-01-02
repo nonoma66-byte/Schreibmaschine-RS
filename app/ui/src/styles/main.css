@@ -1872,6 +1872,55 @@ body.is-focus-mode .stats-bar {
   letter-spacing: 0.12em;
 }
 
+/* Spec 024: Historischer Satz & Marginalien Live-Preview */
+.cm-tp-rubrum {
+  color: #9e1b1b;
+  font-weight: 500;
+}
+
+.cm-tp-rubr {
+  color: inherit;
+  text-decoration: line-through;
+  text-decoration-color: #9e1b1b;
+  text-decoration-thickness: 1.5px;
+}
+
+.cm-tp-antiqua {
+  font-family: "Libertinus Serif", Georgia, serif;
+  font-style: normal;
+}
+
+.cm-tp-alinea {
+  color: #9e1b1b;
+  font-weight: 700;
+  padding: 0 2px;
+}
+
+.cm-tp-manicula {
+  color: #9e1b1b;
+  font-size: 1.05em;
+  padding: 0 2px;
+}
+
+.cm-tp-margin-chip {
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-size: 0.72em;
+  line-height: 1.25;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-accent) 32%, transparent);
+  color: var(--paper-muted);
+  vertical-align: middle;
+}
+
+.cm-tp-zeit-chip {
+  border-color: rgba(158, 27, 27, 0.35);
+  color: #9e1b1b;
+}
+
 .cm-tp-size-tiny { font-size: 0.7em; }
 .cm-tp-size-scriptsize { font-size: 0.78em; }
 .cm-tp-size-footnotesize { font-size: 0.82em; }

@@ -17,6 +17,34 @@ const strikeMark = Decoration.mark({ class: "cm-tp-strike" });
 const smallcapsMark = Decoration.mark({ class: "cm-tp-smallcaps" });
 const gesperrtMark = Decoration.mark({ class: "cm-tp-gesperrt" });
 const zutatMark = Decoration.mark({ class: "cm-live-zutat" });
+const rubrumMark = Decoration.mark({ class: "cm-tp-rubrum" });
+const rubrMark = Decoration.mark({ class: "cm-tp-rubr" });
+const antiquaMark = Decoration.mark({ class: "cm-tp-antiqua" });
+
+class InlineChipWidget extends WidgetType {
+  constructor(label, cls, title = "") {
+    super();
+    this.label = label;
+    this.cls = cls;
+    this.title = title;
+  }
+
+  eq(other) {
+    return other instanceof InlineChipWidget && other.label === this.label && other.cls === this.cls;
+  }
+
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = this.cls;
+    span.textContent = this.label;
+    if (this.title) span.title = this.title;
+    return span;
+  }
+
+  ignoreEvent() {
+    return false;
+  }
+}
 
 const SIZE_WRAPPERS = [
   ["tiny", Decoration.mark({ class: "cm-tp-size-tiny" })],
@@ -350,6 +378,33 @@ function buildDecorations(view) {
         markDecos,
         blocked,
       );
+
+      // Spec 024: Historischer Satz & Marginalien Live-Preview
+      addInlineMatches(text, line.from, selection, /#rubrum\[([^\[\]\n]+)\]/g, "#rubrum[".length, 1, rubrumMark, markDecos, blocked);
+      addInlineMatches(text, line.from, selection, /#rubr\[([^\[\]\n]+)\]/g, "#rubr[".length, 1, rubrMark, markDecos, blocked);
+      addInlineMatches(text, line.from, selection, /#antiqua\[([^\[\]\n]+)\]/g, "#antiqua[".length, 1, antiquaMark, markDecos, blocked);
+
+      for (const [re, mk] of [
+        [/#alinea\b/g, () => new InlineChipWidget("¶", "cm-tp-alinea", "Alinea (#alinea)")],
+        [/#manicula\b/g, () => new InlineChipWidget("☞", "cm-tp-manicula", "Manicula (#manicula)")],
+        [/#zeit\(\s*"([^"\n]+)"(?:\s*,\s*"([^"\n]*)")?\s*\)/g, (m) => new InlineChipWidget(m[2] ? `${m[1]} · ${m[2]}` : m[1], "cm-tp-margin-chip cm-tp-zeit-chip", "Zeitstrahl-Marker (#zeit)")],
+        [/#rand\[([^\[\]\n]+)\]/g, (m) => new InlineChipWidget(m[1], "cm-tp-margin-chip", "Randglosse (#rand)")],
+        [/#glossar\(\s*"([^"\n]+)"(?:[^)\n]*)\)/g, (m) => new InlineChipWidget(`Glossar: ${m[1]}`, "cm-tp-margin-chip", "Randglossar (#glossar)")],
+      ]) {
+        let hm;
+        while ((hm = re.exec(text)) !== null) {
+          const start = line.from + hm.index;
+          const end = start + hm[0].length;
+          if (blocked.some((b) => start < b.to && end > b.from)) continue;
+          const active = selectionTouchesRange(selection, start, end);
+          if (!active) {
+            markDecos.push({ from: start, to: end, deco: Decoration.replace({ widget: mk(hm) }) });
+          } else {
+            markDecos.push({ from: start, to: end, deco: syntaxMark });
+          }
+          blocked.push({ from: start, to: end });
+        }
+      }
 
       // Spec 027: Inline-Zutatenmarker #zutat[...] / #zutat(...)[...] ruhig darstellen
       const zutatRe = /#zutat(?:\([^)\n]*\))?\[([^\[\]\n]+)\]/g;

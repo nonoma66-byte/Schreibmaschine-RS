@@ -1508,6 +1508,14 @@ function collectLayoutOverridesFromForm() {
     setzkasten_mirror_corners: Boolean(document.getElementById("opt-sk-mirror-corners")?.checked),
     setzkasten_footer_progress: Boolean(document.getElementById("opt-sk-footer-progress")?.checked),
     setzkasten_auto_dropcap: Boolean(document.getElementById("opt-sk-auto-dropcap")?.checked),
+    // Spec 024: Marginalien-Layout (Tufte) & Historischer Satz
+    margin_column_enabled: Boolean(document.getElementById("opt-mc-enabled")?.checked),
+    margin_column_width: document.getElementById("opt-mc-width")?.value?.trim() || "48mm",
+    margin_column_footnotes: document.getElementById("opt-mc-footnotes")?.value || "bottom",
+    margin_column_glossary_auto_first: Boolean(document.getElementById("opt-mc-auto-glossary")?.checked),
+    historical_alinea_alternate: Boolean(document.getElementById("opt-hist-alinea-alt")?.checked),
+    historical_keep_zwangsligaturen: document.getElementById("opt-hist-zwangslig")?.checked ?? true,
+    historical_ligatures: Boolean(document.getElementById("opt-hist-hlig")?.checked),
   };
 }
 
@@ -1613,6 +1621,13 @@ function applyProjectOverridesToForm(ov) {
   setCheck("opt-sk-mirror-corners", ov.setzkasten_mirror_corners);
   setCheck("opt-sk-footer-progress", ov.setzkasten_footer_progress);
   setCheck("opt-sk-auto-dropcap", ov.setzkasten_auto_dropcap);
+  setCheck("opt-mc-enabled", ov.margin_column_enabled);
+  setVal("opt-mc-width", ov.margin_column_width);
+  setVal("opt-mc-footnotes", ov.margin_column_footnotes);
+  setCheck("opt-mc-auto-glossary", ov.margin_column_glossary_auto_first);
+  setCheck("opt-hist-alinea-alt", ov.historical_alinea_alternate);
+  setCheck("opt-hist-zwangslig", ov.historical_keep_zwangsligaturen);
+  setCheck("opt-hist-hlig", ov.historical_ligatures);
   syncWorkshopsSetzkastenInfo();
   updateLayoutFormVisibility(getSelectedPreset());
 }

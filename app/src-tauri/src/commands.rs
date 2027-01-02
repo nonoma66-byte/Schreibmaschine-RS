@@ -2233,6 +2233,41 @@ pub fn render_preview_svgs(
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
         let mut config = preset.to_effective_config(&overrides);
+        if overrides.margin_column_enabled.is_none() {
+            if let Some(ref mc) = loaded.manifest.layout.margin_column {
+                config.margin_column = mc.clone();
+            }
+        }
+        if let Some(ref hc) = loaded.manifest.layout.historical {
+            if overrides.historical_alinea_alternate.is_none() {
+                config.historical.alinea_alternate = hc.alinea_alternate;
+            }
+            if overrides.historical_keep_zwangsligaturen.is_none() {
+                config.historical.keep_zwangsligaturen = hc.keep_zwangsligaturen;
+            }
+            if overrides.historical_ligatures.is_none() {
+                config.historical.historical_ligatures = hc.historical_ligatures;
+            }
+            if overrides.historical_rubrum_color.is_none() {
+                config.historical.rubrum_color = hc.rubrum_color.clone();
+            }
+            if overrides.historical_alinea_blue.is_none() {
+                config.historical.alinea_blue = hc.alinea_blue.clone();
+            }
+            if overrides.historical_gesperrt_tracking.is_none() {
+                config.historical.gesperrt_tracking = hc.gesperrt_tracking.clone();
+            }
+            if config.historical.antiqua_font.is_none() {
+                config.historical.antiqua_font = hc.antiqua_font.clone();
+            }
+            if config.historical.alinea_svg.is_none() {
+                config.historical.alinea_svg = hc.alinea_svg.clone();
+            }
+            if config.historical.manicula_svg.is_none() {
+                config.historical.manicula_svg = hc.manicula_svg.clone();
+            }
+        }
+        config.margin_glossary = sm_core::apparatus::collect_margin_glossary_items(loaded.root_dir.as_path());
         attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         apply_effective_letter_config(
             &preset,
@@ -2261,8 +2296,13 @@ pub fn render_preview_svgs(
 
         let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
         let resolver = build_resolver(&app, Some(&proj_dir_str))?;
-        let prepared = prepare_book_export(&loaded, &resolver, &preprocessed, &config.typography.lang)
+        let mut prepared = prepare_book_export(&loaded, &resolver, &preprocessed, &config.typography.lang)
             .map_err(|e| e.to_string())?;
+        if config.margin_column.enabled && config.margin_column.glossary_auto_first && !config.margin_glossary.is_empty() {
+            for (_rel, body) in prepared.staged_files.iter_mut() {
+                *body = sm_core::apparatus::inject_auto_first_margin_glossary(body, &config.margin_glossary);
+            }
+        }
         generated_assets.extend(prepared.extra_assets);
 
         let mut res = compiler
@@ -2572,6 +2612,41 @@ pub fn export_pdf(
         let loaded = load_project(PathBuf::from(proj_path).as_path()).map_err(|e| e.to_string())?;
         fill_project_meta_overrides(&mut overrides, &loaded);
         let mut config = preset.to_effective_config(&overrides);
+        if overrides.margin_column_enabled.is_none() {
+            if let Some(ref mc) = loaded.manifest.layout.margin_column {
+                config.margin_column = mc.clone();
+            }
+        }
+        if let Some(ref hc) = loaded.manifest.layout.historical {
+            if overrides.historical_alinea_alternate.is_none() {
+                config.historical.alinea_alternate = hc.alinea_alternate;
+            }
+            if overrides.historical_keep_zwangsligaturen.is_none() {
+                config.historical.keep_zwangsligaturen = hc.keep_zwangsligaturen;
+            }
+            if overrides.historical_ligatures.is_none() {
+                config.historical.historical_ligatures = hc.historical_ligatures;
+            }
+            if overrides.historical_rubrum_color.is_none() {
+                config.historical.rubrum_color = hc.rubrum_color.clone();
+            }
+            if overrides.historical_alinea_blue.is_none() {
+                config.historical.alinea_blue = hc.alinea_blue.clone();
+            }
+            if overrides.historical_gesperrt_tracking.is_none() {
+                config.historical.gesperrt_tracking = hc.gesperrt_tracking.clone();
+            }
+            if config.historical.antiqua_font.is_none() {
+                config.historical.antiqua_font = hc.antiqua_font.clone();
+            }
+            if config.historical.alinea_svg.is_none() {
+                config.historical.alinea_svg = hc.alinea_svg.clone();
+            }
+            if config.historical.manicula_svg.is_none() {
+                config.historical.manicula_svg = hc.manicula_svg.clone();
+            }
+        }
+        config.margin_glossary = sm_core::apparatus::collect_margin_glossary_items(loaded.root_dir.as_path());
         attach_setzkasten_runtime(&mut config, Some(loaded.root_dir.as_path()), &data_dir.path, &assets_dir);
         let mut generated_assets: HashMap<String, Vec<u8>> = request
             .generated_assets
@@ -2599,7 +2674,7 @@ pub fn export_pdf(
 
         let proj_dir_str = loaded.root_dir.to_string_lossy().into_owned();
         let resolver = build_resolver(&app, Some(&proj_dir_str))?;
-        let prepared = sm_core::prepare_book_export_with_options(
+        let mut prepared = sm_core::prepare_book_export_with_options(
             &loaded,
             &resolver,
             &preprocessed,
@@ -2607,6 +2682,11 @@ pub fn export_pdf(
             include_frontmatter,
         )
         .map_err(|e| e.to_string())?;
+        if config.margin_column.enabled && config.margin_column.glossary_auto_first && !config.margin_glossary.is_empty() {
+            for (_rel, body) in prepared.staged_files.iter_mut() {
+                *body = sm_core::apparatus::inject_auto_first_margin_glossary(body, &config.margin_glossary);
+            }
+        }
         extra_warnings.extend(prepared.warnings);
         generated_assets.extend(prepared.extra_assets);
 

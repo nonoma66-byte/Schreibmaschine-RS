@@ -78,6 +78,10 @@ pub struct ProjectLayoutOverrides {
 pub struct ProjectLayout {
     pub preset: Option<String>,
     pub overrides: ProjectLayoutOverrides,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin_column: Option<crate::preset::MarginColumnConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub historical: Option<crate::preset::HistoricalConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -711,6 +715,8 @@ pub fn create_project_with_template(
         layout: ProjectLayout {
             preset,
             overrides: ProjectLayoutOverrides::default(),
+            margin_column: None,
+            historical: None,
         },
         typography: ProjectTypography::default(),
         bibliography: ProjectBibliography {

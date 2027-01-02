@@ -29,6 +29,76 @@ pub struct Preset {
     pub recipes: RecipeDefaultsConfig,
     #[serde(default)]
     pub setzkasten: crate::setzkasten::SetzkastenConfig,
+    #[serde(default)]
+    pub margin_column: MarginColumnConfig,
+    #[serde(default)]
+    pub historical: HistoricalConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MarginColumnConfig {
+    pub enabled: bool,
+    pub width: String,
+    pub gutter: String,
+    pub footnotes: String,
+    pub glossary_auto_first: bool,
+    pub timeline_continue: bool,
+}
+
+impl Default for MarginColumnConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            width: "48mm".to_string(),
+            gutter: "6mm".to_string(),
+            footnotes: "bottom".to_string(),
+            glossary_auto_first: false,
+            timeline_continue: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HistoricalConfig {
+    pub rubrum_color: String,
+    pub alinea_blue: String,
+    pub alinea_alternate: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alinea_svg: Option<String>,
+    pub keep_zwangsligaturen: bool,
+    pub gesperrt_tracking: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub antiqua_font: Option<String>,
+    pub historical_ligatures: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manicula_svg: Option<String>,
+}
+
+impl Default for HistoricalConfig {
+    fn default() -> Self {
+        Self {
+            rubrum_color: "#9e1b1b".to_string(),
+            alinea_blue: "#1d4e89".to_string(),
+            alinea_alternate: false,
+            alinea_svg: None,
+            keep_zwangsligaturen: true,
+            gesperrt_tracking: "0.12em".to_string(),
+            antiqua_font: None,
+            historical_ligatures: false,
+            manicula_svg: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MarginGlossaryItem {
+    pub id: String,
+    pub begriff: String,
+    #[serde(default)]
+    pub synonyme: Vec<String>,
+    pub kurz: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -337,6 +407,20 @@ pub struct ExportOverrides {
     pub setzkasten_mirror_corners: Option<bool>,
     pub setzkasten_footer_progress: Option<bool>,
     pub setzkasten_auto_dropcap: Option<bool>,
+    // Spec 024: Marginalien-Layout (Tufte) & Historischer Satz
+    pub margin_column_enabled: Option<bool>,
+    pub margin_column_width: Option<String>,
+    pub margin_column_gutter: Option<String>,
+    pub margin_column_footnotes: Option<String>,
+    pub margin_column_glossary_auto_first: Option<bool>,
+    pub margin_column_timeline_continue: Option<bool>,
+    pub historical_rubrum_color: Option<String>,
+    pub historical_alinea_blue: Option<String>,
+    pub historical_alinea_alternate: Option<bool>,
+    pub historical_keep_zwangsligaturen: Option<bool>,
+    pub historical_gesperrt_tracking: Option<String>,
+    pub historical_antiqua_font: Option<String>,
+    pub historical_ligatures: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -383,6 +467,12 @@ pub struct EffectiveExportConfig {
     pub recipes: RecipeDefaultsConfig,
     #[serde(default)]
     pub setzkasten: crate::setzkasten::SetzkastenConfig,
+    #[serde(default)]
+    pub margin_column: MarginColumnConfig,
+    #[serde(default)]
+    pub historical: HistoricalConfig,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub margin_glossary: Vec<MarginGlossaryItem>,
     pub meta: ExportMeta,
     #[serde(default)]
     pub proof: ProofConfig,
@@ -796,6 +886,72 @@ impl Preset {
             setzkasten.auto_dropcap = v;
         }
 
+        let mut margin_column = self.margin_column.clone();
+        if let Some(v) = overrides.margin_column_enabled {
+            margin_column.enabled = v;
+        }
+        if let Some(ref w) = overrides.margin_column_width {
+            let trimmed = w.trim();
+            if is_valid_stroke_width(trimmed) || trimmed.ends_with("mm") || trimmed.ends_with("cm") {
+                margin_column.width = trimmed.to_string();
+            }
+        }
+        if let Some(ref g) = overrides.margin_column_gutter {
+            let trimmed = g.trim();
+            if is_valid_stroke_width(trimmed) || trimmed.ends_with("mm") || trimmed.ends_with("cm") {
+                margin_column.gutter = trimmed.to_string();
+            }
+        }
+        if let Some(ref f) = overrides.margin_column_footnotes {
+            let trimmed = f.trim().to_ascii_lowercase();
+            if matches!(trimmed.as_str(), "bottom" | "margin") {
+                margin_column.footnotes = trimmed;
+            }
+        }
+        if let Some(v) = overrides.margin_column_glossary_auto_first {
+            margin_column.glossary_auto_first = v;
+        }
+        if let Some(v) = overrides.margin_column_timeline_continue {
+            margin_column.timeline_continue = v;
+        }
+
+        let mut historical = self.historical.clone();
+        if let Some(ref c) = overrides.historical_rubrum_color {
+            let trimmed = c.trim();
+            if is_valid_hex_color(trimmed) {
+                historical.rubrum_color = trimmed.to_string();
+            }
+        }
+        if let Some(ref c) = overrides.historical_alinea_blue {
+            let trimmed = c.trim();
+            if is_valid_hex_color(trimmed) {
+                historical.alinea_blue = trimmed.to_string();
+            }
+        }
+        if let Some(v) = overrides.historical_alinea_alternate {
+            historical.alinea_alternate = v;
+        }
+        if let Some(v) = overrides.historical_keep_zwangsligaturen {
+            historical.keep_zwangsligaturen = v;
+        }
+        if let Some(ref t) = overrides.historical_gesperrt_tracking {
+            let trimmed = t.trim();
+            if is_valid_stroke_width(trimmed) {
+                historical.gesperrt_tracking = trimmed.to_string();
+            }
+        }
+        if let Some(ref f) = overrides.historical_antiqua_font {
+            let trimmed = f.trim();
+            historical.antiqua_font = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            };
+        }
+        if let Some(v) = overrides.historical_ligatures {
+            historical.historical_ligatures = v;
+        }
+
         EffectiveExportConfig {
             preset_id: self.id.clone(),
             page,
@@ -806,6 +962,9 @@ impl Preset {
             tables,
             recipes,
             setzkasten,
+            margin_column,
+            historical,
+            margin_glossary: Vec::new(),
             meta,
             proof,
             letter: None,

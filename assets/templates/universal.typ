@@ -23,6 +23,23 @@
 #let _letter = _cfg.at("letter", default: none)
 #let _tables = _cfg.at("tables", default: (:))
 #let _recipes = _cfg.at("recipes", default: (:))
+#let _mc = _cfg.at("margin_column", default: (:))
+#let _hist = _cfg.at("historical", default: (:))
+#let _margin_glossary = _cfg.at("margin_glossary", default: ())
+#let _mc_enabled = _mc.at("enabled", default: false)
+#let _mc_width_raw = _mc.at("width", default: "48mm")
+#let _mc_gutter_raw = _mc.at("gutter", default: "6mm")
+#let _mc_footnotes = lower(str(_mc.at("footnotes", default: "bottom")))
+#let _mc_timeline_continue = _mc.at("timeline_continue", default: true)
+#let _hist_rubrum_raw = _hist.at("rubrum_color", default: "#9e1b1b")
+#let _hist_alinea_blue_raw = _hist.at("alinea_blue", default: "#1d4e89")
+#let _hist_alinea_alt = _hist.at("alinea_alternate", default: false)
+#let _hist_alinea_svg = _hist.at("alinea_svg", default: none)
+#let _hist_keep_zwangslig = _hist.at("keep_zwangsligaturen", default: true)
+#let _hist_gesperrt_raw = _hist.at("gesperrt_tracking", default: "0.12em")
+#let _hist_antiqua_font = _hist.at("antiqua_font", default: none)
+#let _hist_ligatures = _hist.at("historical_ligatures", default: false)
+#let _hist_manicula_svg = _hist.at("manicula_svg", default: none)
 #let _sk = _cfg.at("setzkasten", default: (:))
 #let _sk_res = _sk.at("resolved", default: none)
 #let _sk_chapter_head = _sk.at("chapter_head", default: false)
@@ -416,17 +433,28 @@
   (paper: "a4")
 }
 
+#let _mc_width = _parse_len(_mc_width_raw, 48mm)
+#let _mc_gutter = _parse_len(_mc_gutter_raw, 6mm)
+#let _hist_gesperrt_tracking = _parse_len(_hist_gesperrt_raw, 0.12em)
+#let _hist_rubrum_col = _sm_parse_hex_color(_hist_rubrum_raw, rgb("#9e1b1b"))
+#let _hist_alinea_blue_col = _sm_parse_hex_color(_hist_alinea_blue_raw, rgb("#1d4e89"))
+#let _eff_margin_outside = if _mc_enabled {
+  calc.max(margin_outside, _mc_width + _mc_gutter + 10mm)
+} else {
+  margin_outside
+}
+
 #let page_margin = if two_sided {
   (
     inside: margin_inside + binding_correction + page_bleed,
-    outside: margin_outside + page_bleed,
+    outside: _eff_margin_outside + page_bleed,
     top: margin_top + page_bleed,
     bottom: margin_bottom + page_bleed,
   )
 } else {
   (
     left: margin_inside + page_bleed,
-    right: margin_outside + page_bleed,
+    right: _eff_margin_outside + page_bleed,
     top: margin_top + page_bleed,
     bottom: margin_bottom + page_bleed,
   )
@@ -540,9 +568,96 @@
   none
 }
 
-#let page_bg = if proof_mode == "proof" and proof_watermark {
+#let _sm_timeline_bg = if _mc_enabled {
   context {
-    din5008_bg
+    let p = here().page()
+    let all_z = query(<sm-zeit-marker>)
+    if all_z.len() > 0 {
+      let on_page = all_z.filter(m => m.location().page() == p)
+      let prev_z = all_z.filter(m => m.location().page() < p)
+      if on_page.len() > 0 or (_mc_timeline_continue and prev_z.len() > 0) {
+        let on_left = two_sided and calc.even(p)
+        let line_x = if on_left {
+          _eff_margin_outside + page_bleed - _mc_gutter + 1.5mm
+        } else {
+          _trim_w + page_bleed - _eff_margin_outside + _mc_gutter - 1.5mm
+        }
+        place(
+          top + left,
+          dx: line_x,
+          dy: margin_top + page_bleed,
+          line(angle: 90deg, length: _trim_h - margin_top - margin_bottom, stroke: 0.45pt + luma(165)),
+        )
+        if _mc_timeline_continue and on_page.len() == 0 and prev_z.len() > 0 {
+          let last_val = prev_z.last().value
+          let lbl_x = if on_left {
+            page_bleed + calc.max(6mm, _eff_margin_outside - _mc_width - _mc_gutter)
+          } else {
+            _trim_w + page_bleed - _eff_margin_outside + _mc_gutter + 3mm
+          }
+          place(
+            top + left,
+            dx: lbl_x,
+            dy: margin_top + page_bleed - 1mm,
+            text(size: 7pt, fill: luma(110), style: "italic")[bis #last_val.jahr],
+          )
+        }
+      }
+    }
+  }
+} else {
+  none
+}
+
+#let _sm_margin_layer = if _mc_enabled {
+  context {
+    let p = here().page()
+    let on_left = two_sided and calc.even(p)
+    let base_x = if on_left {
+      page_bleed + calc.max(6mm, _eff_margin_outside - _mc_width - _mc_gutter)
+    } else {
+      _trim_w + page_bleed - _eff_margin_outside + _mc_gutter
+    }
+    let items = query(<sm-margin-item>).filter(m => m.location().page() == p)
+    let cursor_y = margin_top + page_bleed
+    for m in items {
+      let val = m.value
+      let anchor_y = m.location().position().y
+      let extra_indent = val.at("extra_indent", default: 0mm)
+      let y = if cursor_y > anchor_y { cursor_y } else { anchor_y }
+      let avail_w = calc.max(18mm, _mc_width - extra_indent)
+      let box_content = block(width: avail_w, breakable: false)[
+        #set par(first-line-indent: 0pt, justify: false, leading: 0.45em)
+        #set text(size: 7.8pt, fill: luma(55))
+        #val.body
+      ]
+      let h = measure(box_content).height
+      place(top + left, dx: base_x + extra_indent, dy: y, box_content)
+      if val.at("is_zeit", default: false) {
+        let dot_x = if on_left {
+          _eff_margin_outside + page_bleed - _mc_gutter + 0.5mm
+        } else {
+          _trim_w + page_bleed - _eff_margin_outside + _mc_gutter - 2.5mm
+        }
+        place(
+          top + left,
+          dx: dot_x,
+          dy: y + 0.35em,
+          circle(radius: 1.1mm, fill: _hist_rubrum_col, stroke: none),
+        )
+      }
+      cursor_y = y + h + 2.4mm
+    }
+  }
+} else {
+  none
+}
+
+#let page_bg = context {
+  din5008_bg
+  _sm_timeline_bg
+  _sm_margin_layer
+  if proof_mode == "proof" and proof_watermark {
     place(
       center + horizon,
       rotate(
@@ -557,8 +672,6 @@
       ),
     )
   }
-} else {
-  din5008_bg
 }
 
 #set page(
@@ -788,13 +901,16 @@
 
 #set footnote.entry(
   indent: 0pt,
-  gap: 0.5em,
-  clearance: 1em,
-  separator: line(length: 30%, stroke: 0.45pt + luma(120)),
+  gap: if _mc_enabled and _mc_footnotes == "margin" { 0pt } else { 0.5em },
+  clearance: if _mc_enabled and _mc_footnotes == "margin" { 0pt } else { 1em },
+  separator: if _mc_enabled and _mc_footnotes == "margin" { none } else { line(length: 30%, stroke: 0.45pt + luma(120)) },
 )
 
-#show footnote.entry: it => {
-  context {
+#show footnote.entry: it => context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if _mc_enabled and _mc_footnotes == "margin" and not is_html {
+    none
+  } else {
     let loc = it.note.location()
     let num = if fn_numbering == "page" {
       str(_fn_page_ordinal(loc))
@@ -1937,7 +2053,276 @@
 #let LARGE(body) = text(size: 1.6em, body)
 #let huge(body) = text(size: 1.85em, body)
 #let Huge(body) = text(size: 2.1em, body)
-#let gesperrt(body) = text(tracking: 0.12em, body)
+#let gesperrt(body) = {
+  if _hist_keep_zwangslig {
+    show regex("(ch|ck|tz|st|CH|CK|TZ|ST)"): it => box(text(tracking: 0pt, it))
+    text(tracking: _hist_gesperrt_tracking, body)
+  } else {
+    text(tracking: _hist_gesperrt_tracking, body)
+  }
+}
+
+// --- 9b. Spec 024: Tufte-Marginalien, Randglossar & Historischer Satz ---
+#set text(historical-ligatures: _hist_ligatures)
+
+#let _sm_margin_cursor = state("sm-margin-cursor", (page: 0, y: 0pt))
+#let _sm_alinea_counter = counter("sm-alinea")
+
+#let _sm_margin_col_x(on_left) = if on_left {
+  page_bleed + calc.max(6mm, _eff_margin_outside - _mc_width - _mc_gutter)
+} else {
+  _trim_w + page_bleed - _eff_margin_outside + _mc_gutter
+}
+
+// Platziert Rand-Inhalte im Außenrand per seitenweisem Single-Pass-Query (konvergenzfrei).
+#let _sm_place_margin(body, extra_indent: 0mm, is_zeit: false) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    text(size: 0.85em, fill: luma(80))[ (#body)]
+  } else if _mc_enabled {
+    [#metadata((body: body, extra_indent: extra_indent, is_zeit: is_zeit)) <sm-margin-item>]
+  } else {
+    footnote(body)
+  }
+}
+
+// Sidenotes: Normale #footnote[...] wandern im Tufte-Modus automatisch in den Außenrand.
+#show footnote: it => context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if _mc_enabled and _mc_footnotes == "margin" and not is_html {
+    let loc = here()
+    let num = if fn_numbering == "page" {
+      str(_fn_page_ordinal(loc))
+    } else {
+      numbering("1", ..counter(footnote).at(loc))
+    }
+    box(super(text(size: 0.72em, num)))
+    _sm_place_margin([#super(text(weight: "bold", num))#h(0.25em)#it.body])
+  } else {
+    it
+  }
+}
+
+#let rand(body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    text(size: 0.8em, fill: luma(90), style: "italic")[\[ #body \]]
+  } else {
+    _sm_place_margin(text(style: "italic", body))
+  }
+}
+
+#let randbild(pfad, text: none, breite: 100%) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let inner = {
+    image(pfad, width: breite)
+    if text != none {
+      v(0.25em)
+      text(size: 0.9em, style: "italic", text)
+    }
+  }
+  if is_html {
+    figure(image(pfad, width: 45%), caption: text)
+  } else {
+    _sm_place_margin(inner)
+  }
+}
+
+#let zeit(jahr, ..args) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let desc = if args.pos().len() > 0 { args.pos().at(0) } else { "" }
+  if is_html {
+    [*#jahr*#if desc != "" [ — #desc] ]
+  } else {
+    [#metadata((jahr: str(jahr), text: str(desc))) <sm-zeit-marker>]
+    if _mc_enabled {
+      _sm_place_margin(
+        [*#jahr*#if desc != "" [#linebreak()#desc]],
+        extra_indent: 3.5mm,
+        is_zeit: true,
+      )
+    } else {
+      [*#jahr*#if desc != "" [ (#desc)] ]
+    }
+  }
+}
+
+#let _sm_lookup_margin_glossary(begriff) = {
+  let key = lower(str(begriff).trim())
+  for item in _margin_glossary {
+    if lower(str(item.at("begriff", default: "")).trim()) == key {
+      return item
+    }
+    for syn in item.at("synonyme", default: ()) {
+      if lower(str(syn).trim()) == key {
+        return item
+      }
+    }
+  }
+  none
+}
+
+#let glossar(begriff, text: none) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let found = _sm_lookup_margin_glossary(begriff)
+  let title = if found != none { str(found.at("begriff", default: begriff)) } else { str(begriff) }
+  let defn = if text != none {
+    text
+  } else if found != none {
+    str(found.at("kurz", default: ""))
+  } else {
+    ""
+  }
+  if defn == "" {
+    none
+  } else if is_html {
+    footnote([*#title:* #defn])
+  } else if _mc_enabled {
+    _sm_place_margin([*#title*#linebreak()#defn])
+  } else {
+    footnote([*#title:* #defn])
+  }
+}
+
+// Übergeschriebene historische Buchstaben (uͤ, uͦ, oͤ, aͤ, ů)
+#let ueber(basis, oben) = box(
+  baseline: 0pt,
+  stack(
+    dir: ttb,
+    spacing: -0.22em,
+    align(center, text(size: 0.56em, oben)),
+    align(center, basis),
+  ),
+)
+
+#show regex("[A-Za-zÄÖÜäöüßſ][\u{0363}-\u{0366}]"): it => context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    it
+  } else {
+    let s = it.text
+    let cls = s.clusters()
+    if cls.len() == 1 {
+      let cps = s.codepoints()
+      if cps.len() == 2 {
+        let base = cps.at(0)
+        let comb = cps.at(1)
+        let top = if comb == "\u{0363}" { "a" }
+          else if comb == "\u{0364}" { "e" }
+          else if comb == "\u{0365}" { "i" }
+          else { "o" }
+        ueber(base, top)
+      } else {
+        it
+      }
+    } else {
+      it
+    }
+  }
+}
+
+// Rubrizierungen & Alinea
+#let rubrum(body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    strong(smallcaps(body))
+  } else {
+    text(fill: _hist_rubrum_col, body)
+  }
+}
+
+#let rubr(ch) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    strong(ch)
+  } else {
+    box[
+      #ch
+      #place(
+        center + horizon,
+        line(angle: 90deg, length: 0.92em, stroke: 0.55pt + _hist_rubrum_col),
+      )
+    ]
+  }
+}
+
+#let alinea = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    strong("¶")
+  } else {
+    _sm_alinea_counter.step()
+    let n = _sm_alinea_counter.get().at(0)
+    let col = if _hist_alinea_alt and calc.even(n) { _hist_alinea_blue_col } else { _hist_rubrum_col }
+    if _hist_alinea_svg != none and str(_hist_alinea_svg).trim() != "" {
+      box(baseline: 12%, image(str(_hist_alinea_svg), height: 0.95em))
+    } else {
+      text(fill: col, weight: "bold", "¶")
+    }
+  }
+}
+
+// Synoptischer Satz (Original & Übersetzung nebeneinander; HTML: untereinander)
+#let synopse(links, rechts, abstand: 1.5em) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    block(above: 0.6em, below: 0.6em)[
+      #links
+      #v(0.4em)
+      #text(style: "italic", rechts)
+    ]
+  } else {
+    block(width: 100%, above: 0.6em, below: 0.6em)[
+      #set par(first-line-indent: 0pt)
+      #grid(
+        columns: (1fr, 1fr),
+        column-gutter: abstand,
+        links,
+        rechts,
+      )
+    ]
+  }
+}
+
+// Antiqua-Wechsel in Fraktur
+#let antiqua(body) = {
+  let f = if _hist_antiqua_font != none and str(_hist_antiqua_font).trim() != "" {
+    (str(_hist_antiqua_font).trim(), "Libertinus Serif", "Georgia")
+  } else {
+    ("Libertinus Serif", "Noto Serif", "Georgia")
+  }
+  text(font: f, body)
+}
+
+// Spitzkolumne (Cul-de-lampe am Kapitelende)
+#let spitzkolumne(body) = {
+  block(width: 100%, above: 1em, below: 0.8em, breakable: false)[
+    #set par(justify: false, first-line-indent: 0pt)
+    #align(center)[
+      #set text(size: 0.92em)
+      #body
+    ]
+  ]
+}
+
+// Manicula (Zeigehand im Außenrand)
+#let _sm_manicula_default_svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 16'><path d='M2 6h14l1-2h2l1 2h6c1 0 1 2 0 2h-7l1 1.5c0 1-.8 1.5-1.5 1.5H13l-.5 1.5c-.3.8-1.2 1-2 .8L8 12.5H2z' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linejoin='round'/></svg>"
+
+#let manicula = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    [☞ ]
+  } else if _mc_enabled {
+    let svg_box = if _hist_manicula_svg != none and str(_hist_manicula_svg).trim() != "" {
+      image(str(_hist_manicula_svg), width: 11mm)
+    } else {
+      image(bytes(_sm_manicula_default_svg.replace("currentColor", _hist_rubrum_raw)), width: 10mm)
+    }
+    _sm_place_margin(align(right, svg_box))
+  } else {
+    box(baseline: 10%, text(fill: _hist_rubrum_col, "☞"))
+  }
+}
 
 // Lektorats-Markierungen (Spec 011): Reinschrift vs. Korrekturfahne
 #let _prio_color(prio) = if prio == "hoch" {
@@ -3148,6 +3533,25 @@
   anker: anker,
   infobox: infobox,
   tabelle: tabelle,
+  // Spec 024: Tufte-Marginalien & Historischer Satz
+  rand: rand,
+  randbild: randbild,
+  zeit: zeit,
+  glossar: glossar,
+  ueber: ueber,
+  rubrum: rubrum,
+  rubr: rubr,
+  alinea: alinea,
+  synopse: synopse,
+  antiqua: antiqua,
+  spitzkolumne: spitzkolumne,
+  manicula: manicula,
+  // Spec 035: MINT- & Fachsatz-Fallbacks
+  chem: chem,
+  si: si,
+  sparkline: sparkline,
+  massstab: massstab,
+  inschrift: inschrift,
   "_sm_chapter_bib": _sm_chapter_bib,
 )
 

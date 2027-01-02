@@ -350,6 +350,212 @@ pub fn collect_public_glossary_for_export(
     entries
 }
 
+/// Liefert alle öffentlichen Einträge (aus `glossar.toml` + TaxoLang ohne `body`-Spoiler)
+/// mit Kurzdefinition für das Marginalien-Randglossar (Spec 024 §2).
+pub fn collect_margin_glossary_items(project_dir: &Path) -> Vec<crate::preset::MarginGlossaryItem> {
+    let Ok(app) = read_project_apparatus(project_dir) else {
+        return Vec::new();
+    };
+    app.glossary
+        .into_iter()
+        .filter_map(|e| {
+            let kurz = if !e.kurz.trim().is_empty() {
+                e.kurz.trim().to_string()
+            } else if !e.lang.trim().is_empty() {
+                let raw = e.lang.trim();
+                let mut clipped: String = raw.chars().take(180).collect();
+                if raw.chars().count() > 180 {
+                    clipped.push('…');
+                }
+                clipped
+            } else {
+                String::new()
+            };
+            if kurz.is_empty() || e.begriff.trim().is_empty() {
+                None
+            } else {
+                Some(crate::preset::MarginGlossaryItem {
+                    id: e.id,
+                    begriff: e.begriff,
+                    synonyme: e.synonyme,
+                    kurz,
+                })
+            }
+        })
+        .collect()
+}
+
+fn is_gloss_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+fn find_balanced_end(bytes: &[u8], open_idx: usize, open_b: u8, close_b: u8) -> usize {
+    let mut depth = 1usize;
+    let mut i = open_idx + 1;
+    let mut in_str = false;
+    while i < bytes.len() && depth > 0 {
+        let b = bytes[i];
+        if in_str {
+            if b == b'\\' && i + 1 < bytes.len() {
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+        } else if b == b'"' {
+            in_str = true;
+        } else if b == open_b {
+            depth += 1;
+        } else if b == close_b {
+            depth -= 1;
+            if depth == 0 {
+                return i + 1;
+            }
+        }
+        i += 1;
+    }
+    bytes.len()
+}
+
+/// Injiziert bei der jeweils ersten freien Nennung pro Kapitel ein `#glossar("Begriff")`
+/// ins Export-Staging (Original-Manuskript bleibt unberührt, Spec 024 §2).
+pub fn inject_auto_first_margin_glossary(
+    text: &str,
+    items: &[crate::preset::MarginGlossaryItem],
+) -> String {
+    if items.is_empty() || text.is_empty() {
+        return text.to_string();
+    }
+    let mut patterns: Vec<(String, String, usize)> = Vec::new();
+    for (idx, item) in items.iter().enumerate() {
+        let canon = item.begriff.trim();
+        if canon.chars().count() >= 3 {
+            patterns.push((canon.to_lowercase(), canon.to_string(), idx));
+        }
+        for syn in &item.synonyme {
+            let s = syn.trim();
+            if s.chars().count() >= 3 {
+                patterns.push((s.to_lowercase(), canon.to_string(), idx));
+            }
+        }
+    }
+    patterns.sort_by(|a, b| b.0.chars().count().cmp(&a.0.chars().count()));
+
+    let mut used = vec![false; items.len()];
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len() + 64);
+    let mut i = 0usize;
+
+    while i < bytes.len() {
+        let rest = &text[i..];
+        let at_bol = i == 0 || bytes[i - 1] == b'\n';
+
+        if at_bol && rest.starts_with("```") {
+            let end = rest[3..]
+                .find("```")
+                .map(|off| i + 3 + off + 3)
+                .unwrap_or(bytes.len());
+            out.push_str(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if rest.starts_with("//") {
+            let end = rest.find('\n').map(|off| i + off).unwrap_or(bytes.len());
+            out.push_str(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if at_bol && rest.starts_with('=') {
+            let eqs = rest.bytes().take_while(|&b| b == b'=').count();
+            if rest.as_bytes().get(eqs) == Some(&b' ') {
+                let end = rest.find('\n').map(|off| i + off).unwrap_or(bytes.len());
+                out.push_str(&text[i..end]);
+                i = end;
+                continue;
+            }
+        }
+        if bytes[i] == b'`' {
+            let end = rest[1..]
+                .find(|c| c == '`' || c == '\n')
+                .map(|off| {
+                    if rest.as_bytes()[1 + off] == b'`' {
+                        i + 2 + off
+                    } else {
+                        i + 1 + off
+                    }
+                })
+                .unwrap_or(bytes.len());
+            out.push_str(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if bytes[i] == b'#' {
+            let name_len = rest[1..]
+                .bytes()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+                .count();
+            if name_len > 0 {
+                let mut end = i + 1 + name_len;
+                if end < bytes.len() && bytes[end] == b'(' {
+                    end = find_balanced_end(bytes, end, b'(', b')');
+                }
+                if end < bytes.len() && bytes[end] == b'[' {
+                    end = find_balanced_end(bytes, end, b'[', b']');
+                }
+                out.push_str(&text[i..end]);
+                i = end;
+                continue;
+            }
+        }
+
+        let prev_is_word = text[..i]
+            .chars()
+            .next_back()
+            .map(is_gloss_word_char)
+            .unwrap_or(false);
+        let mut matched: Option<(usize, String, usize)> = None;
+        if !prev_is_word {
+            for (needle_low, canon, item_idx) in &patterns {
+                if used[*item_idx] {
+                    continue;
+                }
+                let nchars = needle_low.chars().count();
+                let cand: String = rest.chars().take(nchars).collect();
+                if cand.chars().count() < nchars {
+                    continue;
+                }
+                if cand.to_lowercase() == *needle_low {
+                    let byte_len = cand.len();
+                    let next_is_word = text[i + byte_len..]
+                        .chars()
+                        .next()
+                        .map(is_gloss_word_char)
+                        .unwrap_or(false);
+                    if !next_is_word {
+                        matched = Some((byte_len, canon.clone(), *item_idx));
+                        break;
+                    }
+                }
+            }
+        }
+
+        if let Some((byte_len, canon, item_idx)) = matched {
+            used[item_idx] = true;
+            out.push_str(&text[i..i + byte_len]);
+            let escaped = canon.replace('\\', "\\\\").replace('"', "\\\"");
+            out.push_str(&format!("#glossar(\"{escaped}\")"));
+            i += byte_len;
+        } else {
+            let ch = rest.chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,5 +660,20 @@ GEHEIMER PLOT-TWIST: Tharion ist in Wahrheit der verräterische Bruder des Köni
         assert!(!raw_toml.contains("tharion"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn margin_glossary_auto_first_respects_boundaries_and_code() {
+        let items = vec![crate::preset::MarginGlossaryItem {
+            id: "gaffel".to_string(),
+            begriff: "Gaffelsegel".to_string(),
+            synonyme: vec!["Gaffels".to_string()],
+            kurz: "Vierseitiges Schratsegel.".to_string(),
+        }];
+        let input = "= Gaffelsegel\n```typst\nGaffelsegel\n```\n#glossar(\"X\")[Gaffelsegel]\nDas Gaffelsegel blähte sich; später fiel das Gaffelsegel ein.\n";
+        let out = inject_auto_first_margin_glossary(input, &items);
+        assert_eq!(out.matches("#glossar(\"Gaffelsegel\")").count(), 1);
+        assert!(out.contains("Das Gaffelsegel#glossar(\"Gaffelsegel\") blähte sich"));
+        assert!(out.contains("später fiel das Gaffelsegel ein."));
     }
 }

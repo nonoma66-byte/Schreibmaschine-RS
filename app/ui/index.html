@@ -855,6 +855,26 @@
           <label class="check-row"><input id="opt-sk-auto-dropcap" type="checkbox" /><span>Auto-Initiale am Kapitelanfang</span></label>
         </details>
 
+        <details class="opt-details" style="margin-top: 8px;">
+          <summary class="opt-details-summary">Marginalien (Tufte) &amp; Historischer Satz</summary>
+          <label class="check-row"><input id="opt-mc-enabled" type="checkbox" /><span>Marginalienspalte aktivieren</span></label>
+          <label class="field-row" for="opt-mc-width">
+            <span>Spaltenbreite</span>
+            <input id="opt-mc-width" class="field-control field-number" type="text" value="48mm" style="width: 78px;" />
+          </label>
+          <label class="field-row" for="opt-mc-footnotes">
+            <span>Fußnoten</span>
+            <select id="opt-mc-footnotes" class="field-control sm-select-compact">
+              <option value="bottom">Seitenfuß (klassisch)</option>
+              <option value="margin">Außenrand (Sidenotes)</option>
+            </select>
+          </label>
+          <label class="check-row"><input id="opt-mc-auto-glossary" type="checkbox" /><span>TaxoLang-Randglossar (Erstnennung)</span></label>
+          <label class="check-row"><input id="opt-hist-alinea-alt" type="checkbox" /><span>Alinea rot/blau abwechselnd</span></label>
+          <label class="check-row"><input id="opt-hist-zwangslig" type="checkbox" checked /><span>Zwangsligaturen in #gesperrt schützen</span></label>
+          <label class="check-row"><input id="opt-hist-hlig" type="checkbox" /><span>Historische Ligaturen (OpenType)</span></label>
+        </details>
+
         <div class="action-grid" style="margin-top: 6px;">
           <button id="btn-layout-reset" class="btn sm-btn" type="button">Preset-Standard</button>
           <button id="btn-layout-persist" class="btn sm-btn" type="button" title="In projekt.toml bzw. // @sm-Kopfzeile sichern">Dauerhaft sichern</button>
