@@ -17,6 +17,7 @@ import {
   bibDeleteEntry,
   bibDetectManualSection,
   bibFetchSource,
+  fetchSafeHtml,
   bibGenerateKey,
   bibImportClipboard,
   bibList,
@@ -3924,6 +3925,11 @@ async function init() {
         showToast("Plugin „MINT- & Fachsatz-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
       }
     },
+    openWebSchaeler: () => {
+      if (!pluginHost?.runCommand("web_schaeler.open")) {
+        showToast("Plugin „Web-Schäler“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
     promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,
@@ -4618,6 +4624,12 @@ async function init() {
         const dir = getActiveProjectDir();
         if (!dir || !isTauriRuntime()) return Promise.resolve();
         return saveProjectRegisterTerms(dir, terms);
+      },
+      fetchSafeHtml: (url) => {
+        if (!isTauriRuntime()) {
+          return Promise.reject(new Error("SSRF-geschützter HTML-Abruf ist nur in der Desktop-App verfügbar."));
+        }
+        return fetchSafeHtml(url);
       },
     },
     notify: showToast,

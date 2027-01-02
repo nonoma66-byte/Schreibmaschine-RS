@@ -3430,6 +3430,23 @@ pub fn bib_scan_radar(
     Ok(BibRadarDto { hits, hygiene })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct SafeHtmlFetchResult {
+    pub final_url: String,
+    pub html: String,
+}
+
+#[tauri::command]
+pub async fn fetch_safe_html(url: String) -> Result<SafeHtmlFetchResult, String> {
+    let (final_url, html) = sm_core::safe_http_get(
+        url.trim(),
+        "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(SafeHtmlFetchResult { final_url, html })
+}
+
 #[tauri::command]
 pub async fn bib_fetch_source(
     project_dir: String,

@@ -1,0 +1,7 @@
+id = "web_schaeler"
+name = "Web-Schäler (Artikel, BibTeX & Rezept)"
+version = "1.0.0"
+description = "Netzwerkfreier HTML-Extraktor (caps: [], web_schaeler.wasm auf setaccio_html + text_kern) für Quellen (BibTeX), Rezepte (Cooklang) und Artikeltext (Prosa-Typst) über die SSRF-geschützte Rust-Schleuse oder lokales HTML."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

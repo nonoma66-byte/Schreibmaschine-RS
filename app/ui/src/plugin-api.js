@@ -219,6 +219,12 @@ export function createPluginHost({
           if (typeof projectApi?.saveRegisterTerms !== "function") return Promise.resolve();
           return projectApi.saveRegisterTerms(terms);
         },
+        fetchSafeHtml: (url) => {
+          if (typeof projectApi?.fetchSafeHtml !== "function") {
+            return Promise.reject(new Error("SSRF-geschützter HTML-Abruf ist nur in der Desktop-App verfügbar."));
+          }
+          return projectApi.fetchSafeHtml(url);
+        },
       },
       mechanics: {
         registerRenderer(id, fn) {

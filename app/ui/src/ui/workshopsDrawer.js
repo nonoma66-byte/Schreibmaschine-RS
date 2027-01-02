@@ -149,6 +149,7 @@ export function setupWorkshopsDrawer({
   openOcrFraktur,
   openBuchApparat,
   openFachsatz,
+  openWebSchaeler,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -652,6 +653,9 @@ export function setupWorkshopsDrawer({
   });
   document.getElementById("ws-btn-open-fachsatz")?.addEventListener("click", () => {
     openFachsatz?.();
+  });
+  document.getElementById("ws-btn-open-web-schaeler")?.addEventListener("click", () => {
+    openWebSchaeler?.();
   });
 
   renderSymbolPalette();

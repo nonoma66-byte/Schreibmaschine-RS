@@ -31,7 +31,7 @@ Neu zugeschnitten aus den ursprünglichen Entwürfen `Spec 006`–`Spec 024`, um
 | **`preview`** (SVG-Rendering inkl. Seiten-Metadaten) | `crates/sm-typst/src/preview.rs` | [Spec 016](specs/016_layout_vorschau_leuchttisch.md) | `F5`-Vorschau, Leuchttisch, 018 (Brief-Sichtprobe) |
 | **`hardware`** (GPU/VRAM/CUDA/Vulkan/RAM/AVX2) | `crates/sm-core/src/hardware.rs` | [Spec 020](specs/020_hardware_diktat_whisper.md) | 010 (Downloader), 020 (Diktat / `SpeechEngine`), 021 (`text_core`) |
 | **`wasmLoader` & WASM-Plugin-Fundament** (`.wasm`-MIME, `beforeCompile`-Staging-Fix) | `app/ui/src/wasmLoader.js`, `app/src-tauri/src/protocol.rs`, `app/ui/src/main.js` | [Spec 028](specs/028_mikrotypografie_engine_v2.md) | 029, 030, 031, 032, 033, 034–039 |
-| **`text_kern`** (Prosa-Typst-Schutz-Lexer, UTF-16-Offsets, DIN-5007-Folding, Levenshtein, Aho-Corasick, Editions-Klammerprüfung) | `blood-lab/crates/text_kern` | Post-v1.0 WASM-Schiene II | 034, 035, 036, 037/039 |
+| **`text_kern`** (Prosa-Typst-Schutz-Lexer, UTF-16-Offsets, DIN-5007-Folding, Levenshtein, Aho-Corasick, Editions-Klammerprüfung) | `blood-lab/crates/text_kern` | Post-v1.0 WASM-Schiene II | 034, 035, 036, 037/039, 038 |
 
 ---
 
@@ -92,10 +92,10 @@ Empfohlene Umsetzungsreihenfolge: **028** (Fundament + Pilot) → **031** / **03
 | **032** | [`032_stilmetrik_kapitel_roentgen.md`](specs/032_stilmetrik_kapitel_roentgen.md) | Stilmetrik-Engine & Kapitel-Röntgen (`stilmetrik.wasm` in `lektoratDrawer.js`, LIX/WSTF/Flesch-DE/MATTR, `stil_marotten.txt`, löst `analyze_style` ab) |
 | **033** | [`033_zeitstrahl_synchronopse.md`](specs/033_zeitstrahl_synchronopse.md) | Zeitstrahl- & Synchronopse-Werkstatt (`zeitstrahl.wasm`, `vertikal`/`horizontal`/`synchronopse`, TaxoLang-Brücke, Abgrenzung zu Spec 024 §1.4) |
 
-### Post-v1.0 WASM-Schiene II (`034` – `039`, Entwurf & Aufbau)
+### Post-v1.0 WASM-Schiene II (`034` – `039`, abgeschlossen)
 
-Gemeinsames Fundament: **`blood-lab/crates/text_kern`** (Prosa-Typst-Schutz-Lexer, UTF-16-Offsets, DIN-5007-Folding, Levenshtein, Aho-Corasick, Editions-Klammerprüfung) sowie das bestehende **`svg_kern`**.  
-Empfohlene Reihenfolge: **`text_kern`** → **034** / **036** → **037+039 (`buch_apparat.wasm`)** → **035** → **038** (nach `blood-lab`-Kompatibilitätstest von `bleedability`/`setaccio-html`).
+Gemeinsames Fundament: **`blood-lab/crates/text_kern`**, **`svg_kern`** sowie **`setaccio_html`** (`v0.4.0`, MIT, `caps: []`). Alle WASM-Module werden per `bloodywasm-opt.exe` (`-Oz --converge`) geschrumpft und sind sichtbar im Werkstätten-, Lektorat- und Preflight-UI verankert.  
+Umgesetzte Reihenfolge: **`text_kern`** → **034** / **036** → **037+039 (`buch_apparat.wasm`)** → **035** → **038**.
 
 | Spec | Datei | Schwerpunkt |
 | :--- | :--- | :--- |
@@ -103,7 +103,7 @@ Empfohlene Reihenfolge: **`text_kern`** → **034** / **036** → **037+039 (`bu
 | **035** | [`035_mint_fachsatz_engines.md`](specs/035_mint_fachsatz_engines.md) | `fachsatz.wasm`: Chemie/SI, Sparklines & Maßstabsbalken auf `svg_kern`, Bestimmungsschlüssel/Harris-Matrix/Leidener Klammern auf `text_kern`; schlanke Typst-Fallbacks in `universal.typ` |
 | **036** | [`036_manuskript_detektiv.md`](specs/036_manuskript_detektiv.md) | `buch_detektiv.wasm`: zentrale Read-Only-Schlussredaktion inkl. kapitelübergreifender Schreibweisen-Drift, tote/verwaiste Assets, Absatzdubletten & Struktur-/„Ebd.“-Hygiene (Sub-Tab im Preflight/Lektorat) |
 | **037 + 039** *(vereint)* | [`037_register_spuerhund.md`](specs/037_register_spuerhund.md) + [`039_glossar_kompositor.md`](specs/039_glossar_kompositor.md) | **`buch_apparat.wasm`**: gemeinsames 2-Tab-Werkzeug *Buch-Apparat (Register & Glossar)* auf `text_kern` (ein Katalog-Scanner & Entdecker-Modus für `#reg(...)`, `glossar.toml` & TaxoLang-Spoiler-Schutz; ohne doppelten Schreibweisen-Wächter, da zentral in 036; Randglossar-Marginalien optional über Spec 024) |
-| **038** | [`038_web_schaeler.md`](specs/038_web_schaeler.md) | `web_schaeler.wasm`: UI-loses Zero-Capability-Hilfs-WASM hinter SSRF-geschütztem Rust-HTTP-Client für Quellen-Werkstatt, Rezept-Import & Recherche |
+| **038** | [`038_web_schaeler.md`](specs/038_web_schaeler.md) | `web_schaeler.wasm` (`caps: []`, auf `setaccio_html` + `text_kern`): Zero-Capability-HTML-Extraktor hinter der SSRF-geschützten Rust-Schleuse (`fetch_safe_html`) mit 3-Modus-Werkstatt (Artikel → Prosa-Typst, Quelle → BibTeX, Rezept → Cooklang) |
 
 ---
 

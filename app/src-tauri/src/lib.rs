@@ -123,6 +123,7 @@ pub fn run() {
             commands::bib_preview_csl,
             commands::bib_scan_radar,
             commands::bib_fetch_source,
+            commands::fetch_safe_html,
             commands::bib_import_clipboard,
             commands::bib_parse_manual_list,
             commands::bib_detect_manual_section,

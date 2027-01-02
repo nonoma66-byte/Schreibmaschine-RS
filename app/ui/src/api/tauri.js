@@ -720,6 +720,10 @@ export async function bibFetchSource(projectDir, kind, query, bibFile = null) {
   return invoke("bib_fetch_source", { projectDir, bibFile, kind, query });
 }
 
+export async function fetchSafeHtml(url) {
+  return invoke("fetch_safe_html", { url });
+}
+
 export async function bibImportClipboard(projectDir, rawText, bibFile = null) {
   return invoke("bib_import_clipboard", { projectDir, bibFile, rawText });
 }
