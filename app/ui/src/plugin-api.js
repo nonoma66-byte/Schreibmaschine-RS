@@ -186,6 +186,25 @@ export function createPluginHost({
           if (!dir || typeof projectApi?.listTaxoCards !== "function") return Promise.resolve([]);
           return projectApi.listTaxoCards(dir);
         },
+        readChapters: () => {
+          if (typeof projectApi?.readChapters !== "function") return Promise.resolve([]);
+          return projectApi.readChapters();
+        },
+        listAssets: () => {
+          if (typeof projectApi?.listAssets !== "function") {
+            return Promise.resolve({ images: [], data_files: [], recipes: [], bib_keys: [] });
+          }
+          return projectApi.listAssets();
+        },
+        jumpToChapterSpan: (chapterPath, startU16, endU16) => {
+          if (typeof projectApi?.jumpToChapterSpan !== "function") return Promise.resolve(false);
+          return projectApi.jumpToChapterSpan(chapterPath, startU16, endU16);
+        },
+        openProjectSearch: (query, replacement = "") => {
+          if (typeof projectApi?.openProjectSearch === "function") {
+            projectApi.openProjectSearch(query, replacement);
+          }
+        },
       },
       mechanics: {
         registerRenderer(id, fn) {

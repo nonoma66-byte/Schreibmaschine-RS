@@ -1,0 +1,7 @@
+id = "manuskript_detektiv"
+name = "Manuskript-Detektiv"
+version = "1.0.0"
+description = "Kapitelübergreifende Read-Only-Schlussredaktion (Schreibweisen-Drift, tote/verwaiste Assets & Bib-Schlüssel, Absatz-Dubletten, Struktur- & Beleg-Hygiene via buch_detektiv.wasm)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

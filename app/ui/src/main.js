@@ -68,6 +68,7 @@ import {
   parseStandaloneRecipe,
   pickRasterImageForVectorize,
   listPresets,
+  listProjectAssets,
   listProjectDataFiles,
   listSnapshots,
   listThemes,
@@ -4526,6 +4527,68 @@ async function init() {
       listDataFiles: (dir) => (isTauriRuntime() ? listProjectDataFiles(dir) : Promise.resolve([])),
       readCsv: (dir, relPath) => (isTauriRuntime() ? readCsvFull(dir, relPath) : Promise.resolve(null)),
       listTaxoCards: (dir) => (isTauriRuntime() ? taxoList(dir) : Promise.resolve([])),
+      readChapters: async () => {
+        if (state.project?.manifest_path && isTauriRuntime()) {
+          const rows = (await readProjectChapters(state.project.manifest_path)) || [];
+          const rootNorm = String(state.project.root_dir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+          const openNorm = String(state.filePath || "").replace(/\\/g, "/");
+          return rows.map((r, idx) => {
+            const relNorm = String(r.file || "").replace(/\\/g, "/").replace(/^\/+/, "");
+            const fullNorm = rootNorm ? `${rootNorm}/${relNorm}` : relNorm;
+            const isOpen = openNorm && fullNorm.toLowerCase() === openNorm.toLowerCase();
+            return {
+              id: relNorm || `kap_${idx + 1}`,
+              title: r.title || relNorm || `Kapitel ${idx + 1}`,
+              path: relNorm,
+              text: isOpen ? editorView.state.doc.toString() : String(r.content || ""),
+            };
+          });
+        }
+        return [
+          {
+            id: state.fileName || "aktiv",
+            title: state.fileName || "Aktuelles Dokument",
+            path: state.filePath || state.fileName || "",
+            text: editorView.state.doc.toString(),
+          },
+        ];
+      },
+      listAssets: async () => {
+        const dir = getActiveProjectDir();
+        if (!dir || !isTauriRuntime()) {
+          return { images: [], data_files: [], recipes: [], bib_keys: [] };
+        }
+        const [assets, bibEntries] = await Promise.all([
+          listProjectAssets(dir).catch(() => ({ images: [], data_files: [], recipes: [] })),
+          bibList(dir).catch(() => []),
+        ]);
+        const bib_keys = (Array.isArray(bibEntries) ? bibEntries : [])
+          .map((e) => e?.key)
+          .filter(Boolean);
+        return {
+          images: assets?.images || [],
+          data_files: assets?.data_files || [],
+          recipes: assets?.recipes || [],
+          bib_keys,
+        };
+      },
+      jumpToChapterSpan: async (chapterPath, startU16, endU16) => {
+        if (!chapterPath) return false;
+        const rel = String(chapterPath).replace(/^[/\\]+/, "").replace(/\\/g, "/");
+        if (state.project?.root_dir && !/^[A-Za-z]:[/\\]/.test(chapterPath)) {
+          const sep = state.project.root_dir.includes("\\") ? "\\" : "/";
+          const targetAbs = `${state.project.root_dir.replace(/[/\\]+$/, "")}${sep}${rel.replace(/\//g, sep)}`;
+          const openNorm = String(state.filePath || "").replace(/\\/g, "/").toLowerCase();
+          if (openNorm !== targetAbs.replace(/\\/g, "/").toLowerCase()) {
+            await handleOpenSpecificFile(targetAbs, { checkDirty: true });
+          }
+        }
+        jumpToEditorPos(editorView, Math.max(0, Number(startU16) || 0), Math.max(0, Number(endU16) || 0), { focus: true });
+        return true;
+      },
+      openProjectSearch: (query, replacement = "") => {
+        projectSearchModal?.open({ query, replacement });
+      },
     },
     notify: showToast,
     configStore: {
@@ -4871,6 +4934,11 @@ async function init() {
   document.getElementById("btn-import-doc")?.addEventListener("click", handleImportDocument);
   document.getElementById("btn-open-import-assistant")?.addEventListener("click", () => importAssistantModal?.open());
   document.getElementById("btn-open-diff")?.addEventListener("click", () => diffModal?.open());
+  document.getElementById("pf-btn-detektiv")?.addEventListener("click", () => {
+    if (!pluginHost?.runCommand("manuskript_detektiv.open")) {
+      showToast("Plugin „Manuskript-Detektiv“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+    }
+  });
 
   preflightPane = setupPreflightPane({
     isTauriRuntime,

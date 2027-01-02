@@ -123,13 +123,17 @@ export function setupProjectSearchModal({ getManifestPath, onJumpToMatch, onRepl
     }
   }
 
-  function open() {
+  function open(prefill = null) {
     if (!getManifestPath?.()) {
       notify?.("Projektweite Suche erfordert ein geöffnetes Projekt (mit projekt.toml).", true);
       return;
     }
     if (!backdrop) return;
     backdrop.hidden = false;
+    if (prefill && typeof prefill === "object") {
+      if (queryInput && prefill.query !== undefined) queryInput.value = String(prefill.query);
+      if (replaceInput && prefill.replacement !== undefined) replaceInput.value = String(prefill.replacement);
+    }
     if (isTauriRuntime()) {
       loadSearchStore()
         .then((store) => {
@@ -144,6 +148,9 @@ export function setupProjectSearchModal({ getManifestPath, onJumpToMatch, onRepl
           }
         })
         .catch(() => {});
+    }
+    if (prefill && typeof prefill === "object" && prefill.query) {
+      runSearch();
     }
     requestAnimationFrame(() => queryInput?.focus());
   }

@@ -844,6 +844,58 @@ pub fn write_csv_full(
     .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+pub struct ProjectAssetsDto {
+    pub images: Vec<String>,
+    pub data_files: Vec<String>,
+    pub recipes: Vec<String>,
+}
+
+fn collect_rel_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name == "_sm_gen" {
+            continue;
+        }
+        if path.is_dir() {
+            collect_rel_files(root, &path, out);
+        } else if path.is_file() {
+            if let Ok(rel) = path.strip_prefix(root) {
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub fn list_project_assets(project_dir: String) -> Result<ProjectAssetsDto, String> {
+    let root = PathBuf::from(&project_dir);
+    let mut images = Vec::new();
+    let mut data_files = Vec::new();
+    let mut recipes = Vec::new();
+    if root.join("bilder").is_dir() {
+        collect_rel_files(&root, &root.join("bilder"), &mut images);
+    }
+    if root.join("daten").is_dir() {
+        collect_rel_files(&root, &root.join("daten"), &mut data_files);
+    }
+    if root.join("rezepte").is_dir() {
+        collect_rel_files(&root, &root.join("rezepte"), &mut recipes);
+    }
+    images.sort();
+    data_files.sort();
+    recipes.sort();
+    Ok(ProjectAssetsDto {
+        images,
+        data_files,
+        recipes,
+    })
+}
+
 #[tauri::command]
 pub fn list_project_data_files(project_dir: String) -> Result<Vec<String>, String> {
     let dir = PathBuf::from(&project_dir).join("daten");
