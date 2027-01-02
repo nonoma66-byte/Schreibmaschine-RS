@@ -897,6 +897,32 @@ pub fn list_project_assets(project_dir: String) -> Result<ProjectAssetsDto, Stri
 }
 
 #[tauri::command]
+pub fn read_project_apparatus_cmd(
+    project_dir: String,
+) -> Result<sm_core::ProjectApparatusDto, String> {
+    sm_core::read_project_apparatus(PathBuf::from(&project_dir).as_path())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_project_glossary_cmd(
+    project_dir: String,
+    entries: Vec<sm_core::GlossaryEntry>,
+) -> Result<(), String> {
+    sm_core::save_glossary_toml(PathBuf::from(&project_dir).as_path(), &entries)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_project_register_terms_cmd(
+    project_dir: String,
+    terms: Vec<sm_core::RegisterTerm>,
+) -> Result<(), String> {
+    sm_core::save_register_terms_toml(PathBuf::from(&project_dir).as_path(), &terms)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn list_project_data_files(project_dir: String) -> Result<Vec<String>, String> {
     let dir = PathBuf::from(&project_dir).join("daten");
     if !dir.is_dir() {

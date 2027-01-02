@@ -205,6 +205,20 @@ export function createPluginHost({
             projectApi.openProjectSearch(query, replacement);
           }
         },
+        readApparatus: () => {
+          if (typeof projectApi?.readApparatus !== "function") {
+            return Promise.resolve({ glossary: [], register_terms: [], eigennamen: [], vocab_words: [] });
+          }
+          return projectApi.readApparatus();
+        },
+        saveGlossary: (entries) => {
+          if (typeof projectApi?.saveGlossary !== "function") return Promise.resolve();
+          return projectApi.saveGlossary(entries);
+        },
+        saveRegisterTerms: (terms) => {
+          if (typeof projectApi?.saveRegisterTerms !== "function") return Promise.resolve();
+          return projectApi.saveRegisterTerms(terms);
+        },
       },
       mechanics: {
         registerRenderer(id, fn) {

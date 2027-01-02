@@ -2084,6 +2084,64 @@
   out
 }
 
+#let gl(id, ..body) = if body.pos().len() > 0 { body.pos().at(0) } else { [#id] }
+
+#let _sm_render_glossar(blk) = {
+  let gtitle = blk.at("title", default: "Glossar")
+  let entries = blk.at("glossary_entries", default: ())
+  [#heading(level: 1, numbering: none, if gtitle != "" { gtitle } else { "Glossar" })]
+  set par(first-line-indent: 0pt, justify: false)
+  if entries.len() == 0 {
+    text(size: 0.9em, fill: luma(115), style: "italic")[Keine Glossar-Einträge.]
+  } else {
+    let last_letter = ""
+    for e in entries {
+      let term = str(e.at("begriff", default: ""))
+      let pron = str(e.at("aussprache", default: ""))
+      let kurz = str(e.at("kurz", default: ""))
+      let lang = str(e.at("lang", default: ""))
+      let desc = if lang != "" { lang } else { kurz }
+      let refs = e.at("siehe_auch", default: ())
+      let first_ch = if term.len() > 0 { upper(term.clusters().at(0)) } else { "" }
+      if first_ch != "" and first_ch != last_letter {
+        v(0.55em)
+        text(size: 1.05em, weight: "bold", fill: luma(60), first_ch)
+        v(0.15em)
+        last_letter = first_ch
+      }
+      block(width: 100%, above: 0.15em, below: 0.55em, breakable: false)[
+        *#term*#if pron != "" [ \[#pron\]]
+        #if desc != "" [ — #desc]
+        #if refs.len() > 0 [ #text(size: 0.85em, fill: luma(90), style: "italic")[ (siehe auch: #refs.join(", "))]]
+      ]
+    }
+  }
+}
+
+#let _sm_render_abkuerzungen(blk) = {
+  let atitle = blk.at("title", default: "Abkürzungsverzeichnis")
+  let entries = blk.at("glossary_entries", default: ())
+  [#heading(level: 1, numbering: none, if atitle != "" { atitle } else { "Abkürzungsverzeichnis" })]
+  set par(first-line-indent: 0pt, justify: false)
+  if entries.len() == 0 {
+    text(size: 0.9em, fill: luma(115), style: "italic")[Keine Abkürzungen.]
+  } else {
+    grid(
+      columns: (auto, 1fr),
+      column-gutter: 1.4em,
+      row-gutter: 0.45em,
+      align: (left + top, left + top),
+      ..entries.map(e => {
+        let term = str(e.at("begriff", default: ""))
+        let kurz = str(e.at("kurz", default: ""))
+        let lang = str(e.at("lang", default: ""))
+        let desc = if kurz != "" { kurz } else { lang }
+        ([*#term*], [#desc])
+      }).flatten()
+    )
+  }
+}
+
 // Register-Makro (Spec 013): #reg("Dessau", art: "orte"), #reg("Dessau", unter: "Schloss", art: "orte"), #reg[Dessau]
 #let reg(begriff, unter: none, art: "stichwort", anzeigen: auto, ..rest) = {
   let key = _sm_content_to_plain(begriff).trim()
@@ -3044,6 +3102,7 @@
   "ohne-einzug": ohne-einzug,
   einzug: einzug,
   reg: reg,
+  gl: gl,
   anker: anker,
   infobox: infobox,
   tabelle: tabelle,
@@ -3326,6 +3385,10 @@
         }
       } else if _t == "register" {
         _sm_render_register(_id, _title)
+      } else if _t == "glossar" {
+        _sm_render_glossar(_b)
+      } else if _t == "abkuerzungen" {
+        _sm_render_abkuerzungen(_b)
       } else if _t == "taxo_verzeichnis" {
         _sm_render_taxo_verzeichnis(_b)
       } else if _t == "zutaten_register" {

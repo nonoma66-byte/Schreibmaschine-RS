@@ -70,6 +70,9 @@ import {
   listPresets,
   listProjectAssets,
   listProjectDataFiles,
+  readProjectApparatus,
+  saveProjectGlossary,
+  saveProjectRegisterTerms,
   listSnapshots,
   listThemes,
   loadThemeCss,
@@ -3911,6 +3914,11 @@ async function init() {
         showToast("Plugin „OCR-, Langes-s- & Editions-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
       }
     },
+    openBuchApparat: () => {
+      if (!pluginHost?.runCommand("buch_apparat.open")) {
+        showToast("Plugin „Buch-Apparat (Register & Glossar)“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
     promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,
@@ -4588,6 +4596,23 @@ async function init() {
       },
       openProjectSearch: (query, replacement = "") => {
         projectSearchModal?.open({ query, replacement });
+      },
+      readApparatus: () => {
+        const dir = getActiveProjectDir();
+        if (!dir || !isTauriRuntime()) {
+          return Promise.resolve({ glossary: [], register_terms: [], eigennamen: [], vocab_words: [] });
+        }
+        return readProjectApparatus(dir);
+      },
+      saveGlossary: (entries) => {
+        const dir = getActiveProjectDir();
+        if (!dir || !isTauriRuntime()) return Promise.resolve();
+        return saveProjectGlossary(dir, entries);
+      },
+      saveRegisterTerms: (terms) => {
+        const dir = getActiveProjectDir();
+        if (!dir || !isTauriRuntime()) return Promise.resolve();
+        return saveProjectRegisterTerms(dir, terms);
       },
     },
     notify: showToast,

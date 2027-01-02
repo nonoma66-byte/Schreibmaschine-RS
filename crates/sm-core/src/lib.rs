@@ -1,3 +1,4 @@
+pub mod apparatus;
 pub mod archive;
 pub mod bib;
 pub mod bib_fetch;
@@ -40,6 +41,11 @@ pub mod vectorizer;
 pub mod vocabulary;
 pub mod word_letter;
 
+pub use apparatus::{
+    collect_public_glossary_for_export, read_project_apparatus, save_glossary_toml,
+    save_register_terms_toml, GlossaryEntry, ProjectApparatusDto, RegisterTerm,
+    EIGENNAMEN_FILE_NAME, GLOSSARY_FILE_NAME, REGISTER_TERMS_FILE_NAME,
+};
 pub use archive::{
     create_zip_from_dir, create_zip_from_entries, export_project_zip, extract_single_file_safe,
     extract_zip_safe, import_project_zip, list_zip_entries, ZipSummary,

@@ -134,6 +134,8 @@ pub struct BookPlanBlock {
     pub layout: String,
     pub show_portrait: bool,
     pub taxo_entries: Vec<TaxoDirectoryEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glossary_entries: Vec<crate::apparatus::GlossaryEntry>,
     pub columns: Option<u8>,
     pub column_gutter: Option<String>,
     pub source_file: Option<String>,
@@ -1106,6 +1108,13 @@ pub fn prepare_book_export_with_options(
         } else {
             Vec::new()
         };
+        let glossary_entries = if blk.block_type == "glossar" {
+            crate::apparatus::collect_public_glossary_for_export(&loaded.root_dir, false)
+        } else if blk.block_type == "abkuerzungen" {
+            crate::apparatus::collect_public_glossary_for_export(&loaded.root_dir, true)
+        } else {
+            Vec::new()
+        };
 
         plan_blocks.push(BookPlanBlock {
             block_type: blk.block_type.clone(),
@@ -1130,6 +1139,7 @@ pub fn prepare_book_export_with_options(
             layout: blk.layout.clone().unwrap_or_else(|| "liste".to_string()),
             show_portrait: blk.show_portrait,
             taxo_entries,
+            glossary_entries,
             columns: blk.columns,
             column_gutter: blk.column_gutter.clone(),
             source_file: blk.file.clone(),
@@ -1314,6 +1324,7 @@ pub fn prepare_chapter_preview(
         layout: blk.layout.clone().unwrap_or_else(|| "liste".to_string()),
         show_portrait: blk.show_portrait,
         taxo_entries: Vec::new(),
+        glossary_entries: Vec::new(),
         columns: blk.columns,
         column_gutter: blk.column_gutter.clone(),
         source_file: blk.file.clone(),

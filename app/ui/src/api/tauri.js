@@ -290,6 +290,18 @@ export async function listProjectAssets(projectDir) {
   return invoke("list_project_assets", { projectDir });
 }
 
+export async function readProjectApparatus(projectDir) {
+  return invoke("read_project_apparatus_cmd", { projectDir });
+}
+
+export async function saveProjectGlossary(projectDir, entries) {
+  return invoke("save_project_glossary_cmd", { projectDir, entries });
+}
+
+export async function saveProjectRegisterTerms(projectDir, terms) {
+  return invoke("save_project_register_terms_cmd", { projectDir, terms });
+}
+
 export async function listProjectDataFiles(projectDir) {
   return invoke("list_project_data_files", { projectDir });
 }

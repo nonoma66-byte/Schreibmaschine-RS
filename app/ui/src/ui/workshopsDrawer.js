@@ -147,6 +147,7 @@ export function setupWorkshopsDrawer({
   openHistcalc,
   openZeitstrahl,
   openOcrFraktur,
+  openBuchApparat,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -644,6 +645,9 @@ export function setupWorkshopsDrawer({
   });
   document.getElementById("ws-btn-open-ocr-fraktur")?.addEventListener("click", () => {
     openOcrFraktur?.();
+  });
+  document.getElementById("ws-btn-open-buch-apparat")?.addEventListener("click", () => {
+    openBuchApparat?.();
   });
 
   renderSymbolPalette();

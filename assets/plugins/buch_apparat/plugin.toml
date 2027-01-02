@@ -1,0 +1,7 @@
+id = "buch_apparat"
+name = "Buch-Apparat (Register & Glossar)"
+version = "1.0.0"
+description = "Vereinter Register-Spürhund & Glossar-Kompositor (Spec 037 + 039, buch_apparat.wasm auf text_kern) mit TaxoLang-Spoiler-Schutz, DIN-5007-Sortierung und 1-Undo-Auszeichnung."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true
