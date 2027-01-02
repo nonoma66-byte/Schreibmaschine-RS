@@ -2,7 +2,7 @@
 
 **Status:** Entwurf / Bonus-Plugin (`blood-lab` WASM)  
 **Ziel:** Deterministischer, 100 % offline laufender Glossar-, Personen-/Orts- und Abkürzungs-Kompositor für Romane (Fantasy/Sci-Fi/Historisch) sowie Sachbücher und historische Abhandlungen.  
-**Abgrenzung:** Ergänzt den Register-Spürhund (Spec 038: *„Wo steht der Begriff?“*) um die inhaltliche Ebene (*„Was bedeutet er – und wo taucht er zum ersten Mal auf?“*) und dockt nahtlos an den TaxoLang-Notizkasten, das Randglossar (Marginalien) und den Buch-Bauplan an.
+**Abgrenzung:** Ergänzt den Register-Spürhund (Spec 037: *„Wo steht der Begriff?“*) um die inhaltliche Ebene (*„Was bedeutet er – und wo taucht er zum ersten Mal auf?“*) und dockt nahtlos an den TaxoLang-Notizkasten, das Randglossar (Marginalien) und den Buch-Bauplan an.
 
 ---
 
@@ -83,7 +83,7 @@ assets/plugins/glossar_kompositor/
 └── engine-src/                 # Optional: Blood-Quellen & Property-Tests
 ```
 
-* **Lineare Speicher-ABI (identisch zu Spec 028 / 037 / 038):**
+* **Lineare Speicher-ABI (identisch zu Spec 028 / 036 / 037):**
   * `alloc(len: u32) -> u32`
   * `dealloc(ptr: u32, len: u32)`
   * `analyze_glossary(req_ptr: u32, req_len: u32) -> u64`

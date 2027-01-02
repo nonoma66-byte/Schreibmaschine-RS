@@ -1,0 +1,92 @@
+# Feste Kirchen- & Zinstage (inkl. historischer Matthias-Schaltjahr-Verschiebung)
+
+[[feast]]
+id = "epiphanias"
+name = "Epiphanias"
+month = 1
+day = 6
+
+[[feast]]
+id = "lichtmess"
+name = "Lichtmess"
+month = 2
+day = 2
+
+[[feast]]
+id = "matthias"
+name = "Matthias"
+month = 2
+day = 24
+leap_shift = true
+
+[[feast]]
+id = "verkuendigung"
+name = "Verkündigung"
+month = 3
+day = 25
+
+[[feast]]
+id = "walpurgis"
+name = "Walpurgis"
+month = 5
+day = 1
+
+[[feast]]
+id = "johannis"
+name = "Johannis"
+month = 6
+day = 24
+
+[[feast]]
+id = "jacobi"
+name = "Jacobi"
+month = 7
+day = 25
+
+[[feast]]
+id = "laurentii"
+name = "Laurentii"
+month = 8
+day = 10
+
+[[feast]]
+id = "bartholomaei"
+name = "Bartholomäi"
+month = 8
+day = 24
+
+[[feast]]
+id = "michaelis"
+name = "Michaelis"
+month = 9
+day = 29
+
+[[feast]]
+id = "allerheiligen"
+name = "Allerheiligen"
+month = 11
+day = 1
+
+[[feast]]
+id = "martini"
+name = "Martini"
+month = 11
+day = 11
+
+[[feast]]
+id = "katharina"
+name = "Katharina"
+month = 11
+day = 25
+
+[[feast]]
+id = "nicolai"
+name = "Nicolai"
+month = 12
+day = 6
+
+[[feast]]
+id = "thomas"
+name = "Thomas"
+month = 12
+day = 21

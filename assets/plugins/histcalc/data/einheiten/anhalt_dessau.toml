@@ -1,0 +1,73 @@
+# Historische Maße & Währungen: Anhalt-Dessau / Mitteldeutschland
+
+[[unit]]
+id = "anhalt_elle"
+name = "Dessauer Elle"
+category = "length"
+region = "Anhalt-Dessau"
+valid_from = 1600
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.566
+subdivisions = "1 Elle = 2 Fuß = 24 Zoll"
+note = "Ortsübliche Elle im Fürstentum/Herzogtum Anhalt-Dessau (Richtwert)"
+
+[[unit]]
+id = "anhalt_fuss"
+name = "Dessauer Fuß"
+category = "length"
+region = "Anhalt-Dessau"
+valid_from = 1600
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.283
+subdivisions = "1 Fuß = 12 Zoll"
+note = "Mitteldeutsches Werkmaß (Anhalt-Dessau, Richtwert)"
+
+[[unit]]
+id = "anhalt_quart"
+name = "Quart / Kanne (Anhalt-Dessau)"
+category = "volume_liquid"
+region = "Anhalt-Dessau"
+valid_from = 1650
+valid_to = 1871
+si_unit = "l"
+si_factor = 1.145
+subdivisions = "1 Quart = 2 Nößel; 60 Quart ≈ 1 Eimer"
+note = "Im 19. Jh. weitgehend am preußischen Maß orientiert (Richtwert)"
+
+[[unit]]
+id = "anhalt_scheffel"
+name = "Dessauer Scheffel"
+category = "volume_dry"
+region = "Anhalt-Dessau"
+valid_from = 1650
+valid_to = 1871
+si_unit = "l"
+si_factor = 54.96
+subdivisions = "1 Scheffel = 4 Viertel = 16 Metzen"
+note = "Getreidemaß im Fürstentum Anhalt-Dessau (Richtwert)"
+
+[[unit]]
+id = "anhalt_pfund"
+name = "Pfund (Anhalt-Dessau)"
+category = "weight"
+region = "Anhalt-Dessau"
+valid_from = 1650
+valid_to = 1858
+si_unit = "g"
+si_factor = 467.71
+subdivisions = "1 Pfund = 32 Lot = 128 Quentchen"
+note = "Handelspfund nach preußisch-mitteldeutschem Fuß (Richtwert)"
+
+[[unit]]
+id = "anhalt_taler"
+name = "Taler (Anhalt-Dessau, 24 Groschen)"
+category = "currency"
+region = "Anhalt-Dessau"
+valid_from = 1667
+valid_to = 1840
+si_unit = "g Feinsilber"
+si_factor = 16.704
+subdivisions = "1 Taler = 24 Groschen = 288 Pfennig"
+note = "Grob orientiert am preußischen 14-Taler-Fuß (Richtwert)"

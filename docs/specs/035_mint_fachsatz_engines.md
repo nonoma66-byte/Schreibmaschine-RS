@@ -89,6 +89,6 @@ assets/plugins/fachsatz/
 - [ ] Bestimmungs-Schlüssel-, Harris-Matrix- und Leidener-Klammer-Prüfer melden Fehler mit exakter Stelle im Manuskript.
 - [ ] Alle drei Property-Test-Invarianten laufen grün durch.
 
-## 8. Explizite Nicht-Ziele für Spec 036
+## 8. Explizite Nicht-Ziele für Spec 035
 * Kein Ersatz für das `abcjs`-Notensatz-Plugin aus Spec 025.
 * Kein Eingriff in native Typst-Layout-Makros (`#werk`, `#fund`, Bildrechte-Verzeichnis, `Abb.`/`Taf.`-Zähler).

@@ -1,7 +1,7 @@
 # Spec 034: Historische OCR-Bereinigung, Langes-s & Editions-Prüfer (`ocr_fraktur.wasm`)
 
 * **Status:** Post-v1.0 Ergänzungs-Spec (Erweiterung zu Spec 024 – Marginalien & Historischer Satz)
-* **Dateipfad:** `docs/specs/035_ocr_fraktur_langes_s.md`
+* **Dateipfad:** `docs/specs/034_ocr_fraktur_langes_s.md`
 * **Plugin-ID:** `ocr_fraktur` (`assets/plugins/ocr_fraktur/`)
 * **Voraussetzung:** `.wasm`-Auslieferung (`application/wasm`) im `sm-plugin`-Protokoll (Spec 028)
 * **Bezug zur Verfassung (`GEMINI.md`):** Plaintext-First (reines UTF-8 & editierbare TOML-Wortlisten), 100 % offline, Vanilla JS + CodeMirror 6, striktes Human-in-the-Loop-Prinzip bei inhaltlichen Vorschlägen.
@@ -90,6 +90,6 @@ assets/plugins/ocr_fraktur/
 - [ ] Diplomatischer Folio-, Klammer- und Zeilenzähler-Check meldet Lücken und Fehler präzise mit Zeilensprung.
 - [ ] Alle vier Property-Test-Invarianten laufen grün durch.
 
-## 7. Explizite Nicht-Ziele für Spec 035
+## 7. Explizite Nicht-Ziele für Spec 034
 * Keine Bild-zu-Text-OCR-Engine (arbeitet rein auf vorhandenem Rohtext / importierten OCR-Ergebnissen).
 * Kein automatisches, ungeprüftes Löschen von Textzeilen im Stufe-2-Modus.

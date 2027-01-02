@@ -1,0 +1,73 @@
+# Historische Maße & Währungen: Kursachsen / Königreich Sachsen
+
+[[unit]]
+id = "sachsen_leipziger_elle"
+name = "Leipziger Elle"
+category = "length"
+region = "Kursachsen / Sachsen"
+valid_from = 1550
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.565
+subdivisions = "1 Elle = 2 Leipziger Fuß = 24 Zoll"
+note = "Handels- und Messemaß in Leipzig"
+
+[[unit]]
+id = "sachsen_dresdner_elle"
+name = "Dresdner Elle"
+category = "length"
+region = "Kursachsen / Sachsen"
+valid_from = 1600
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.5664
+subdivisions = "1 Elle = 2 Fuß = 24 Zoll"
+note = "Offizielles Landesmaß im Kurfürstentum/Königreich Sachsen"
+
+[[unit]]
+id = "sachsen_kanne"
+name = "Dresdner Kanne (Flüssigmaß)"
+category = "volume_liquid"
+region = "Kursachsen / Sachsen"
+valid_from = 1600
+valid_to = 1871
+si_unit = "l"
+si_factor = 0.9356
+subdivisions = "1 Kanne = 2 Nößel; 72 Kannen = 1 Eimer"
+note = "Sächsische Landeskanne (im Gegensatz zum größeren Berliner Quart)"
+
+[[unit]]
+id = "sachsen_scheffel"
+name = "Dresdner Scheffel"
+category = "volume_dry"
+region = "Kursachsen / Sachsen"
+valid_from = 1600
+valid_to = 1871
+si_unit = "l"
+si_factor = 103.83
+subdivisions = "1 Scheffel = 4 Viertel = 16 Metzen"
+note = "Kursächsischer Landes-Scheffel (deutlich größer als der Berliner Scheffel)"
+
+[[unit]]
+id = "sachsen_meissner_gulden"
+name = "Meißner Gulden (21 Groschen)"
+category = "currency"
+region = "Kursachsen / Sachsen"
+valid_from = 1490
+valid_to = 1840
+si_unit = "g Feinsilber"
+si_factor = 15.32
+subdivisions = "1 Meißner Gulden = 21 Groschen = 252 Pfennig"
+note = "Sächsische Rechnungsgröße (Richtwert je nach Münzfuß)"
+
+[[unit]]
+id = "sachsen_taler_24"
+name = "Sächsischer Taler (24 Groschen)"
+category = "currency"
+region = "Kursachsen / Sachsen"
+valid_from = 1571
+valid_to = 1841
+si_unit = "g Feinsilber"
+si_factor = 17.539
+subdivisions = "1 Taler = 24 Gutegroschen = 288 Pfennig"
+note = "Konventionsfuß (13 1/3 Taler auf die Kölner Mark, Richtwert)"

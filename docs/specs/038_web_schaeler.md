@@ -17,7 +17,7 @@
 
 ## 2. WASM-ABI & Modi
 
-* **Lineare Speicher-ABI (identisch zu Spec 028 / 037 / 038):**
+* **Lineare Speicher-ABI (identisch zu Spec 028 / 036 / 037):**
   * `alloc(len: u32) -> u32`
   * `dealloc(ptr: u32, len: u32)`
   * `peel_html(req_ptr: u32, req_len: u32) -> u64`

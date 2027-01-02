@@ -8,7 +8,7 @@ app/ui/node_modules
 app/ui/dist
 
 # Runtime & portable data
-data/
+/data/
 portable.flag
 dist_installer/
 *.log

@@ -1,0 +1,73 @@
+# Historische Maße, Zählmaße & Münzen: Heiliges Römisches Reich (HRR)
+
+[[unit]]
+id = "hrr_koelner_mark"
+name = "Kölner Mark (Münzgewicht)"
+category = "weight"
+region = "HRR / Reich"
+valid_from = 1524
+valid_to = 1857
+si_unit = "g"
+si_factor = 233.856
+subdivisions = "1 Mark = 16 Lot = 288 Grän"
+note = "Leitgewicht der deutschen Münzfüße"
+
+[[unit]]
+id = "hrr_apothekerpfund"
+name = "Nürnberger Apothekerpfund"
+category = "weight"
+region = "HRR / Reich"
+valid_from = 1555
+valid_to = 1871
+si_unit = "g"
+si_factor = 357.85
+subdivisions = "1 Pfund = 12 Unzen = 96 Drachmen"
+note = "Pharmazeutisches Gewicht im Alten Reich"
+
+[[unit]]
+id = "hrr_konventionstaler"
+name = "Konventionstaler (10-Taler-Fuß)"
+category = "currency"
+region = "HRR / Reich"
+valid_from = 1753
+valid_to = 1837
+si_unit = "g Feinsilber"
+si_factor = 23.386
+subdivisions = "1 Konventionstaler = 2 Gulden = 120 Kreuzer"
+note = "Österreichisch-bayerische Münzkonvention von 1753"
+
+[[unit]]
+id = "hrr_schock"
+name = "Schock (Zählmaß)"
+category = "count"
+region = "HRR / Reich"
+valid_from = 1300
+valid_to = 1900
+si_unit = "Stück"
+si_factor = 60.0
+subdivisions = "1 Schock = 4 Mandeln = 5 Dutzend = 60 Stück"
+note = "Verbreitetes Handels- und Steuerzählmaß"
+
+[[unit]]
+id = "hrr_mandel"
+name = "Mandel (Zählmaß)"
+category = "count"
+region = "HRR / Reich"
+valid_from = 1300
+valid_to = 1900
+si_unit = "Stück"
+si_factor = 15.0
+subdivisions = "4 Mandeln = 1 Schock = 60 Stück"
+note = "Üblich bei Eiern, Garben, Brettern"
+
+[[unit]]
+id = "hrr_ries"
+name = "Ries (Papiermaß)"
+category = "count"
+region = "HRR / Reich"
+valid_from = 1500
+valid_to = 1900
+si_unit = "Bogen"
+si_factor = 500.0
+subdivisions = "1 Ries = 20 Buch = 500 Bogen (historisch auch 480 Bogen)"
+note = "Druck- und Schreibpapier-Zählmaß"

@@ -1,0 +1,109 @@
+# Historische Maße & Währungen: Preußen / Brandenburg
+
+[[unit]]
+id = "preussen_quart_alt"
+name = "Quart (Berliner / Altpreußisch)"
+category = "volume_liquid"
+region = "Preußen / Brandenburg"
+valid_from = 1714
+valid_to = 1816
+si_unit = "l"
+si_factor = 1.170346
+subdivisions = "1 Quart = 2 Össel (Nößel); 60 Quart = 1 Eimer"
+note = "Vor der Preußischen Maß- und Gewichtsordnung vom 16. Mai 1816"
+
+[[unit]]
+id = "preussen_quart_reform"
+name = "Quart (Preußische Reform)"
+category = "volume_liquid"
+region = "Preußen / Brandenburg"
+valid_from = 1816
+valid_to = 1871
+si_unit = "l"
+si_factor = 1.145031
+subdivisions = "1 Quart = 64 preuß. Kubikzoll; 60 Quart = 1 Eimer"
+note = "Nach der Preußischen Maß- und Gewichtsordnung vom 16. Mai 1816"
+
+[[unit]]
+id = "preussen_fuss"
+name = "Preußischer / Rheinländischer Fuß"
+category = "length"
+region = "Preußen / Brandenburg"
+valid_from = 1755
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.3138535
+subdivisions = "1 Fuß = 12 Zoll = 144 Linien; 12 Fuß = 1 Rute"
+note = "Rheinländischer Fuß (gesetzlich in Preußen ab 1816)"
+
+[[unit]]
+id = "preussen_elle"
+name = "Berliner / Preußische Elle"
+category = "length"
+region = "Preußen / Brandenburg"
+valid_from = 1755
+valid_to = 1871
+si_unit = "m"
+si_factor = 0.666939
+subdivisions = "1 Elle = 25,5 preuß. Zoll"
+note = "Gesetzliche preußische Elle (25,5 Zoll)"
+
+[[unit]]
+id = "preussen_morgen"
+name = "Preußischer Morgen"
+category = "area"
+region = "Preußen / Brandenburg"
+valid_from = 1755
+valid_to = 1871
+si_unit = "m²"
+si_factor = 2553.225
+subdivisions = "1 Morgen = 180 Quadratruten"
+note = "Entspricht ca. 0,2553 ha"
+
+[[unit]]
+id = "preussen_scheffel"
+name = "Berliner Scheffel"
+category = "volume_dry"
+region = "Preußen / Brandenburg"
+valid_from = 1714
+valid_to = 1871
+si_unit = "l"
+si_factor = 54.9615
+subdivisions = "1 Scheffel = 16 Metzen = 48 Quart"
+note = "Preußisches Getreidemaß"
+
+[[unit]]
+id = "preussen_pfund_alt"
+name = "Altpreußisches Handelspfund"
+category = "weight"
+region = "Preußen / Brandenburg"
+valid_from = 1714
+valid_to = 1858
+si_unit = "g"
+si_factor = 467.711
+subdivisions = "1 Pfund = 32 Lot = 128 Quentchen"
+note = "Ab 1858 ersetzt durch das Zollpfund (500 g)"
+
+[[unit]]
+id = "preussen_taler_24"
+name = "Preußischer Taler (24 Gutegroschen)"
+category = "currency"
+region = "Preußen / Brandenburg"
+valid_from = 1750
+valid_to = 1821
+si_unit = "g Feinsilber"
+si_factor = 16.704
+subdivisions = "1 Taler = 24 Gutegroschen = 288 Pfennig"
+note = "Graumannscher 14-Taler-Fuß"
+
+[[unit]]
+id = "preussen_taler_30"
+name = "Preußischer Taler (30 Silbergroschen)"
+category = "currency"
+region = "Preußen / Brandenburg"
+valid_from = 1821
+valid_to = 1873
+si_unit = "g Feinsilber"
+si_factor = 16.704
+subdivisions = "1 Taler = 30 Silbergroschen = 360 Pfennig"
+note = "Münzgesetz vom 30. September 1821"

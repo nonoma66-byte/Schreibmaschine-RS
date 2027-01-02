@@ -1,0 +1,97 @@
+# Historische Maße & Münzen: Antikes Römisches Reich (Basis-Satz)
+
+[[unit]]
+id = "rom_pes"
+name = "Pes (Römischer Fuß)"
+category = "length"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "m"
+si_factor = 0.2957
+subdivisions = "1 Pes = 4 Palmi = 16 Digiti"
+note = "Standardwert der römischen Kaiserzeit"
+
+[[unit]]
+id = "rom_passus"
+name = "Passus (Doppelschritt)"
+category = "length"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "m"
+si_factor = 1.4785
+subdivisions = "1 Passus = 5 Pedes"
+note = "1000 Passus = 1 römische Meile (Mille passus)"
+
+[[unit]]
+id = "rom_mille_passus"
+name = "Mille passus (Römische Meile)"
+category = "length"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "m"
+si_factor = 1478.5
+subdivisions = "1 Mille passus = 1000 Passus = 5000 Pedes"
+note = "Entspricht ca. 1,48 km"
+
+[[unit]]
+id = "rom_modius"
+name = "Modius (Trockenmaß)"
+category = "volume_dry"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "l"
+si_factor = 8.73
+subdivisions = "1 Modius = 16 Sextarii"
+note = "Römisches Getreidemaß (ca. 8,7 l)"
+
+[[unit]]
+id = "rom_amphora"
+name = "Amphora (Flüssigmaß)"
+category = "volume_liquid"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "l"
+si_factor = 26.2
+subdivisions = "1 Amphora = 8 Congii = 48 Sextarii"
+note = "Römisches Hohlmaß für Wein und Öl"
+
+[[unit]]
+id = "rom_libra"
+name = "Libra (Römisches Pfund)"
+category = "weight"
+region = "Antikes Rom"
+valid_from = -200
+valid_to = 500
+si_unit = "g"
+si_factor = 327.45
+subdivisions = "1 Libra = 12 Unciae"
+note = "Römisches Münz- und Handelsgewicht"
+
+[[unit]]
+id = "rom_denar"
+name = "Denar (Kaiserzeit, Augustus)"
+category = "currency"
+region = "Antikes Rom"
+valid_from = -27
+valid_to = 200
+si_unit = "g Feinsilber"
+si_factor = 3.8
+subdivisions = "1 Denar = 4 Sesterzen = 16 Asse"
+note = "Richtwert der frühen Kaiserzeit"
+
+[[unit]]
+id = "rom_sesterz"
+name = "Sesterz"
+category = "currency"
+region = "Antikes Rom"
+valid_from = -27
+valid_to = 250
+si_unit = "g Feinsilber (Äquivalent)"
+si_factor = 0.95
+subdivisions = "4 Sesterzen = 1 Denar"
+note = "Rechnungsmünze der frühen Kaiserzeit (Richtwert)"

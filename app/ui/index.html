@@ -289,6 +289,10 @@
           <button id="btn-export-zip" class="btn sm-btn" type="button" title="Projekt als .zip archivieren">ZIP exportieren…</button>
           <button id="btn-import-zip" class="btn sm-btn" type="button" title="Projekt aus .zip entpacken &amp; öffnen">ZIP importieren…</button>
         </div>
+        <label class="check-row" style="margin-top: 4px;">
+          <input id="opt-autosave" type="checkbox" />
+          <span>Auto-Save (15 s)</span>
+        </label>
       </section>
 
       <section class="drawer-section drawer-grow">
@@ -326,11 +330,7 @@
         <ul id="recent-list" class="recent-list"></ul>
       </section>
 
-      <section class="drawer-section">
-        <label class="check-row" style="margin-bottom: 8px;">
-          <input id="opt-autosave" type="checkbox" />
-          <span>Auto-Save (15 s)</span>
-        </label>
+      <section class="drawer-section drawer-footer">
         <button id="btn-open-palette" class="btn btn-full" type="button">
           Befehlspalette (Strg+K)
         </button>
@@ -941,7 +941,7 @@
     <!-- Rechter Overlay-Drawer: Plugin-Manager -->
     <aside
       id="drawer-plugins"
-      class="drawer sm-drawer drawer-right"
+      class="drawer sm-drawer drawer-right drawer-plugins"
       aria-label="Plugins verwalten"
       aria-hidden="true"
     >

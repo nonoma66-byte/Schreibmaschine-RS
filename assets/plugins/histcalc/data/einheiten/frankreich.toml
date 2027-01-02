@@ -1,0 +1,73 @@
+# Historische Maße & Währungen: Frankreich (Ancien Régime & metrische Reform)
+
+[[unit]]
+id = "fr_pied_du_roi"
+name = "Pied du Roi (Königsfuß)"
+category = "length"
+region = "Frankreich"
+valid_from = 1668
+valid_to = 1799
+si_unit = "m"
+si_factor = 0.324839
+subdivisions = "1 Pied = 12 Pouces = 144 Lignes"
+note = "Referenzmaß des Ancien Régime"
+
+[[unit]]
+id = "fr_toise"
+name = "Toise de Paris"
+category = "length"
+region = "Frankreich"
+valid_from = 1668
+valid_to = 1799
+si_unit = "m"
+si_factor = 1.949036
+subdivisions = "1 Toise = 6 Pieds du Roi"
+note = "Basis der ersten Meter-Definition (1795/1799)"
+
+[[unit]]
+id = "fr_aune"
+name = "Aune de Paris (Pariser Elle)"
+category = "length"
+region = "Frankreich"
+valid_from = 1550
+valid_to = 1799
+si_unit = "m"
+si_factor = 1.188446
+subdivisions = "1 Aune = 3 Pieds 7 Pouces 10 5/6 Lignes"
+note = "Tuch- und Handelsmaß in Paris"
+
+[[unit]]
+id = "fr_pinte"
+name = "Pinte de Paris"
+category = "volume_liquid"
+region = "Frankreich"
+valid_from = 1600
+valid_to = 1799
+si_unit = "l"
+si_factor = 0.9313
+subdivisions = "1 Pinte = 2 Chopines; 8 Pintes = 1 Velte"
+note = "Flüssigkeitsmaß in Paris (Ancien Régime)"
+
+[[unit]]
+id = "fr_livre"
+name = "Livre poids de marc"
+category = "weight"
+region = "Frankreich"
+valid_from = 1550
+valid_to = 1799
+si_unit = "g"
+si_factor = 489.506
+subdivisions = "1 Livre = 16 Onces = 128 Gros"
+note = "Französisches Handelspfund vor dem Kilogramm"
+
+[[unit]]
+id = "fr_metre_1799"
+name = "Mètre définitif (Metrisches System)"
+category = "length"
+region = "Frankreich"
+valid_from = 1795
+valid_to = 2200
+si_unit = "m"
+si_factor = 1.0
+subdivisions = "1 m = 10 dm = 100 cm = 1000 mm"
+note = "Vorläufig 1795, definitiv per Gesetz vom 10. Dez. 1799 (19 Frimaire an VIII)"
