@@ -1,0 +1,7 @@
+id = "fachsatz"
+name = "MINT- & Fachsatz-Werkstatt"
+version = "1.0.0"
+description = "Chemie- & Stöchiometrie-Prüfer, SI-Einheiten, Tufte-Sparklines, 100-%-K-Maßstabsbalken sowie Bestimmungsschlüssel-, Harris-Matrix- & Leidener-Klammer-Validatoren (Spec 035, fachsatz.wasm auf svg_kern + text_kern)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

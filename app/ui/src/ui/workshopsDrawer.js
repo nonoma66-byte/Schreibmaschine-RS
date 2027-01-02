@@ -148,6 +148,7 @@ export function setupWorkshopsDrawer({
   openZeitstrahl,
   openOcrFraktur,
   openBuchApparat,
+  openFachsatz,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -648,6 +649,9 @@ export function setupWorkshopsDrawer({
   });
   document.getElementById("ws-btn-open-buch-apparat")?.addEventListener("click", () => {
     openBuchApparat?.();
+  });
+  document.getElementById("ws-btn-open-fachsatz")?.addEventListener("click", () => {
+    openFachsatz?.();
   });
 
   renderSymbolPalette();

@@ -3919,6 +3919,11 @@ async function init() {
         showToast("Plugin „Buch-Apparat (Register & Glossar)“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
       }
     },
+    openFachsatz: () => {
+      if (!pluginHost?.runCommand("fachsatz.open")) {
+        showToast("Plugin „MINT- & Fachsatz-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
     promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,
@@ -4960,6 +4965,11 @@ async function init() {
   document.getElementById("btn-open-import-assistant")?.addEventListener("click", () => importAssistantModal?.open());
   document.getElementById("btn-open-diff")?.addEventListener("click", () => diffModal?.open());
   document.getElementById("pf-btn-detektiv")?.addEventListener("click", () => {
+    if (!pluginHost?.runCommand("manuskript_detektiv.open")) {
+      showToast("Plugin „Manuskript-Detektiv“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+    }
+  });
+  document.getElementById("lek-btn-detektiv")?.addEventListener("click", () => {
     if (!pluginHost?.runCommand("manuskript_detektiv.open")) {
       showToast("Plugin „Manuskript-Detektiv“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
     }

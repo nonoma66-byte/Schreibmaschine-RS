@@ -2086,6 +2086,48 @@
 
 #let gl(id, ..body) = if body.pos().len() > 0 { body.pos().at(0) } else { [#id] }
 
+// MINT- & Fachsatz-Fallbacks (Spec 035; verfeinert durch fachsatz.wasm im Staging)
+#let chem(formula) = text(style: "normal", str(formula))
+#let si(expr) = text(style: "normal", str(expr))
+#let sparkline(data, ..args) = {
+  let named = args.named()
+  let svg = named.at("svg", default: none)
+  let w = named.at("breite", default: 28mm)
+  if svg != none and str(svg) != "" {
+    box(baseline: 18%, image(svg, width: w))
+  } else {
+    text(size: 0.78em, fill: luma(110), style: "italic")[\[Sparkline\]]
+  }
+}
+#let massstab(laenge: 5, einheit: "cm", ..args) = {
+  let named = args.named()
+  let svg = named.at("svg", default: none)
+  let w = named.at("breite", default: 55mm)
+  let cap = named.at("beschriftung", default: none)
+  align(center)[
+    #block(above: 0.3em, below: 0.5em, breakable: false)[
+      #if svg != none and str(svg) != "" {
+        image(svg, width: w)
+      } else {
+        text(size: 0.85em, fill: luma(100))[\[Maßstab #laenge #einheit\]]
+      }
+      #if cap != none and str(cap) != "" {
+        linebreak()
+        text(size: 0.82em, fill: luma(70), cap)
+      }
+    ]
+  ]
+}
+#let inschrift(body) = block(
+  width: 100%,
+  inset: (left: 1.2em, y: 0.35em),
+  stroke: (left: 1.2pt + luma(150)),
+  breakable: false,
+)[
+  #set par(first-line-indent: 0pt, justify: false)
+  #body
+]
+
 #let _sm_render_glossar(blk) = {
   let gtitle = blk.at("title", default: "Glossar")
   let entries = blk.at("glossary_entries", default: ())

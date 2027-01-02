@@ -4966,6 +4966,22 @@ body.reduced-effects .app-modal {
 
 .drawer-lektorat {
   width: 340px;
+  overflow-y: hidden;
+}
+
+.drawer-lektorat > .drawer-header,
+.drawer-lektorat > .lek-tabs,
+.drawer-lektorat > .drawer-footer {
+  flex-shrink: 0;
+}
+
+.drawer-lektorat > .drawer-grow {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drawer-lektorat > .drawer-footer {
+  margin-top: 0;
 }
 
 .lek-tabs {
