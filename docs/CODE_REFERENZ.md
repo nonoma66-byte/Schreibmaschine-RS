@@ -1,4 +1,4 @@
-# Code-Referenz — Schreibmaschine RS `v1.0.0`
+# Code-Referenz — Schreibmaschine RS `v1.2.0`
 
 > Automatisch erzeugt durch `python tools/generate_docs.py` (reine Standardbibliothek).
 > **Plugin-API:** `v3.0` · **Typst-API-Docs (Rust):** `cargo doc --workspace --no-deps`
@@ -21,10 +21,12 @@
 - **`src/format.rs`**: Funktionen: `normalize_unit`, `format_number_de`, `format_quantity_de`
 - **`src/lib.rs`**: Wiederverwendbares Cooklang-Modul (`cooklang-rs` v0.24.3, MIT) für Schreibmaschine RS und eine spätere eigenständige Kochmaschine. — Typen: enum `CooklangError`, struct `ParsedRecipeDto`, struct `RecipeIngredientDto`, struct `RecipeCookwareDto`, struct `RecipeTimerDto`, struct `RecipeSectionDto`, enum `RecipeContentDto`, enum `StepRunDto` — Funktionen: `parse_cooklang_recipe`
 - **`src/matcher.rs`**: Typen: struct `WarenkundeEntry`, struct `IngredientWarenkundeMatch` — Funktionen: `match_ingredients_to_warenkunde`
+- **`src/prosa_render.rs`**: Deterministischer Prosa-Typst-Renderer für Cooklang-Rezepte (Spec 027). Wandelt ein `ParsedRecipeDto` (inkl. skalierter Mengen) in sauber lesbaren, frei bearbeitbaren Prosa-Typst-Q… — Typen: struct `ProsaRecipeRenderOptions` — Funktionen: `render_recipe_to_prosa_typst`, `render_empty_recipe_template`
 - **`src/staging.rs`**: Typen: struct `RecipeCall` — Funktionen: `stage_recipes_for_text`, `stage_recipes_for_text_with_options`, `empty_error_recipe`
 
 ### `crates/sm-core`
 
+- **`src/apparatus.rs`**: Buch-Apparat: Glossar (`glossar.toml`), Register-Begriffe (`register_begriffe.toml`) und spoiler-sicherer TaxoLang-Abgleich (Spec 037 + Spec 039 vereint). — Typen: struct `GlossaryEntry`, struct `RegisterTerm`, struct `ProjectApparatusDto` — Funktionen: `read_project_apparatus`, `save_glossary_toml`, `save_register_terms_toml`, `collect_public_glossary_for_export`, `collect_margin_glossary_items`, `inject_auto_first_margin_glossary`
 - **`src/archive.rs`**: Typen: struct `ZipSummary` — Funktionen: `create_zip_from_dir`, `extract_zip_safe`, `list_zip_entries`, `extract_single_file_safe`, `create_zip_from_entries`, `export_project_zip`, `import_project_zip`
 - **`src/bib.rs`**: Verlustfreie BibTeX-Verwaltung (`literatur.bib`), Zitierschlüssel-Generator, Live-CSL-Vorschau via `hayagriva`, Verwendungs-Radar & 3-Schritt-Assistent (Spec 015). — Typen: struct `BibEntry`, struct `BibPreviewResult`, struct `BibRadarHit`, struct `ParsedReferenceCandidate`, struct `ManualBibSection`, struct `FootnoteMatchCandidate` — Funktionen: `get_field`, `get_field_any`, `set_field`, `is_manuscript`, `parse_bib_entries`, `serialize_bib_entry`, `resolve_bib_path`, `load_bib_entries`, `upsert_bib_entry`, `upsert_bib_raw` *(+13 weitere)*
 - **`src/bib_fetch.rs`**: Strikter Opt-in- & SSRF-sicherer Quellenabruf für URLs, DOIs und ISBNs (Spec 015). Es erfolgen niemals automatische Netzwerkzugriffe – nur nach explizitem Klick. — Typen: struct `BibFetchResult` — Funktionen: `validate_url_scheme_only`, `sanitize_url`, `is_blocked_ip`, `validate_and_resolve_public_url`, `follow_redirects_with_policy`, `safe_http_get`, `extract_html_metadata_to_bib`, `is_valid_isbn_checksum`, `parse_dc_xml_to_bib`, `fetch_doi` *(+3 weitere)*
@@ -45,25 +47,27 @@
 - **`src/lib.rs`**: —
 - **`src/media.rs`**: Typen: struct `CsvPreview`, struct `CsvData` — Funktionen: `sanitize_filename`, `resolve_project_relative`, `import_image`, `detect_csv_delimiter`, `parse_csv`, `serialize_csv`, `import_csv`, `read_csv_preview`, `read_csv_full`, `write_csv_full`
 - **`src/notes.rs`**: Reine UTF-8-Klartext-Notizen unter `<projekt>/notizen/` bzw. `<data_dir>/notizen/`. — Typen: struct `NoteEntry` — Funktionen: `list_notes`, `read_note`, `write_note`, `rename_note`, `delete_note`
-- **`src/pandoc.rs`**: Optionaler Fremdformat-Export über Pandoc (DOCX, EPUB, ODT, HTML) samt Prosa-Typst-Vor-Übersetzer im Staging-Ordner (Spec 017). — Typen: enum `PandocFormat`, struct `PandocExportRequest`, struct `PandocExportResult` — Funktionen: `from_key`, `extension`, `pandoc_target`, `translate_prosa_for_pandoc`, `run_pandoc_export`
+- **`src/pandoc.rs`**: Optionaler Fremdformat-Export über Pandoc (DOCX, EPUB, ODT, HTML) samt Prosa-Typst-Vor-Übersetzer im Staging-Ordner (Spec 017). — Typen: enum `PandocFormat`, struct `PandocExportRequest`, struct `PandocExportResult` — Funktionen: `from_key`, `extension`, `pandoc_target`, `translate_prosa_for_pandoc`, `stage_pandoc_assets`, `run_pandoc_export`
 - **`src/plugin.rs`**: Typen: struct `PluginManifest`, struct `DiscoveredPlugin` — Funktionen: `scan_plugins`, `resolve_plugin_asset`
 - **`src/preflight.rs`**: Einheitlicher Druck-Preflight (ein einziger Traversierungs-Pass) sowie Übergabe-Paket „Verpacken“ (`.zip`, InDesign-Prinzip, Spec 017). — Typen: enum `PreflightSeverity`, enum `PreflightCategory`, struct `ImageDpiReport`, struct `PreflightFinding`, struct `PreflightReport` — Funktionen: `run_project_preflight`, `format_preflight_report_txt`, `create_print_package`
-- **`src/preset.rs`**: Typen: struct `Preset`, struct `FootnoteConfig`, struct `PageConfig`, struct `TypographyConfig`, struct `StructureConfig`, struct `HeaderConfig`, struct `ExportOverrides`, struct `ProofConfig` *(+2 weitere)* — Funktionen: `to_effective_config`, `load_preset`, `load_presets_from_dir`, `load_all_presets`, `resolve_preset_template_path`
+- **`src/preset.rs`**: Typen: struct `Preset`, struct `MarginColumnConfig`, struct `HistoricalConfig`, struct `MarginGlossaryItem`, struct `TableDefaultsConfig`, struct `RecipeDefaultsConfig`, struct `FootnoteConfig`, struct `PageConfig` *(+7 weitere)* — Funktionen: `to_effective_config`, `load_preset`, `load_presets_from_dir`, `load_all_presets`, `resolve_preset_template_path`
 - **`src/project.rs`**: Typen: struct `ProjectLayoutOverrides`, struct `ProjectLayout`, struct `ProjectBibliography`, struct `ProjectFootnotes`, struct `BookAuthor`, struct `BookBlock`, struct `ProjectUiConfig`, struct `ProjectTypography` *(+4 weitere)* — Funktionen: `simple`, `chapter`, `effective_book`, `sync_chapters_from_book`, `save_project_manifest`, `create_project`, `create_project_with_template`, `update_project_settings`, `add_book_block`, `update_book_block` *(+10 weitere)*
 - **`src/prosa_lexer.rs`**: Typen: enum `SpanKind`, struct `LexSpan` — Funktionen: `lex_prosa_typst`, `prose_spans`
 - **`src/quotes.rs`**: Typen: struct `QuotePair`, struct `DetectedQuote`, struct `UnclosedQuote`, struct `QuoteConversionEdit`, struct `QuoteReport`, struct `ProjectQuoteFilePreview`, struct `ProjectQuoteConvertResult` — Funktionen: `by_id`, `resolve_quote_style`, `analyze_quotes`, `convert_text_quotes`, `preview_project_quote_conversion`, `apply_project_quote_conversion`
 - **`src/resolver.rs`**: Typen: enum `ResourceLayer`, struct `ResolvedResource`, struct `ResourceResolver` — Funktionen: `new`, `resolve`, `list_dirs`
-- **`src/resources.rs`**: Typen: struct `ResourceManifest`, struct `ResourceFileSpec`, struct `ResourceEntry`, struct `ResourceStatusDto` — Funktionen: `validate_resource_id`, `validate_resource_entry_hashes`, `load_resource_manifest`, `list_resources_with_status`, `verify_sha256_file`, `install_verified_resource_from_file`, `install_verified_resource_files`, `remove_resource`
+- **`src/resources.rs`**: Typen: struct `ResourceManifest`, struct `ResourceFileSpec`, struct `ResourceEntry`, struct `ResourceStatusDto` — Funktionen: `validate_resource_id`, `validate_resource_entry_hashes`, `load_resource_manifest`, `list_resources_with_status`, `compute_sha256_file`, `verify_sha256_file`, `install_verified_resource_from_file`, `install_verified_resource_files`, `remove_resource`
 - **`src/search.rs`**: Typen: struct `ProjectSearchOptions`, struct `ProjectSearchMatch`, struct `ProjectFileMatches`, struct `ProjectReplaceResult` — Funktionen: `search_project`, `replace_in_project`
 - **`src/settings.rs`**: Typen: struct `AtmosphereSettings`, struct `RulerButtonSlot`, struct `RulerButtonsSettings`, struct `RulerSettings`, struct `RecentEntry`, struct `EditorSettings`, struct `UiSettings`, struct `ThemeSettings` *(+9 weitere)* — Funktionen: `push_recent_item`, `build_lookup_url`, `push_search_history`, `load_search_store`, `save_search_store`, `validate_id`, `load_settings`, `save_settings`, `read_plugin_config`, `write_plugin_config`
+- **`src/setzkasten.rs`**: Deklarative Buchschmuck-Stilpakete („Der Setzkasten“, Spec 023). Drei-Ebenen-Auflösung über `ResourceResolver` (`Project > User > Builtin`) unter `<ebene>/setzkasten/<paket>/paket.… — Typen: struct `SetzkastenColors`, struct `SetzkastenElements`, struct `SetzkastenManifest`, struct `DiscoveredSetzkasten`, struct `SetzkastenSummaryDto`, struct `ResolvedSetzkastenPayload`, struct `SetzkastenConfig` — Funktionen: `inject_svg_colors`, `discover_setzkasten_packages`, `load_setzkasten_package`, `resolve_setzkasten_runtime`
 - **`src/snapshots.rs`**: Typen: struct `SnapshotInfo` — Funktionen: `create_snapshot`, `maybe_create_auto_snapshot`, `list_snapshots`, `list_snapshot_files`, `restore_snapshot`
 - **`src/spellcheck.rs`**: Typen: struct `DictInfo`, struct `SpellIssue` — Funktionen: `list_available_dictionaries`, `read_hunspell_text`, `load_dictionary`, `suggest_word`, `check_text_spelling`
-- **`src/style_check.rs`**: Typen: struct `StyleOptions`, struct `StyleIssue`, struct `MicrotypoOptions`, struct `MicrotypoMatch` — Funktionen: `load_filler_words`, `analyze_style`, `analyze_microtypography`
+- **`src/tables.rs`**: UI-freier Tabellenkern für Schreibmaschine RS (Spec 027). Bietet: - Span-Normalisierung & Typst-Kopfzeilen-Schutz (Parität zu SchreibmaschinePY `core/tables.py`) - Defensives, roun… — Typen: struct `TableSpanDto`, struct `ImportedTableDto` — Funktionen: `normalize_spans`, `sanitize_spans_for_header`, `span_crosses_header_boundary`, `infer_safe_header_rows`, `escape_typst_cell_text`, `unescape_typst_cell_text`, `extract_docx_tables`, `extract_odt_tables`, `extract_office_tables`
 - **`src/taxo.rs`**: TaxoLang-Notizkasten, dynamische Fachprofile, Kapitel-Radar und ProjektGedächtnis-Hooks (Spec 014). Unterstützt zwei austauschbare Engines: - `taxolang-native` (Standard): bindet d… — Typen: struct `TaxoFieldSpec`, struct `TaxoProfile`, struct `TaxoRelation`, struct `TaxoAttribute`, struct `TaxoCard`, struct `RadarHit`, struct `RadarSectionGroup`, struct `ChapterContextCard` *(+2 weitere)* — Funktionen: `to_card`, `taxo_engine_name`, `taxo_dir`, `slugify_taxo_id`, `taxo_body_to_plain`, `parse_taxo_card`, `serialize_taxo_card`, `load_taxo_profile`, `init_taxo_profile`, `list_taxo_cards` *(+9 weitere)*
 - **`src/theme.rs`**: Typen: struct `ThemePreview`, struct `ThemeAtmosphere`, struct `ThemeDeskCorners`, struct `ThemeDeskProp`, struct `ThemeDesk`, struct `ThemeRuler`, struct `ThemeGear`, struct `ThemeMechanics` *(+3 weitere)* — Funktionen: `scan_themes`, `load_theme_css`, `resolve_theme_asset`, `rewrite_theme_css_urls`, `wcag_contrast_ratio`, `save_user_theme`, `export_theme_bundle`, `import_theme_bundle`
 - **`src/thesaurus.rs`**: Typen: struct `SynonymEntry`, struct `SynonymGroup`, struct `ThesaurusIndex` — Funktionen: `from_file`, `from_str`, `is_empty`, `lookup`, `find_thesaurus_file`
 - **`src/tools.rs`**: Automatische Erkennung optionaler externer Werkzeuge (Ghostscript, Pandoc) sowie installierter ECI-ICC-Farbprofile (Spec 017). — Typen: struct `ToolStatus`, struct `ToolsStatusReport`, struct `IccProfileInfo` — Funktionen: `missing`, `detect_ghostscript`, `detect_pandoc`, `detect_all_tools`, `list_installed_icc_profiles`
-- **`src/vocabulary.rs`**: Typen: struct `VocabularyDto`, struct `ProjectVocabulary` — Funktionen: `load`, `from_lists`, `extend_extra_terms`, `contains`, `all_words`, `to_dto`, `add_word_to_file`, `remove_word_from_file`
+- **`src/vectorizer.rs`**: Eingebaute Offline-Vektor-Werkstatt auf Basis von `vtracer` (Spec 023 §3). Konvertiert Rastergrafiken (`.png`, `.jpg`, `.jpeg`, `.webp`) ohne externe Binaries in kompakte, skalierb… — Typen: enum `VectorizeMode`, struct `VectorizeOptions`, struct `VectorizeResult`, struct `VectorizeSaveResult` — Funktionen: `vectorize_image_bytes`, `vectorize_file`, `save_vectorized_svg`
+- **`src/vocabulary.rs`**: Typen: struct `VocabularyDto`, struct `ProjectVocabulary` — Funktionen: `load`, `from_lists`, `extend_extra_terms`, `contains`, `all_words`, `to_dto`, `add_word_to_file`, `remove_word_from_file`, `load_style_marotten`
 - **`src/word_letter.rs`**: Typen: struct `WordMarginsMm`, struct `ExtractedWordTemplateInfo`, struct `WordTemplateSummary` — Funktionen: `typst_str_literal`, `extract_word_letter_template`, `stage_template_media`, `list_word_letter_templates`, `delete_word_letter_template`, `word_template_preset_path`
 
 ### `crates/sm-speech`
@@ -77,7 +81,7 @@
 
 ### `crates/sm-typst`
 
-- **`src/lib.rs`**: Eingebetteter Offline-Typst-Compiler (`typst 0.15.1`) für Schreibmaschine RS. Implementiert `sm_core::TypstCompiler` ohne externe `typst`-CLI-Abhängigkeit. Der Font-Index (System-S… — Typen: struct `EmbeddedTypstCompiler` — Funktionen: `new`, `render_staged_preview`, `preview_cache_len`, `render_math_svg`, `math_cache_len`, `warmup`, `spawn_warmup`
+- **`src/lib.rs`**: Eingebetteter Offline-Typst-Compiler (`typst 0.15.1`) für Schreibmaschine RS. Implementiert `sm_core::TypstCompiler` ohne externe `typst`-CLI-Abhängigkeit. Der Font-Index (System-S… — Typen: struct `EmbeddedTypstCompiler`, struct `AvailableFontDto` — Funktionen: `new`, `render_staged_preview`, `preview_cache_len`, `render_math_svg`, `math_cache_len`, `warmup`, `spawn_warmup`, `list_available_fonts`
 - **`src/math.rs`**: Offline-Formel-Rendering (`$...$` / `$ ... $`) nach SVG über das eingebettete Typst 0.15.1. Enthält einen kleinen, thread-sicheren In-Memory-LRU-Cache (256 Einträge). — Typen: struct `MathCacheKey`, struct `MathLruCache` — Funktionen: `get`, `insert`, `len`, `is_empty`, `sanitize_hex_color`, `normalize_formula`, `compile_math_svg_uncached`
 - **`src/preview.rs`**: Einheitliche Offline-SVG-Vorschaupipeline für `F5`-Lesevorschau & Buch-Leuchttisch (Spec 016). Kompiliert gestagete Kapitel oder gesamte Buch-Baupläne mit dem eingebetteten Typst-C… — Typen: struct `StagedPreviewRequest`, struct `PreviewPageMeta`, struct `PreviewDocumentResult`
 
@@ -96,7 +100,7 @@
 
 ### `app/src-tauri`
 
-- **`src/commands.rs`**: Typen: struct `OpenedFile`, struct `ChapterDto`, struct `BookBlockDto`, struct `ProjectDto`, struct `ProjectChapterContentDto`, struct `ThemeDto`, struct `ThemeListDto`, struct `LockKeyStatesDto` *(+23 weitere)* — `#[tauri::command]`: 197
+- **`src/commands.rs`**: Typen: struct `OpenedFile`, struct `ChapterDto`, struct `BookBlockDto`, struct `ProjectDto`, struct `ProjectChapterContentDto`, struct `ThemeDto`, struct `ThemeListDto`, struct `LockKeyStatesDto` *(+26 weitere)* — `#[tauri::command]`: 208
 - **`src/dictation_state.rs`**: Typen: struct `DictationStatusDto`, struct `DictationStartRequest`, struct `DictationFileRequest`, struct `DictationFileResult`, struct `SpeechCoordinator` — Funktionen: `new`, `bind_data_dir`, `model_dir`, `status`, `touch`, `unload_engine`, `stop_live`, `cancel_file`, `start_live`, `calibrate_noise` *(+1 weitere)*
 - **`src/lib.rs`**: Funktionen: `run`
 - **`src/main.rs`**: —
@@ -106,7 +110,7 @@
 
 ---
 
-## 2. Tauri-IPC-Commands (197)
+## 2. Tauri-IPC-Commands (208)
 
 | Command | Quelldatei |
 | :--- | :--- |
@@ -115,9 +119,7 @@
 | `add_vocabulary_word` | `app/src-tauri/src/commands.rs` |
 | `analyze_commas` | `app/src-tauri/src/commands.rs` |
 | `analyze_import_text` | `app/src-tauri/src/commands.rs` |
-| `analyze_microtypography` | `app/src-tauri/src/commands.rs` |
 | `analyze_quotes` | `app/src-tauri/src/commands.rs` |
-| `analyze_style` | `app/src-tauri/src/commands.rs` |
 | `apply_diff_marks` | `app/src-tauri/src/commands.rs` |
 | `audio_list_ambience_presets` | `app/src-tauri/src/commands.rs` |
 | `audio_list_profiles` | `app/src-tauri/src/commands.rs` |
@@ -163,7 +165,9 @@
 | `export_project_zip` | `app/src-tauri/src/commands.rs` |
 | `export_single_recipe_pdf_cmd` | `app/src-tauri/src/commands.rs` |
 | `export_theme_bundle_cmd` | `app/src-tauri/src/commands.rs` |
+| `extract_office_tables_cmd` | `app/src-tauri/src/commands.rs` |
 | `extract_word_letter_template` | `app/src-tauri/src/commands.rs` |
+| `fetch_safe_html` | `app/src-tauri/src/commands.rs` |
 | `fix_import_text` | `app/src-tauri/src/commands.rs` |
 | `get_app_about_info` | `app/src-tauri/src/commands.rs` |
 | `get_asset_base_url` | `app/src-tauri/src/commands.rs` |
@@ -191,6 +195,7 @@
 | `import_image` | `app/src-tauri/src/commands.rs` |
 | `import_project_zip` | `app/src-tauri/src/commands.rs` |
 | `import_theme_bundle_cmd` | `app/src-tauri/src/commands.rs` |
+| `list_available_fonts_cmd` | `app/src-tauri/src/commands.rs` |
 | `list_csl_styles` | `app/src-tauri/src/commands.rs` |
 | `list_dictionaries` | `app/src-tauri/src/commands.rs` |
 | `list_icc_profiles` | `app/src-tauri/src/commands.rs` |
@@ -198,8 +203,11 @@
 | `list_notes` | `app/src-tauri/src/commands.rs` |
 | `list_plugins` | `app/src-tauri/src/commands.rs` |
 | `list_presets` | `app/src-tauri/src/commands.rs` |
+| `list_project_assets` | `app/src-tauri/src/commands.rs` |
+| `list_project_data_files` | `app/src-tauri/src/commands.rs` |
 | `list_project_recipes` | `app/src-tauri/src/commands.rs` |
 | `list_resources` | `app/src-tauri/src/commands.rs` |
+| `list_setzkasten_packages_cmd` | `app/src-tauri/src/commands.rs` |
 | `list_snapshot_files` | `app/src-tauri/src/commands.rs` |
 | `list_snapshots` | `app/src-tauri/src/commands.rs` |
 | `list_themes` | `app/src-tauri/src/commands.rs` |
@@ -223,9 +231,11 @@
 | `read_csv_preview` | `app/src-tauri/src/commands.rs` |
 | `read_note` | `app/src-tauri/src/commands.rs` |
 | `read_plugin_config` | `app/src-tauri/src/commands.rs` |
+| `read_project_apparatus_cmd` | `app/src-tauri/src/commands.rs` |
 | `read_project_chapters` | `app/src-tauri/src/commands.rs` |
 | `read_recipe_file` | `app/src-tauri/src/commands.rs` |
 | `read_standalone_recipe_cmd` | `app/src-tauri/src/commands.rs` |
+| `read_style_marotten` | `app/src-tauri/src/commands.rs` |
 | `record_recent_item` | `app/src-tauri/src/commands.rs` |
 | `remove_book_block` | `app/src-tauri/src/commands.rs` |
 | `remove_chapter` | `app/src-tauri/src/commands.rs` |
@@ -236,6 +246,7 @@
 | `render_letter_blindtext_preview` | `app/src-tauri/src/commands.rs` |
 | `render_math_svg` | `app/src-tauri/src/commands.rs` |
 | `render_preview_svgs` | `app/src-tauri/src/commands.rs` |
+| `render_recipe_as_prosa_cmd` | `app/src-tauri/src/commands.rs` |
 | `replace_in_project` | `app/src-tauri/src/commands.rs` |
 | `restore_snapshot` | `app/src-tauri/src/commands.rs` |
 | `run_project_preflight_cmd` | `app/src-tauri/src/commands.rs` |
@@ -246,6 +257,8 @@
 | `save_ghostwriter_settings` | `app/src-tauri/src/commands.rs` |
 | `save_lektorat_settings` | `app/src-tauri/src/commands.rs` |
 | `save_letter_profile` | `app/src-tauri/src/commands.rs` |
+| `save_project_glossary_cmd` | `app/src-tauri/src/commands.rs` |
+| `save_project_register_terms_cmd` | `app/src-tauri/src/commands.rs` |
 | `save_project_settings` | `app/src-tauri/src/commands.rs` |
 | `save_recipe_file` | `app/src-tauri/src/commands.rs` |
 | `save_ruler_buttons` | `app/src-tauri/src/commands.rs` |
@@ -304,6 +317,8 @@
 | `text_core_unload` | `app/src-tauri/src/commands.rs` |
 | `text_core_unload` | `app/src-tauri/src/commands.rs` |
 | `update_book_block` | `app/src-tauri/src/commands.rs` |
+| `vectorize_preview` | `app/src-tauri/src/commands.rs` |
+| `vectorize_save` | `app/src-tauri/src/commands.rs` |
 | `write_csv_full` | `app/src-tauri/src/commands.rs` |
 | `write_note` | `app/src-tauri/src/commands.rs` |
 | `write_plugin_config` | `app/src-tauri/src/commands.rs` |
@@ -312,7 +327,7 @@
 
 ## 3. Frontend-Module (`app/ui/src/`)
 
-- **`api/tauri.js`**: Exporte: `isTauriRuntime`, `openManuscriptFile`, `saveManuscriptFile`, `openProjectFolder`, `createProjectFolder`, `saveProjectSettings`, `listResources`, `downloadResource`, `removeResource`, `listSnapshots` *(+195 weitere)*
+- **`api/tauri.js`**: Exporte: `isTauriRuntime`, `openManuscriptFile`, `saveManuscriptFile`, `openProjectFolder`, `createProjectFolder`, `saveProjectSettings`, `listResources`, `downloadResource`, `removeResource`, `listSnapshots` *(+208 weitere)*
 - **`desk.js`**: Dekorative 4-Ecken-Rahmen (aus 1 oder 2 Grafiken) und optionale Schreibtisch-Requisiten. Arbeitet vollständig mit `pointer-events: none` und 0 % Idle-CPU-Last. — Exporte: `setupDeskDecor`
 - **`editor/bibCitations.js`**: Exporte: `setEditorBibEntries`, `createBibCitationsExtension`
 - **`editor/blockWidgets.js`**: Exporte: `refreshBlockWidgetsEffect`, `createBlockWidgetsExtension`, `createBlockWidgetRegistry`
@@ -326,8 +341,9 @@
 - **`editor/lektoratMarks.js`**: Exporte: `setSpellErrorsEffect`, `setFillerHighlightsEffect`, `refreshLektoratMarksEffect`, `scanCorrectionMarks`, `findAttachedNotizBefore`, `serializeCorrectionMark`, `insertCorrectionMark`, `acceptReplacementForMark`, `rejectReplacementForMark`, `applyMarkResolution` *(+8 weitere)*
 - **`editor/livePreview.js`**: Exporte: `livePreviewPlugin`
 - **`editor/mathWidgets.js`**: Findet Typst-Inline-Formeln (`$...$`) und Blockformeln (`$ ... $` + optional `<eq:label>`). Überspringt ` ``` `-Codeblöcke, Zeilenkommentare `//`, Inline-Raw ``… — Exporte: `refreshMathWidgetsEffect`, `scanMathSpans`, `createMathWidgetsExtension`
-- **`editor/prosaBlocks.js`**: Reiner, DOM-freier Parser & Serializer für Prosa-Typst-Bausteine (Spec 003). — Exporte: `parseDelimitedText`, `rowsToGrid`, `gridToPlainRows`, `scanProsaBlocks`, `serializeBild`, `serializeBildreihe`, `serializeUmflussHeader`, `serializeTable`, `serializeCsvTabelle`, `serializeRezept` *(+2 weitere)*
+- **`editor/prosaBlocks.js`**: Reiner, DOM-freier Parser & Serializer für Prosa-Typst-Bausteine (Spec 003). — Exporte: `escapeTypstCellText`, `unescapeTypstCellText`, `normalizeAlignmentToken`, `parseTableAlignments`, `parseTableWidths`, `gridSpansCrossHeader`, `inferSafeHeaderRows`, `hasTableStyleOverrides`, `parseDelimitedText`, `rowsToGrid` *(+10 weitere)*
 - **`editor/smartQuotes.js`**: Exporte: `setCommaHintsEffect`, `setQuoteHighlightsEffect`, `setUnclosedQuotesEffect`, `QUOTE_STYLES`, `resolveQuotePair`, `computeQuoteContextAt`, `createSmartQuotesExtension`, `createQuoteAndCommaDecorationsExtension`, `analyzeQuotesLocal`
+- **`editor/tableHtmlImport.js`**: Konverter für HTML-Zwischenablage (Word, Writer, Excel, Calc, Browser) und Rust-ImportedTableDto (Spec 027). — Exporte: `parseHtmlTable`, `importedTableToModalData`
 - **`editor/whitelistPaste.js`**: Exporte: `domToProsaTypst`, `extractLargeTableFromDom`, `extractLargeHtmlTable`, `htmlToProsaTypst`, `createWhitelistPasteExtension`, `pastePlainText`
 - **`main.js`**: —
 - **`mechanics.js`**: 60-FPS-Canvas-Mechanik-Engine 2.0 (0 % CPU-Last im Ruhezustand). Unterstützt Chassis-Blenden, tipp-gekoppelte Zahnräder (mit Übersetzungsverhältnis & fixem Scha… — Exporte: `createMechanicsEngine`
@@ -362,6 +378,7 @@
 - **`ui/projectSearchModal.js`**: Projektweites Suchen & Ersetzen (`Strg+Umschalt+H`) mit automatischem Sicherheits-Snapshot. — Exporte: `setupProjectSearchModal`
 - **`ui/promptModal.js`**: Schlanke, zuverlässige In-App-Modals (kein window.prompt/confirm in WebView2). — Exporte: `setupPromptModal`
 - **`ui/recipeEditorModal.js`**: Exporte: `setupRecipeEditorModal`
+- **`ui/recipeInsertModal.js`**: Exporte: `setupRecipeInsertModal`
 - **`ui/resourcesModal.js`**: Opt-in Ressourcen-Manager (SHA-256-geprüft, Zip-Slip-sicher, portable-kompatibel). — Exporte: `setupResourcesModal`
 - **`ui/ruler.js`**: Reiner Zustands-Tracker für die Wagenrücklauf-Klingel (1× pro Zeile beim Überschreiten der Grenze). — Exporte: `createBellTracker`, `setupRuler`
 - **`ui/snapshotsModal.js`**: Dialog für rotierende Projekt-Snapshots (`.snapshots/`) inkl. Einzeldatei- und Komplett-Wiederherstellung. — Exporte: `setupSnapshotsModal`
@@ -374,19 +391,21 @@
 - **`ui/themeGallery.js`**: Rendert die visuelle 2-Spalten-Themengalerie mit optionalem `preview.png` oder automatischer Live-Miniaturkarte aus den Farben von `[preview]` in `theme.toml`. — Exporte: `renderThemeGallery`
 - **`ui/themeStudioModal.js`**: Exporte: `wcagContrast`, `setupThemeStudioModal`
 - **`ui/titlebar.js`**: Steuert die eigene, theme-fähige HTML-Titelleiste (34 px) inkl. Schnellaktionen, Fenstersteuerung, Fokus-Modus-Auto-Hide, Speicher-Lämpchen und Tagesziel-Faden. — Exporte: `setupTitlebar`
+- **`ui/vectorizeModal.js`**: Overlay-Modal für die eingebaute Rust-Vektor-Werkstatt (`vtracer`, Spec 023). — Exporte: `createVectorizeModal`
 - **`ui/workshopsDrawer.js`**: Exporte: `setupWorkshopsDrawer`
+- **`wasmLoader.js`**: Gemeinsamer WebAssembly-Loader für die sprachagnostische WASM-Plugin-Schiene (Spec 028–033). Erwartete lineare Speicher-ABI: - memory: WebAssembly.Memory - allo… — Exporte: `pluginAssetUrl`, `createWasmAbiHandle`, `loadWasmModule`, `clearWasmCache`
 
 ---
 
 ## 4. Prosa-Typst-Bausteine (`assets/templates/universal.typ`)
 
-Exportierte Makros im `_prosa_scope`: `#bild`, `#bildreihe`, `#umfluss`, `#vollbild`, `#vakat`, `#zweispaltig`, `#spaltenumbruch`, `#csv-tabelle`, `#rezept`, `#tiny`, `#scriptsize`, `#footnotesize`, `#small`, `#large`, `#Large`, `#LARGE`, `#huge`, `#Huge`, `#gesperrt`, `#ins`, `#del`, `#sub`, `#mark`, `#notiz`, `#lang`, `#ohne-einzug`, `#einzug`, `#reg`, `#anker`, `#infobox`, `#tabelle`
+Exportierte Makros im `_prosa_scope`: `#bild`, `#bildreihe`, `#umfluss`, `#vollbild`, `#vakat`, `#zweispaltig`, `#spaltenumbruch`, `#csv-tabelle`, `#rezept`, `#rezept-spalten`, `#zutat`, `#szene`, `#initiale`, `#brief`, `#zierkasten`, `#zierrahmen`, `#vignette`, `#tiny`, `#scriptsize`, `#footnotesize`, `#small`, `#large`, `#Large`, `#LARGE`, `#huge`, `#Huge`, `#gesperrt`, `#ins`, `#del`, `#sub`, `#mark`, `#notiz`, `#lang`, `#ohne-einzug`, `#einzug`, `#reg`, `#gl`, `#anker`, `#infobox`, `#tabelle`, `#rand`, `#randbild`, `#zeit`, `#glossar`, `#ueber`, `#rubrum`, `#rubr`, `#alinea`, `#synopse`, `#antiqua`, `#spitzkolumne`, `#manicula`, `#chem`, `#si`, `#sparkline`, `#massstab`, `#inschrift`, `#rn`, `#stelle`, `#rolle`, `#vers`, `#glosse`, `#satz`, `#definition`, `#beispiel`, `#beweis`, `#variablen`, `#art`, `#schluessel`, `#werk`, `#fund`, `#tafel`, `#vergleich`, `#verweis-rand`, `#unsicher`, `#b`, `#kreuz`, `#aufloesung`, `#gb`, `#akkord`
 
 ---
 
 ## 5. Eingebaute Presets, Themes & Plugins
 
-### Presets (`assets/presets/`, 7)
+### Presets (`assets/presets/`, 8)
 
 - **`artikel_a4.toml`** — Artikel (DIN A4)
 - **`brief_din5008.toml`** — Brief (DIN 5008, A4)
@@ -395,6 +414,7 @@ Exportierte Makros im `_prosa_scope`: `#bild`, `#bildreihe`, `#umfluss`, `#vollb
 - **`manuskript_normseite.toml`** — Normseite (Manuskript, DIN A4)
 - **`sachbuch.toml`** — Sachbuch / Fachbuch (170×240 mm)
 - **`taschenbuch.toml`** — Taschenbuch (120×190 mm)
+- **`tufte_marginalien.toml`** — Tufte-Marginalien & Historischer Satz
 
 ### Themes (`assets/themes/`, 4)
 
@@ -403,9 +423,19 @@ Exportierte Makros im `_prosa_scope`: `#bild`, `#bildreihe`, `#umfluss`, `#vollb
 - **`scifi`** — Sci-Fi 2300 (`dark`)
 - **`steampunk`** — Steampunk (`dark`)
 
-### Built-in-Plugins (`assets/plugins/`, 4)
+### Built-in-Plugins (`assets/plugins/`, 14)
 
+- **`abcjs`** — Notensatz-Incipits (ABC / abcjs) (`v1.0.0`)
+- **`buch_apparat`** — Buch-Apparat (Register & Glossar) (`v1.0.0`)
 - **`daisy_wheel`** — Typenrad-Renderer (Daisy Wheel) (`v1.0.0`)
+- **`fachsatz`** — MINT- & Fachsatz-Werkstatt (`v1.0.0`)
 - **`glyphen`** — Glyphen-Picker (`v1.0.0`)
-- **`mermaid`** — Mermaid-Diagramme (`v1.0.0`)
-- **`mikrotypografie`** — Mikrotypografie (`v1.1.0`)
+- **`histcalc`** — Historischer Quellenrechner (`v1.0.0`)
+- **`manuskript_detektiv`** — Manuskript-Detektiv (`v1.0.0`)
+- **`mermaid`** — Diagramm- & Daten-Werkstatt (`v2.0.0`)
+- **`mikrotypografie`** — Mikrotypografie v2 (`v2.0.0`)
+- **`ocr_fraktur`** — OCR-, Langes-s- & Editions-Werkstatt (`v1.0.0`)
+- **`stilmetrik`** — Stilmetrik & Kapitel-Röntgen (`v1.0.0`)
+- **`web_schaeler`** — Web-Schäler (Artikel, BibTeX & Rezept) (`v1.0.0`)
+- **`zeitstrahl`** — Zeitstrahl- & Synchronopse-Werkstatt (`v1.0.0`)
+- **`zierrat`** — Prozeduraler Zierrat & Schmuckinitialen (`v1.0.0`)

@@ -363,7 +363,7 @@ dependencies = [
 
 [[package]]
 name = "audio-core"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "hound",
  "nnnoiseless",
@@ -5475,7 +5475,7 @@ dependencies = [
 
 [[package]]
 name = "schreibmaschine-rs"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "audio-core",
  "chrono",
@@ -5823,7 +5823,7 @@ dependencies = [
 
 [[package]]
 name = "sm-cooklang"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "cooklang",
  "serde",
@@ -5833,7 +5833,7 @@ dependencies = [
 
 [[package]]
 name = "sm-core"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "citationberg",
@@ -5861,7 +5861,7 @@ dependencies = [
 
 [[package]]
 name = "sm-speech"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "audio-core",
  "cpal",
@@ -5876,7 +5876,7 @@ dependencies = [
 
 [[package]]
 name = "sm-typst"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "hayagriva",
  "serde",
@@ -6772,7 +6772,7 @@ dependencies = [
 
 [[package]]
 name = "text-core"
-version = "1.0.0"
+version = "1.2.0"
 dependencies = [
  "ort",
  "regex",

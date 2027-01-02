@@ -1,7 +1,10 @@
 # Schreibmaschine RS
 
-![Version](https://img.shields.io/badge/Version-1.0.0-c79a5e)
+> **Die ablenkungsarme Buchmaschine** — vom ersten Entwurf bis zum druckfertigen Buch.
+
+![Version](https://img.shields.io/badge/Version-1.2.0-c79a5e)
 ![Plugin-API](https://img.shields.io/badge/Plugin--API-3.0-7c5c9a)
+![WASM-Engines](https://img.shields.io/badge/blood--lab-11%20WASM--Engines-8c3b3b)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-4f7c5c)
 ![Platform](https://img.shields.io/badge/Platform-Windows-3b6ea5)
 
@@ -18,7 +21,7 @@
 - **Kurzanleitung für Autoren:** [docs/ANLEITUNG.md](docs/ANLEITUNG.md) (Shortcuts, Prosa-Typst-Spickzettel, Werkstätten, Portable-Modus)
 - **Code-Referenz:** [docs/CODE_REFERENZ.md](docs/CODE_REFERENZ.md) (automatisch erzeugt via `tools/generate_docs.py`)
 - **Änderungshistorie:** [CHANGELOG.md](CHANGELOG.md)
-- **Downloads (v1.0.0):** Auf der GitHub-Releases-Seite als **Windows-Installer (`Schreibmaschine-RS_v1.0.0_Setup.exe`)** und **Portable-ZIP (`Schreibmaschine-RS_v1.0.0_Portable.zip` inkl. `portable.flag`)** — kein externes `typst` nötig!
+- **Downloads (v1.2.0):** Auf der GitHub-Releases-Seite als **Windows-Installer (`Schreibmaschine-RS_v1.2.0_Setup.exe`)** und **Portable-ZIP (`Schreibmaschine-RS_v1.2.0_Portable.zip` inkl. `portable.flag`)** — kein externes `typst` nötig!
   - *(Hinweis zu Windows SmartScreen: Da das Binary nicht kommerziell signiert ist, kann SmartScreen beim ersten Start nachfragen → „Weitere Informationen“ → „Trotzdem ausführen“.)*
   - *(Hinweis zu Wörterbüchern & Modellen: Aus Lizenz- und Größengründen sind Hunspell-Wörterbücher, `openthesaurus.txt` sowie optionale Diktat-/KI-Modelle nicht im Download enthalten, sondern lassen sich bei Bedarf per SHA-256-Prüfung im integrierten **Ressourcen-Manager** nachladen.)*
 
@@ -32,6 +35,16 @@
 - **Schlanker Tech-Stack:** Rust-Workspace (`sm-core`, `sm-typst`, `sm-cooklang`, `sm-speech`, `text-core`, `audio-core` + Tauri v2), **pures Vanilla JavaScript (ES-Module, ohne TypeScript/Frameworks)**, CodeMirror 6 und Typst `0.15.1`.
 
 ---
+
+## Neu in v1.2.0 (Specs 023 – 025, 027 – 039)
+
+- **11 Offline-WASM-Engines aus [`nonoma66-byte/blood-lab`](https://github.com/nonoma66-byte/blood-lab) (MIT, optimiert mit `bloodywasm-opt`):**
+  - *WASM-Schiene I:* **Mikrotypografie v2** (`mikrotypo.wasm`), **Buchdruck-Diagramme** (`buchdiagramm.wasm`, 10 Schraffuren ohne `<pattern>`), **Prozeduraler Zierrat & Initialen** (`zierrat.wasm`), **Historischer Quellenrechner** (`histcalc.wasm` inkl. 7 TOML-Tabellen), **Stilmetrik & Kapitel-Röntgen** (`stilmetrik.wasm`) und **Zeitstrahl & Synchronopse** (`zeitstrahl.wasm`).
+  - *WASM-Schiene II:* **OCR-/Langes-s-/Editions-Werkstatt** (`ocr_fraktur.wasm`), **MINT- & Fachsatz-Werkstatt** (`fachsatz.wasm`: Chemie/Stöchiometrie, SI-Einheiten, Sparklines, `100 % K`-Maßstab, Bestimmungsschlüssel, Harris-Matrix, Leidener Klammern), **Manuskript-Detektiv** (`buch_detektiv.wasm`), **Buch-Apparat: Register & Glossar** (`buch_apparat.wasm` inkl. TaxoLang-Spoiler-Schutz) und **Web-Schäler** (`web_schaeler.wasm`, `caps: []` auf `setaccio_html` v0.4.0 hinter SSRF-geschützter Rust-Schleuse).
+- **Tufte-Marginalien & Historischer Satz (Spec 024):** Neues Preset `tufte_marginalien.toml` mit gespiegelter Außenrand-Spalte, Kollisionsschutz, Sidenotes, `#rand`/`#randbild`, vertikalem `#zeit`-Zeitstrahl, TaxoLang-Randglossar (`#glossar` + Auto-Erstnennung), `#ueber`, `#rubrum`, `#rubr`, rot/blauem `#alinea`, `#synopse`, erweitertem `#gesperrt` (Zwangsligaturen), `#antiqua`, `#spitzkolumne` und `#manicula`.
+- **Wissenschafts- & Fachsatz-Module A–D (Spec 025):** `#rn`, `#stelle`, `#rolle`, `#vers`, `#glosse`; `#satz`/`#definition`/`#beispiel`/`#beweis`, `#variablen`, `#art`, `#schluessel`; `#werk`/`#fund`/`#tafel` (getrennte `Abb.`/`Taf.`-Zähler), Detail-Marker, `#vergleich`, `#unsicher`, automatischer **`bildnachweis`**-Block; **Offline-`abcjs`-Plugin 6.7.3 (MIT)** für `` ```abc ``-Noten-Incipits + `#b`/`#kreuz`/`#aufloesung`/`#gb`/`#akkord`.
+- **Setzkasten, Vektor-Werkstatt & Tabellen/Rezepte 3.0 (Specs 023 & 027):** Stil-Pakete, Projekt-Schriftwahl, 2-Kanal-Buchdruckfarben, `vtracer`, `.docx`/`.odt`/HTML-Tabellenimport, `#rezept-spalten` & `#zutat`-Register.
+- **Neues App-Icon, bessere Auffindbarkeit & Ressourcen-Fixes:** Alle Plugins sichtbar über Buttons/Tabs/Drawer erreichbar, 6 Prüfsummen/URLs in `assets/resources.toml` repariert.
 
 ## Highlights in v1.0.0 (Specs 001 – 022)
 
@@ -62,7 +75,14 @@
 | `Strg+Umschalt+H` | Projektweit suchen & ersetzen |
 | `Strg+B` / `Strg+I` | **Fett** (`*…*`) / *Kursiv* (`_…_`) |
 | `Strg+Alt+B` | Bild einfügen (`#bild`) |
-| `Strg+Alt+F` / `Strg+Alt+R` | Fußnoten-Apparat / Registereintrag (`#reg`) |
+| `Strg+Alt+F` | MINT- & Fachsatz-Werkstatt öffnen |
+| `Strg+Alt+G` | Buch-Apparat (Register & Glossar) öffnen |
+| `Strg+Alt+H` | Historischer Quellenrechner öffnen |
+| `Strg+Alt+D` | Manuskript-Detektiv (Schlussredaktion) öffnen |
+| `Strg+Alt+O` | OCR-, Langes-s- & Editions-Werkstatt öffnen |
+| `Strg+Alt+N` | Notensatz-Incipits (ABC / `abcjs`) öffnen |
+| `Strg+Alt+W` | Web-Schäler (Artikel, BibTeX & Rezept) öffnen |
+| `Strg+Alt+R` | Registereintrag (`#reg`) |
 | `Strg+Umschalt+D` | Offline-Diktat starten / stoppen |
 | `Strg+Alt+A` | Atmosphäre-Effekte stummschalten |
 | `Esc` | Offene (nicht angepinnte) Drawer / Modals schließen |
@@ -117,7 +137,7 @@ Schreibmaschine RS/
 │   ├── ANLEITUNG.md        # Kurzanleitung für Autoren
 │   ├── CODE_REFERENZ.md    # Automatische Modul-, Command- & Asset-Übersicht
 │   ├── ROADMAP.md          # Gesamtplan (v1.0 & Post-v1.0)
-│   └── specs/              # Spezifikationen (001 … 026)
+│   └── specs/              # Spezifikationen (001 … 039)
 ├── crates/
 │   ├── sm-core/            # UI-freier Kern (Projekte, Ghostwriter, Themes, Lektorat, Preflight)
 │   ├── sm-typst/           # Eingebetteter Offline-Typst-Compiler (0.15.1)

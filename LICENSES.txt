@@ -14,6 +14,21 @@ Ablage:  assets/plugins/mermaid/mermaid.min.js
 Zweck:   Offline-Rendering von Mermaid-Diagrammen als SVG (Editor & Typst-Export)
 Quelle:  https://github.com/mermaid-js/mermaid
 
+abcjs v6.7.3 — MIT License
+Ablage:  assets/plugins/abcjs/abcjs-basic-min.js (+ abcjs-basic-min.js.LICENSE)
+Zweck:   Offline-Rendering von ABC-Noten-Incipits als Vektor-SVG (Editor & Typst-Export)
+Quelle:  https://github.com/paulrosen/abcjs
+
+blood-lab (11 Pure-Blood WASM-Engines) — MIT License
+Ablage:  assets/plugins/*/*.wasm
+Zweck:   Offline-WASM-Module (mikrotypo, buchdiagramm, zierrat, histcalc, stilmetrik,
+         zeitstrahl, ocr_fraktur, fachsatz, buch_detektiv, buch_apparat, web_schaeler)
+Quelle:  https://github.com/nonoma66-byte/blood-lab
+
+setaccio-html v0.4.0 — MIT License (eingebettet in web_schaeler.wasm)
+Zweck:   Zero-Capability (caps: []) deterministischer HTML-Extraktor
+Quelle:  https://github.com/tedin7/setaccio-html
+
 ------------------------------------------------------------------------
 ## Frontend-Abhängigkeiten (app/ui/package.json)
 ------------------------------------------------------------------------

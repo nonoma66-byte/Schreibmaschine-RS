@@ -1,7 +1,10 @@
 # Schreibmaschine RS
 
-![Version](https://img.shields.io/badge/Version-1.0.0-c79a5e)
+> **The distraction-free book machine** — from first draft to print-ready book.
+
+![Version](https://img.shields.io/badge/Version-1.2.0-c79a5e)
 ![Plugin-API](https://img.shields.io/badge/Plugin--API-3.0-7c5c9a)
+![WASM-Engines](https://img.shields.io/badge/blood--lab-11%20WASM--Engines-8c3b3b)
 ![License](https://img.shields.io/badge/License-MIT-4f7c5c)
 ![Platform](https://img.shields.io/badge/Platform-Windows-3b6ea5)
 
@@ -20,7 +23,7 @@
 - **Author Quick-Start Guide (DE):** [docs/ANLEITUNG.md](docs/ANLEITUNG.md)
 - **Code Reference (generated):** [docs/CODE_REFERENZ.md](docs/CODE_REFERENZ.md) (via `tools/generate_docs.py`)
 - **Changelog (DE):** [CHANGELOG.md](CHANGELOG.md)
-- **Downloads (v1.0.0):** Available on the GitHub Releases page as a **Windows installer (`Schreibmaschine-RS_v1.0.0_Setup.exe`)** and a **portable ZIP (`Schreibmaschine-RS_v1.0.0_Portable.zip` incl. `portable.flag`)** — no external `typst` installation required!
+- **Downloads (v1.2.0):** Available on the GitHub Releases page as a **Windows installer (`Schreibmaschine-RS_v1.2.0_Setup.exe`)** and a **portable ZIP (`Schreibmaschine-RS_v1.2.0_Portable.zip` incl. `portable.flag`)** — no external `typst` installation required!
   - *(Windows SmartScreen note: The binary is not commercially code-signed, so SmartScreen may prompt on first launch → "More info" → "Run anyway".)*
   - *(Dictionaries & optional models: For licensing and bundle-size reasons, Hunspell dictionaries, `openthesaurus.txt`, and optional dictation/AI models are excluded from the download and can be fetched on demand with SHA-256 verification via the built-in **Resource Manager**.)*
 
@@ -34,6 +37,16 @@
 - **Lean Tech Stack:** Rust workspace (`sm-core`, `sm-typst`, `sm-cooklang`, `sm-speech`, `text-core`, `audio-core` + Tauri v2), **pure Vanilla JavaScript (ES modules, no TypeScript/frameworks)**, CodeMirror 6, and Typst `0.15.1`.
 
 ---
+
+## New in v1.2.0 (Specs 023 – 025, 027 – 039)
+
+- **11 Offline WASM Engines from [`nonoma66-byte/blood-lab`](https://github.com/nonoma66-byte/blood-lab) (MIT, optimized with `bloodywasm-opt`):**
+  - *WASM Track I:* **Microtypography v2** (`mikrotypo.wasm`), **Print-Safe Charts** (`buchdiagramm.wasm`, 10 hatch patterns without `<pattern>`), **Procedural Ornaments & Dropcaps** (`zierrat.wasm`), **Historical Source Calculator** (`histcalc.wasm` incl. 7 TOML tables), **Stylometrics & Chapter X-Ray** (`stilmetrik.wasm`), and **Timeline & Synoptic Workshop** (`zeitstrahl.wasm`).
+  - *WASM Track II:* **OCR / Long-s / Edition Workshop** (`ocr_fraktur.wasm`), **STEM & Scholarly Engines** (`fachsatz.wasm`: chemistry/stoichiometry/molar mass, SI units, sparklines, `100 % K` scale bars, dichotomous keys, Harris matrix, Leiden brackets), **Manuscript Detective** (`buch_detektiv.wasm`), **Book Apparatus: Index & Glossary** (`buch_apparat.wasm` incl. TaxoLang spoiler protection), and **Web Peeler** (`web_schaeler.wasm`, `caps: []` on `setaccio_html` v0.4.0 behind SSRF-guarded Rust fetch).
+- **Tufte Marginalia & Historical Typesetting (Spec 024):** New `tufte_marginalien.toml` preset with mirrored outer margin column, collision-free placement, sidenotes, `#rand`/`#randbild`, vertical `#zeit` timeline with cross-page continuation, TaxoLang margin glossary (`#glossar` + auto-first staging), `#ueber`, `#rubrum`, `#rubr`, alternating red/blue `#alinea`, `#synopse`, enhanced `#gesperrt` (ligature protection), `#antiqua`, `#spitzkolumne`, and `#manicula`.
+- **Scholarly & Domain Typesetting Modules A–D (Spec 025):** Humanities (`#rn`, `#stelle`, `#rolle`, `#vers`, `#glosse`), STEM/Bio (`#satz`/`#definition`/`#beispiel`/`#beweis`, `#variablen`, `#art`, `#schluessel`), Art History/Archaeology (`#werk`/`#fund`/`#tafel` with separate `Abb.`/`Taf.` counters, detail markers, `#vergleich`, `#unsicher`, automatic `bildnachweis` block), and Music (**offline `abcjs` 6.7.3 MIT plugin** for `` ```abc `` notation incipits + `#b`/`#kreuz`/`#aufloesung`/`#gb`/`#akkord`).
+- **Setzkasten, Vector Workshop & Tables/Recipes 3.0 (Specs 023 & 027):** Declarative style packs, split heading/body font selection, 2-channel print colors, `vtracer`, `.docx`/`.odt`/HTML table import, `#rezept-spalten`, and `#zutat` index.
+- **New App Icon, Discoverability & Resource Fixes:** Every plugin has a visible drawer/tab button; 6 broken checksums/URLs in `assets/resources.toml` fixed.
 
 ## Highlights in v1.0.0 (Specs 001 – 022)
 
@@ -64,7 +77,14 @@
 | `Ctrl+Shift+H` | Project-wide find & replace |
 | `Ctrl+B` / `Ctrl+I` | **Bold** (`*…*`) / *Italic* (`_…_`) |
 | `Ctrl+Alt+B` | Insert image (`#bild`) |
-| `Ctrl+Alt+F` / `Ctrl+Alt+R` | Footnote apparatus / Index entry (`#reg`) |
+| `Ctrl+Alt+F` | Open STEM & scholarly workshop |
+| `Ctrl+Alt+G` | Open Book Apparatus (index & glossary) |
+| `Ctrl+Alt+H` | Open historical source calculator |
+| `Ctrl+Alt+D` | Open Manuscript Detective |
+| `Ctrl+Alt+O` | Open OCR, long-s & edition workshop |
+| `Ctrl+Alt+N` | Open ABC music notation workshop (`abcjs`) |
+| `Ctrl+Alt+W` | Open Web Peeler (article, BibTeX & recipe) |
+| `Ctrl+Alt+R` | Insert index entry (`#reg`) |
 | `Ctrl+Shift+D` | Start / stop offline dictation |
 | `Ctrl+Alt+A` | Mute all atmosphere effects |
 | `Esc` | Close unpinned drawers / modals |
@@ -104,6 +124,6 @@ cd app\src-tauri
 
 ## License & Credits
 
-Original source code of **Schreibmaschine RS** is licensed under the **MIT License** (see [LICENSE](LICENSE)). Third-party library notices and embedded components (including Typst `0.15.1`, Apache-2.0) are documented in [LICENSES.txt](LICENSES.txt).
+Original source code of **Schreibmaschine RS** is licensed under the **MIT License** (see [LICENSE](LICENSE)). The 11 pure-Blood offline WASM engines live in the separate MIT repository **[nonoma66-byte/blood-lab](https://github.com/nonoma66-byte/blood-lab)**. Third-party library notices and embedded components (including Typst `0.15.1`, Apache-2.0, `mermaid` v11.17.2, `abcjs` v6.7.3, and `setaccio-html` v0.4.0) are documented in [LICENSES.txt](LICENSES.txt).
 
 *Developed by Gemini and a Human.*

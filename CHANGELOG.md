@@ -2,6 +2,31 @@
 
 Alle wesentlichen Änderungen an **Schreibmaschine RS** werden in dieser Datei dokumentiert.
 
+## [v1.2.0] — 2027-01-02 (Die Buchmaschine: 11 WASM-Engines, Marginalien & Fachsatz)
+
+Großer Ausbau von der Schreibwerkstatt zur vollwertigen **Buchmaschine** — Umsetzung der Post-v1.0-Spezifikationen **023, 024, 025, 027** sowie beider kompletter Blood-WASM-Schienen (**028 – 039**).
+
+### Neu
+- **11 Offline-WASM-Engines aus [`blood-lab`](https://github.com/nonoma66-byte/blood-lab) (MIT, optimiert mit `bloodywasm-opt -Oz --converge`):**
+  - **WASM-Schiene I (`028`–`033`):** `mikrotypo.wasm` (8-Gruppen-Mikrotypografie), `buchdiagramm.wasm` (Buchdruck-Diagramme ohne `<pattern>`), `zierrat.wasm` (prozeduraler Zierrat & 2-Schichten-Initialen), `histcalc.wasm` (historischer Quellenrechner inkl. 7 TOML-Tabellen), `stilmetrik.wasm` (LIX/WSTF/Flesch-DE/MATTR & Kapitel-Röntgen) und `zeitstrahl.wasm` (Zeitstrahl & Synchronopse).
+  - **WASM-Schiene II (`034`–`039`):** `ocr_fraktur.wasm` (OCR-Hygiene, bidirektionales langes s `ſ`, Editions- & Folio-Prüfer), `fachsatz.wasm` (Chemie/Stöchiometrie/molare Masse, SI-Einheiten, Tufte-Sparklines, `100 % K`-Maßstabsbalken, Bestimmungsschlüssel, Harris-Matrix & Leidener Klammern), `buch_detektiv.wasm` (kapitelübergreifende Read-Only-Schlussredaktion), `buch_apparat.wasm` (vereinter Register-Spürhund & Glossar-Kompositor inkl. TaxoLang-Spoiler-Schutz und `glossar`/`abkuerzungen`-Bauplan-Blöcken) sowie `web_schaeler.wasm` (`caps: []` auf `setaccio_html` v0.4.0 hinter SSRF-geschützter Rust-Schleuse `fetch_safe_html`).
+- **Tufte-Marginalien, TaxoLang-Randglossar & Historischer Satz (Spec 024):** Neues Preset `tufte_marginalien.toml` mit automatischer Spiegelung, konvergenzfreiem Kollisionsschutz (`query(<sm-margin-item>)`), Sidenotes (`footnotes = "margin"`), `#rand`/`#randbild`, vertikalem `#zeit`-Zeitstrahl inkl. Fortführung über Folgeseiten, `#glossar` mit optionaler Auto-Erstnennung, `#ueber` + automatischem Unicode-Vokal-Fallback, `#rubrum`, `#rubr`, rot/blauem `#alinea`, `#synopse`, erweitertem `#gesperrt` (Zwangsligaturen), `#antiqua`, `#spitzkolumne`, `#manicula` sowie Live-Preview & erweiterten historischen Glyphen.
+- **Wissenschafts- & Fachsatz-Erweiterungen (Spec 025, Module A–D):** Geisteswissenschaften (`#rn`, `#stelle`, `#rolle`, `#vers`, `#glosse`), MINT/Bio (`#satz`, `#definition`, `#beispiel`, `#beweis`, `#variablen`, `#art`, `#schluessel`), Kunst/Archäologie (`#werk`, `#fund`, `#tafel` mit getrenntem `Taf. I`-Zähler, Detail-Markern, `#verweis-rand`, höhensynchronem `#vergleich`, `#unsicher`, automatischem `bildnachweis`-Bauplan-Block) und Musik (`abcjs`-Plugin 6.7.3 MIT komplett offline für `` ```abc ``-Blöcke + `#b`/`#kreuz`/`#aufloesung`/`#gb`/`#akkord`).
+- **Setzkasten, Vektor-Werkstatt & Projekt-Schriften (Spec 023):** Deklarative Stil-Pakete, getrennte Schriftwahl (Überschriften/Fließtext), 2-Kanal-Buchdruck-Farbsystem und Offline-Vektor-Werkstatt (`vtracer`).
+- **Tabellen-Werkstatt 3.0 & Flexible Rezept-Werkstatt (Spec 027):** `.docx`/`.odt`/HTML-Tabellenimport, Projekt-Standards, `#rezept-spalten` & `#zutat`-Register.
+- **Neues App-Icon:** Vollständiger Desktop-Iconsatz (`32×32` bis `icon.png`, `icon.ico`, `icon.icns`).
+
+### Verbessert
+- **Sichtbare Plugin-Einstiegspunkte:** Alle Werkzeuge sind jetzt direkt über Buttons/Tabs/Drawer erreichbar (u. a. 2×3-Raster im Werkstätten-Drawer, **Manuskript-Detektiv…** zusätzlich fixiert im Lektorat-Footer).
+- **Drawer-Layout:** Fixierte Kopf-/Fußbereiche und sauberes internes Scrollen in `#drawer-left`, `#drawer-plugins`, `#drawer-workshops` und `#drawer-lektorat`.
+- **Ressourcen-Downloader (`assets/resources.toml`):** Alle 36 URLs geprüft; 6 defekte Prüfsummen/URLs repariert (inkl. `rolling = true` HTTPS-Support für nächtliches `openthesaurus-de`).
+
+### Behoben
+- **`.gitignore`:** `data/` auf `/data/` verankert, damit die 7 `histcalc`-TOML-Tabellen unter `assets/plugins/histcalc/data/` zuverlässig getrackt und ausgeliefert werden.
+- **Spec-034–039-Querverweise** bereinigt und Doppelungen über gemeinsame Blood-Kerne (`text_kern`, `svg_kern`) eliminiert.
+
+---
+
 ## [v1.0.0] — 2026-12-30 (Erstes stabiles Release)
 
 Von der ersten Beta (`v0.5.0-beta.1`) zur vollständigen **v1.0.0** — Umsetzung der Spezifikationen **006 bis 022** bei stabiler **Plugin-API v3.0**.

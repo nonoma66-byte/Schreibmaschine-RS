@@ -1,6 +1,6 @@
 [package]
 name = "schreibmaschine-rs"
-version = "1.0.0"
+version = "1.2.0"
 edition = "2021"
 license = "MIT"
 description = "Schreibmaschine RS — Ablenkungsarme Schreibwerkstatt auf Basis von Tauri v2, Rust und Typst"
