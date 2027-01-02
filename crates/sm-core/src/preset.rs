@@ -44,6 +44,7 @@ pub struct MarginColumnConfig {
     pub footnotes: String,
     pub glossary_auto_first: bool,
     pub timeline_continue: bool,
+    pub paragraph_numbers: bool,
 }
 
 impl Default for MarginColumnConfig {
@@ -55,6 +56,7 @@ impl Default for MarginColumnConfig {
             footnotes: "bottom".to_string(),
             glossary_auto_first: false,
             timeline_continue: true,
+            paragraph_numbers: false,
         }
     }
 }
@@ -414,6 +416,7 @@ pub struct ExportOverrides {
     pub margin_column_footnotes: Option<String>,
     pub margin_column_glossary_auto_first: Option<bool>,
     pub margin_column_timeline_continue: Option<bool>,
+    pub margin_column_paragraph_numbers: Option<bool>,
     pub historical_rubrum_color: Option<String>,
     pub historical_alinea_blue: Option<String>,
     pub historical_alinea_alternate: Option<bool>,
@@ -913,6 +916,9 @@ impl Preset {
         }
         if let Some(v) = overrides.margin_column_timeline_continue {
             margin_column.timeline_continue = v;
+        }
+        if let Some(v) = overrides.margin_column_paragraph_numbers {
+            margin_column.paragraph_numbers = v;
         }
 
         let mut historical = self.historical.clone();

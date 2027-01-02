@@ -19,6 +19,7 @@ export const BOOK_BLOCK_TYPES = [
   { type: "literatur", label: "Literaturverzeichnis", icon: "❝" },
   { type: "glossar", label: "Glossar", icon: "G" },
   { type: "abkuerzungen", label: "Abkürzungsverzeichnis", icon: "Abk" },
+  { type: "bildnachweis", label: "Bildnachweis / Bildrechte", icon: "©" },
   { type: "register", label: "Register", icon: "R" },
   { type: "pagebreak", label: "Seitenumbruch", icon: "↵" },
   { type: "vakat", label: "Vakatseite", icon: "□" },

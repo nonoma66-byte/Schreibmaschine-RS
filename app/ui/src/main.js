@@ -1513,6 +1513,7 @@ function collectLayoutOverridesFromForm() {
     margin_column_width: document.getElementById("opt-mc-width")?.value?.trim() || "48mm",
     margin_column_footnotes: document.getElementById("opt-mc-footnotes")?.value || "bottom",
     margin_column_glossary_auto_first: Boolean(document.getElementById("opt-mc-auto-glossary")?.checked),
+    margin_column_paragraph_numbers: Boolean(document.getElementById("opt-mc-par-nums")?.checked),
     historical_alinea_alternate: Boolean(document.getElementById("opt-hist-alinea-alt")?.checked),
     historical_keep_zwangsligaturen: document.getElementById("opt-hist-zwangslig")?.checked ?? true,
     historical_ligatures: Boolean(document.getElementById("opt-hist-hlig")?.checked),
@@ -1625,6 +1626,7 @@ function applyProjectOverridesToForm(ov) {
   setVal("opt-mc-width", ov.margin_column_width);
   setVal("opt-mc-footnotes", ov.margin_column_footnotes);
   setCheck("opt-mc-auto-glossary", ov.margin_column_glossary_auto_first);
+  setCheck("opt-mc-par-nums", ov.margin_column_paragraph_numbers);
   setCheck("opt-hist-alinea-alt", ov.historical_alinea_alternate);
   setCheck("opt-hist-zwangslig", ov.historical_keep_zwangsligaturen);
   setCheck("opt-hist-hlig", ov.historical_ligatures);
@@ -3943,6 +3945,11 @@ async function init() {
     openWebSchaeler: () => {
       if (!pluginHost?.runCommand("web_schaeler.open")) {
         showToast("Plugin „Web-Schäler“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
+    openAbcjs: () => {
+      if (!pluginHost?.runCommand("abcjs.open")) {
+        showToast("Plugin „Notensatz-Incipits (ABC / abcjs)“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
       }
     },
     promptForName: (opts) => promptModal?.promptInput(opts),

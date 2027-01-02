@@ -31,6 +31,7 @@
 #let _mc_gutter_raw = _mc.at("gutter", default: "6mm")
 #let _mc_footnotes = lower(str(_mc.at("footnotes", default: "bottom")))
 #let _mc_timeline_continue = _mc.at("timeline_continue", default: true)
+#let _mc_par_nums = _mc.at("paragraph_numbers", default: false)
 #let _hist_rubrum_raw = _hist.at("rubrum_color", default: "#9e1b1b")
 #let _hist_alinea_blue_raw = _hist.at("alinea_blue", default: "#1d4e89")
 #let _hist_alinea_alt = _hist.at("alinea_alternate", default: false)
@@ -2324,6 +2325,486 @@
   }
 }
 
+// =============================================================================
+// Spec 025: Wissenschafts- & Fachsatz-Erweiterungen (Module A, B, C & D)
+// =============================================================================
+
+// --- Modul A: Geistes-, Rechts- & Literaturwissenschaft ---
+#let _sm_rn_counter = counter("sm-rn")
+#let _sm_theorem_counter = counter("sm-theorem")
+
+#let rn = [
+  #_sm_rn_counter.step()
+  #context {
+    let is_html = if "target" in std { target() == "html" } else { false }
+    let n = _sm_rn_counter.get().at(0)
+    if is_html {
+      text(size: 0.78em, fill: luma(100))[\[Rn. #n\] ]
+    } else if _mc_enabled {
+      _sm_place_margin(text(size: 7.2pt, fill: luma(105))[Rn. #n])
+    } else {
+      box(text(size: 0.75em, fill: luma(105))[\[Rn. #n\] ])
+    }
+  }
+]
+
+#let stelle(ref_text) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    text(size: 0.8em, fill: luma(95))[\[ #ref_text \]]
+  } else if _mc_enabled {
+    _sm_place_margin(text(size: 7.4pt, fill: luma(75), str(ref_text)))
+  } else {
+    text(size: 0.82em, fill: luma(90))[\[ #ref_text \]]
+  }
+}
+
+#let rolle(name, anweisung: none, breite: 6em, stil: "smallcaps", body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let fmt_name = if stil == "italic" {
+    emph(name)
+  } else if stil == "bold" {
+    strong(name)
+  } else {
+    smallcaps(name)
+  }
+  if is_html {
+    block(above: 0.55em, below: 0.55em)[
+      #strong(fmt_name)#if anweisung != none [ #text(style: "italic", size: 0.9em)[(#anweisung)]]
+      #linebreak()
+      #body
+    ]
+  } else {
+    block(width: 100%, above: 0.45em, below: 0.45em, breakable: true)[
+      #set par(first-line-indent: 0pt, justify: false)
+      #grid(
+        columns: (breite, 1fr),
+        column-gutter: 0.9em,
+        align: (left + top, left + top),
+        [#fmt_name#if anweisung != none [#linebreak()#text(size: 0.82em, style: "italic", fill: luma(75))[(#anweisung)]]],
+        body,
+      )
+    ]
+  }
+}
+
+#let _sm_vers_lines(body) = {
+  let lines = ()
+  let cur = ()
+  let items = if type(body) == content and body.has("children") {
+    body.children
+  } else {
+    (body,)
+  }
+  for ch in items {
+    if ch == [ ] {
+      cur.push(ch)
+    } else if type(ch) == content and (ch.func() == linebreak or ch.func() == parbreak) {
+      if cur.len() > 0 {
+        lines.push(cur.join())
+        cur = ()
+      }
+    } else {
+      cur.push(ch)
+    }
+  }
+  if cur.len() > 0 { lines.push(cur.join()) }
+  lines
+}
+
+#let vers(zaehlen: 0, einzug: 1.5em, body) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let lines = _sm_vers_lines(body)
+  if is_html {
+    block(above: 0.6em, below: 0.6em, inset: (left: 1.2em))[#body]
+  } else if zaehlen > 0 and lines.len() > 0 {
+    block(width: 100%, above: 0.6em, below: 0.6em)[
+      #set par(first-line-indent: 0pt, justify: false, leading: 0.55em)
+      #for (idx, ln) in lines.enumerate() {
+        let nr = idx + 1
+        grid(
+          columns: (1fr, 2em),
+          column-gutter: 0.6em,
+          pad(left: einzug)[#h(-einzug)#ln],
+          align(right, if calc.rem(nr, zaehlen) == 0 {
+            text(size: 7.2pt, fill: luma(105), str(nr))
+          } else { none }),
+        )
+        if idx + 1 < lines.len() { v(0.2em) }
+      }
+    ]
+  } else {
+    block(width: 100%, above: 0.6em, below: 0.6em, inset: (left: einzug))[
+      #set par(first-line-indent: -einzug, justify: false, leading: 0.55em)
+      #body
+    ]
+  }
+}
+
+#let glosse(..paare) = {
+  let items = paare.pos()
+  let out = ()
+  for p in items {
+    if type(p) == array and p.len() >= 2 {
+      let top = p.at(0)
+      let mid = p.at(1)
+      let bot = if p.len() >= 3 { p.at(2) } else { none }
+      out.push(box(
+        baseline: 0pt,
+        inset: (right: 0.65em, bottom: 0.35em),
+        stack(
+          dir: ttb,
+          spacing: 0.16em,
+          text(weight: "medium", str(top)),
+          text(size: 0.78em, fill: luma(65), style: "italic", str(mid)),
+          ..if bot != none { (text(size: 0.76em, fill: luma(40), str(bot)),) } else { () },
+        ),
+      ))
+    }
+  }
+  block(width: 100%, above: 0.5em, below: 0.5em)[
+    #set par(first-line-indent: 0pt, justify: false)
+    #out.join()
+  ]
+}
+
+// --- Modul B: MINT, Technik & Biologie (ergänzend zu fachsatz.wasm aus Spec 035) ---
+#let _sm_theorem_box(label_de, titel, stil, body, qed: false) = {
+  let is_qed = qed
+  let header = if is_qed {
+    strong(if titel != none { titel } else { label_de })
+  } else {
+    _sm_theorem_counter.step()
+    context {
+      let n = _sm_theorem_counter.get().at(0)
+      let head_txt = if titel != none and str(titel) != "" {
+        [#label_de #n (#titel)]
+      } else {
+        [#label_de #n]
+      }
+      strong(head_txt)
+    }
+  }
+  let inner = [
+    #set par(first-line-indent: 0pt)
+    #header. #body
+    #if is_qed [#h(1fr)□]
+  ]
+  if stil == "rahmen" {
+    block(
+      width: 100%,
+      above: 0.7em,
+      below: 0.7em,
+      inset: (x: 0.85em, y: 0.65em),
+      stroke: 0.6pt + luma(120),
+      radius: 2pt,
+      breakable: true,
+      inner,
+    )
+  } else if stil == "typografisch" {
+    block(width: 100%, above: 0.7em, below: 0.7em, breakable: true, inner)
+  } else {
+    block(
+      width: 100%,
+      above: 0.7em,
+      below: 0.7em,
+      inset: (left: 0.85em, y: 0.35em),
+      stroke: (left: 2pt + luma(75)),
+      breakable: true,
+      inner,
+    )
+  }
+}
+
+#let satz(titel: none, stil: "leiste", body) = _sm_theorem_box("Satz", titel, stil, body)
+#let definition(titel: none, stil: "leiste", body) = _sm_theorem_box("Definition", titel, stil, body)
+#let beispiel(titel: none, stil: "leiste", body) = _sm_theorem_box("Beispiel", titel, stil, body)
+#let beweis(titel: "Beweis", body) = _sm_theorem_box("Beweis", titel, "typografisch", body, qed: true)
+
+#let variablen(..paare) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  let items = paare.pos()
+  let rows = items.filter(p => type(p) == array and p.len() >= 2).map(p => [*#p.at(0):* #p.at(1)])
+  if rows.len() == 0 {
+    none
+  } else if is_html {
+    text(size: 0.82em, fill: luma(80))[ (#rows.join("; "))]
+  } else if _mc_enabled {
+    _sm_place_margin(rows.join(linebreak()))
+  } else {
+    block(width: 100%, above: 0.25em, below: 0.4em)[
+      #set text(size: 0.84em, fill: luma(65))
+      #set par(first-line-indent: 0pt)
+      #rows.join([ · ])
+    ]
+  }
+}
+
+#let art(name, autor: none) = {
+  emph(name)
+  if autor != none and str(autor).trim() != "" {
+    [ #text(style: "normal", autor)]
+  }
+}
+
+#let schluessel(..zeilen) = {
+  block(width: 100%, above: 0.5em, below: 0.5em)[
+    #set par(first-line-indent: 0pt, justify: false)
+    #for z in zeilen.pos() {
+      if type(z) == array and z.len() >= 2 {
+        [#z.at(0) #box(width: 1fr, repeat[.]) #z.at(1)#linebreak()]
+      } else {
+        [#z#linebreak()]
+      }
+    }
+  ]
+}
+
+// --- Modul C: Kunstgeschichte & Archäologie ---
+#let _sm_image_with_markers(pfad, width: auto, height: auto, marker: ()) = {
+  let base_img = if width != auto and height != auto {
+    image(pfad, width: width, height: height)
+  } else if width != auto {
+    image(pfad, width: width)
+  } else if height != auto {
+    image(pfad, height: height)
+  } else {
+    image(pfad)
+  }
+  if marker.len() == 0 {
+    base_img
+  } else {
+    box[
+      #base_img
+      #for m in marker {
+        if type(m) == array and m.len() >= 3 {
+          let mx = m.at(0)
+          let my = m.at(1)
+          let mlbl = str(m.at(2))
+          place(
+            top + left,
+            dx: mx - 2.6mm,
+            dy: my - 2.6mm,
+            circle(
+              radius: 2.6mm,
+              fill: rgb(255, 255, 255, 225),
+              stroke: 0.9pt + rgb("#9e1b1b"),
+              align(center + horizon, text(size: 6.5pt, weight: "bold", fill: rgb("#9e1b1b"), mlbl)),
+            ),
+          )
+        }
+      }
+    ]
+  }
+}
+
+#let _sm_emit_bildnachweis(kind_label, titel_txt, nachweis) = {
+  if nachweis != none and str(nachweis).trim() != "" {
+    context {
+      let c = if kind_label == "Taf." {
+        numbering("I", ..counter(figure.where(kind: "tafel")).get())
+      } else {
+        numbering("1", ..counter(figure.where(kind: image)).get())
+      }
+      [#metadata((prefix: kind_label, num: c, titel: str(titel_txt), nachweis: str(nachweis))) <sm-bildnachweis>]
+    }
+  }
+}
+
+#let werk(
+  pfad,
+  kuenstler: none,
+  titel: none,
+  jahr: none,
+  technik: none,
+  masse: none,
+  ort: none,
+  nachweis: none,
+  breite: 85%,
+  marker: (),
+  tafel: false,
+) = {
+  let parts = ()
+  if kuenstler != none and str(kuenstler) != "" { parts.push([#kuenstler]) }
+  if titel != none and str(titel) != "" { parts.push(emph(str(titel))) }
+  if jahr != none and str(jahr) != "" { parts.push([#jahr]) }
+  let tail = ()
+  if technik != none and str(technik) != "" { tail.push(str(technik)) }
+  if masse != none and str(masse) != "" { tail.push(str(masse)) }
+  if ort != none and str(ort) != "" { tail.push(str(ort)) }
+  let cap = {
+    parts.join(", ")
+    if tail.len() > 0 {
+      if parts.len() > 0 { [, ] }
+      tail.join(", ")
+    }
+  }
+  let fig_kind = if tafel { "tafel" } else { image }
+  let fig_supp = if tafel { "Taf." } else { "Abb." }
+  let fig_num = if tafel { "I" } else { "1" }
+  figure(
+    [
+      #_sm_image_with_markers(pfad, width: breite, marker: marker)
+      #_sm_emit_bildnachweis(fig_supp, if titel != none { titel } else { "" }, nachweis)
+    ],
+    kind: fig_kind,
+    supplement: fig_supp,
+    numbering: fig_num,
+    caption: cap,
+  )
+}
+
+#let fund(
+  pfad,
+  objekt: none,
+  fundort: none,
+  datierung: none,
+  material: none,
+  masse: none,
+  inv: none,
+  nachweis: none,
+  breite: 85%,
+  marker: (),
+  tafel: false,
+) = {
+  let parts = ()
+  if objekt != none and str(objekt) != "" { parts.push(strong(str(objekt))) }
+  if fundort != none and str(fundort) != "" { parts.push(str(fundort)) }
+  if datierung != none and str(datierung) != "" { parts.push(str(datierung)) }
+  if material != none and str(material) != "" { parts.push(str(material)) }
+  if masse != none and str(masse) != "" { parts.push(str(masse)) }
+  if inv != none and str(inv) != "" { parts.push([Inv.-Nr. #inv]) }
+  let fig_kind = if tafel { "tafel" } else { image }
+  let fig_supp = if tafel { "Taf." } else { "Abb." }
+  let fig_num = if tafel { "I" } else { "1" }
+  figure(
+    [
+      #_sm_image_with_markers(pfad, width: breite, marker: marker)
+      #_sm_emit_bildnachweis(fig_supp, if objekt != none { objekt } else { "" }, nachweis)
+    ],
+    kind: fig_kind,
+    supplement: fig_supp,
+    numbering: fig_num,
+    caption: parts.join(", "),
+  )
+}
+
+#let tafel(pfad, text: none, breite: 85%, nachweis: none, marker: ()) = figure(
+  [
+    #_sm_image_with_markers(pfad, width: breite, marker: marker)
+    #_sm_emit_bildnachweis("Taf.", if text != none { _sm_content_to_plain(text) } else { "" }, nachweis)
+  ],
+  kind: "tafel",
+  supplement: "Taf.",
+  numbering: "I",
+  caption: text,
+)
+
+#let verweis-rand(ziel) = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html {
+    [ (→ #ref(ziel))]
+  } else if _mc_enabled {
+    _sm_place_margin(text(size: 7.4pt, fill: luma(70))[→ #ref(ziel)])
+  } else {
+    [ (→ #ref(ziel))]
+  }
+}
+
+#let vergleich(
+  pfad1,
+  pfad2,
+  text1: none,
+  text2: none,
+  hoehe: 55mm,
+  abstand: 4mm,
+  unterschrift: none,
+) = figure(
+  grid(
+    columns: (auto, auto),
+    column-gutter: abstand,
+    align: (center + bottom, center + bottom),
+    [
+      #image(pfad1, height: hoehe)
+      #if text1 != none [#v(0.2em)#text(size: 0.8em, style: "italic", text1)]
+    ],
+    [
+      #image(pfad2, height: hoehe)
+      #if text2 != none [#v(0.2em)#text(size: 0.8em, style: "italic", text2)]
+    ],
+  ),
+  caption: unterschrift,
+)
+
+#let unsicher(ch) = box(
+  baseline: 0.16em,
+  stack(
+    dir: ttb,
+    spacing: 0.08em,
+    align(center, ch),
+    align(center, circle(radius: 0.06em, fill: black, stroke: none)),
+  ),
+)
+
+#let _sm_render_bildnachweis(blk) = {
+  let btitle = blk.at("title", default: "Bildnachweis")
+  [#heading(level: 1, numbering: none, if btitle != "" { btitle } else { "Bildnachweis" })]
+  set par(first-line-indent: 0pt, justify: false)
+  context {
+    let items = query(<sm-bildnachweis>)
+    if items.len() == 0 {
+      text(size: 0.9em, fill: luma(115), style: "italic")[Keine Bildnachweise erfasst.]
+    } else {
+      for m in items {
+        let v = m.value
+        let label_s = v.at("prefix", default: "Abb.") + " " + v.at("num", default: "")
+        let t_s = v.at("titel", default: "")
+        let n_s = v.at("nachweis", default: "")
+        block(above: 0.15em, below: 0.35em)[
+          *#label_s:*#if t_s != "" [ #emph(t_s) —] #n_s
+        ]
+      }
+    }
+  }
+}
+
+// --- Modul D: Musikwissenschaft (Fließtext-Helfer) ---
+#let _sm_svg_flat = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 18'><path d='M2.2 1v15.2c2.8-1.4 5.5-3.4 5.5-5.6 0-1.9-1.6-2.9-3.4-2.1L2.2 9.4' fill='none' stroke='currentColor' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+#let _sm_svg_sharp = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18'><path d='M4 1v16M8 0.5v16M1.2 6.8l9.6-2.4M1.2 12.8l9.6-2.4' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round'/></svg>"
+#let _sm_svg_natural = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 18'><path d='M2.4 1v10.2l5.2-1.3M7.6 17V6.8L2.4 8.1' fill='none' stroke='currentColor' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+
+#let b = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html { "♭" } else { box(baseline: 18%, image(bytes(_sm_svg_flat.replace("currentColor", "#1f1b16")), height: 0.98em)) }
+}
+#let kreuz = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html { "♯" } else { box(baseline: 18%, image(bytes(_sm_svg_sharp.replace("currentColor", "#1f1b16")), height: 0.96em)) }
+}
+#let aufloesung = context {
+  let is_html = if "target" in std { target() == "html" } else { false }
+  if is_html { "♮" } else { box(baseline: 18%, image(bytes(_sm_svg_natural.replace("currentColor", "#1f1b16")), height: 0.96em)) }
+}
+
+#let gb(..ziffern) = box(
+  baseline: 22%,
+  stack(
+    dir: ttb,
+    spacing: 0.12em,
+    ..ziffern.pos().map(z => align(center, text(size: 0.66em, str(z)))),
+  ),
+)
+
+#let akkord(name, body) = box(
+  baseline: 0pt,
+  stack(
+    dir: ttb,
+    spacing: 0.12em,
+    align(left, text(size: 0.68em, weight: "bold", fill: luma(55), str(name))),
+    body,
+  ),
+)
+
 // Lektorats-Markierungen (Spec 011): Reinschrift vs. Korrekturfahne
 #let _prio_color(prio) = if prio == "hoch" {
   rgb("#b91c1c")
@@ -3552,6 +4033,30 @@
   sparkline: sparkline,
   massstab: massstab,
   inschrift: inschrift,
+  // Spec 025: Wissenschafts- & Fachsatz-Erweiterungen (Module A–D)
+  rn: rn,
+  stelle: stelle,
+  rolle: rolle,
+  vers: vers,
+  glosse: glosse,
+  satz: satz,
+  definition: definition,
+  beispiel: beispiel,
+  beweis: beweis,
+  variablen: variablen,
+  art: art,
+  schluessel: schluessel,
+  werk: werk,
+  fund: fund,
+  tafel: tafel,
+  vergleich: vergleich,
+  "verweis-rand": verweis-rand,
+  unsicher: unsicher,
+  b: b,
+  kreuz: kreuz,
+  aufloesung: aufloesung,
+  gb: gb,
+  akkord: akkord,
   "_sm_chapter_bib": _sm_chapter_bib,
 )
 
@@ -3835,6 +4340,8 @@
         _sm_render_glossar(_b)
       } else if _t == "abkuerzungen" {
         _sm_render_abkuerzungen(_b)
+      } else if _t == "bildnachweis" {
+        _sm_render_bildnachweis(_b)
       } else if _t == "taxo_verzeichnis" {
         _sm_render_taxo_verzeichnis(_b)
       } else if _t == "zutaten_register" {

@@ -390,6 +390,11 @@ function buildDecorations(view) {
         [/#zeit\(\s*"([^"\n]+)"(?:\s*,\s*"([^"\n]*)")?\s*\)/g, (m) => new InlineChipWidget(m[2] ? `${m[1]} · ${m[2]}` : m[1], "cm-tp-margin-chip cm-tp-zeit-chip", "Zeitstrahl-Marker (#zeit)")],
         [/#rand\[([^\[\]\n]+)\]/g, (m) => new InlineChipWidget(m[1], "cm-tp-margin-chip", "Randglosse (#rand)")],
         [/#glossar\(\s*"([^"\n]+)"(?:[^)\n]*)\)/g, (m) => new InlineChipWidget(`Glossar: ${m[1]}`, "cm-tp-margin-chip", "Randglossar (#glossar)")],
+        [/#stelle\(\s*"([^"\n]+)"\s*\)/g, (m) => new InlineChipWidget(m[1], "cm-tp-margin-chip", "Parallelstelle (#stelle)")],
+        [/#art\(\s*"([^"\n]+)"(?:\s*,\s*autor:\s*"([^"\n]*)")?\s*\)/g, (m) => new InlineChipWidget(m[2] ? `${m[1]} ${m[2]}` : m[1], "cm-tp-italic", "Biologischer Artname (#art)")],
+        [/#b\b/g, () => new InlineChipWidget("♭", "cm-tp-music", "Be (#b)")],
+        [/#kreuz\b/g, () => new InlineChipWidget("♯", "cm-tp-music", "Kreuz (#kreuz)")],
+        [/#aufloesung\b/g, () => new InlineChipWidget("♮", "cm-tp-music", "Auflösungszeichen (#aufloesung)")],
       ]) {
         let hm;
         while ((hm = re.exec(text)) !== null) {

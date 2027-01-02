@@ -150,6 +150,7 @@ export function setupWorkshopsDrawer({
   openBuchApparat,
   openFachsatz,
   openWebSchaeler,
+  openAbcjs,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -656,6 +657,9 @@ export function setupWorkshopsDrawer({
   });
   document.getElementById("ws-btn-open-web-schaeler")?.addEventListener("click", () => {
     openWebSchaeler?.();
+  });
+  document.getElementById("ws-btn-open-abcjs")?.addEventListener("click", () => {
+    openAbcjs?.();
   });
 
   renderSymbolPalette();

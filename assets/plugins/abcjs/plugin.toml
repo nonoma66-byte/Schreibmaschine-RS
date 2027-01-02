@@ -1,0 +1,7 @@
+id = "abcjs"
+name = "Notensatz-Incipits (ABC / abcjs)"
+version = "1.0.0"
+description = "100 % offline laufendes ABC-Notensatz-Plugin (abcjs 6.7.3, MIT) mit Live-Notenvorschau für ```abc-Blöcke und sauberem Vektor-SVG-Export für PDF & EPUB (Spec 025 Modul D)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true
