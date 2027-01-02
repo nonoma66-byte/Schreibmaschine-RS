@@ -1,0 +1,107 @@
+# Wortfugen- & Ausnahmeliste für die Langes-s-Engine (s -> ſ)
+# Eigene Ergänzungen können auch in plugin_configs/ocr_fraktur.toml
+# unter [[override]] und [[prefix]] eingetragen werden.
+
+[[override]]
+word = "Wachstube"
+fraktur = "Wachſtube"
+
+[[override]]
+word = "Wachstuben"
+fraktur = "Wachſtuben"
+
+[[override]]
+word = "Wachs-tube"
+fraktur = "Wachs-tube"
+
+[[override]]
+word = "Kreisstadt"
+fraktur = "Kreisſtadt"
+
+[[override]]
+word = "Kreisstraße"
+fraktur = "Kreisſtraße"
+
+[[override]]
+word = "Häuschen"
+fraktur = "Häuschen"
+
+[[override]]
+word = "Gläschen"
+fraktur = "Gläschen"
+
+[[override]]
+word = "Mäuschen"
+fraktur = "Mäuschen"
+
+[[override]]
+word = "Röschen"
+fraktur = "Röschen"
+
+[[override]]
+word = "Küßchen"
+fraktur = "Küßchen"
+
+[[override]]
+word = "Hausarbeit"
+fraktur = "Hausarbeit"
+
+[[override]]
+word = "Ausgang"
+fraktur = "Ausgang"
+
+[[override]]
+word = "Ausgabe"
+fraktur = "Ausgabe"
+
+[[override]]
+word = "Eiszeit"
+fraktur = "Eiszeit"
+
+[[override]]
+word = "Sonntag"
+fraktur = "Sonntag"
+
+[[override]]
+word = "Dienstag"
+fraktur = "Dienstag"
+
+[[override]]
+word = "Donnerstag"
+fraktur = "Donnerstag"
+
+[[override]]
+word = "Samstag"
+fraktur = "Samstag"
+
+[[override]]
+word = "Dresden"
+fraktur = "Dresden"
+
+[[override]]
+word = "Dessau"
+fraktur = "Deſſau"
+
+[[prefix]]
+text = "schiffs"
+
+[[prefix]]
+text = "arbeits"
+
+[[prefix]]
+text = "geschäfts"
+
+[[prefix]]
+text = "friedens"
+
+[[prefix]]
+text = "lebens"
+
+[[prefix]]
+text = "herzens"
+
+[[prefix]]
+text = "monats"
+
+[[prefix]]
+text = "verfassungs"

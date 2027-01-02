@@ -45,6 +45,8 @@ pub struct ResourceEntry {
     #[serde(default)]
     pub size_bytes: u64,
     #[serde(default)]
+    pub rolling: bool,
+    #[serde(default)]
     pub files: Vec<ResourceFileSpec>,
 }
 
@@ -161,6 +163,16 @@ pub fn validate_resource_id(id: &str) -> Result<(), CoreError> {
 /// Prüft URLs, Dateinamen und SHA-256-Hashes eines Ressourcen-Eintrags vor dem Download.
 pub fn validate_resource_entry_hashes(entry: &ResourceEntry) -> Result<(), CoreError> {
     validate_resource_id(&entry.id)?;
+    if entry.rolling && entry.files.is_empty() {
+        let url = entry.url.trim();
+        if !url.starts_with("https://") {
+            return Err(CoreError::InvalidPath(format!(
+                "Rollierende Ressource '{}' muss eine HTTPS-URL verwenden.",
+                entry.name
+            )));
+        }
+        return Ok(());
+    }
     if entry.files.is_empty() {
         return validate_single_hash(&entry.name, &entry.url, &entry.sha256);
     }
@@ -269,15 +281,8 @@ pub fn list_resources_with_status(
     Ok(out)
 }
 
-/// Berechnet SHA-256 einer Datei (streaming) und prüft strikt gegen `expected_hex`.
-pub fn verify_sha256_file(path: &Path, expected_hex: &str) -> Result<String, CoreError> {
-    let expected = expected_hex.trim().to_ascii_lowercase();
-    if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(CoreError::InvalidPath(
-            "Ungültiger erwarteter SHA-256-Hash im Manifest (64 Hex-Zeichen erforderlich)."
-                .to_string(),
-        ));
-    }
+/// Berechnet SHA-256 einer Datei (streaming) und liefert den 64-stelligen Hex-String.
+pub fn compute_sha256_file(path: &Path) -> Result<String, CoreError> {
     let mut file = File::open(path).map_err(|source| CoreError::Io {
         path: path.to_path_buf(),
         source,
@@ -295,7 +300,19 @@ pub fn verify_sha256_file(path: &Path, expected_hex: &str) -> Result<String, Cor
         hasher.update(&buf[..read]);
     }
     let digest = hasher.finalize();
-    let actual = digest.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    Ok(digest.iter().map(|b| format!("{b:02x}")).collect::<String>())
+}
+
+/// Berechnet SHA-256 einer Datei (streaming) und prüft strikt gegen `expected_hex`.
+pub fn verify_sha256_file(path: &Path, expected_hex: &str) -> Result<String, CoreError> {
+    let expected = expected_hex.trim().to_ascii_lowercase();
+    if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(CoreError::InvalidPath(
+            "Ungültiger erwarteter SHA-256-Hash im Manifest (64 Hex-Zeichen erforderlich)."
+                .to_string(),
+        ));
+    }
+    let actual = compute_sha256_file(path)?;
     if actual != expected {
         return Err(CoreError::InvalidPath(format!(
             "SHA-256-Prüfung fehlgeschlagen (erwartet {expected}, erhalten {actual})."
@@ -328,10 +345,30 @@ pub fn install_verified_resource_from_file(
     validate_resource_id(&entry.id)?;
     let subdir = validate_subdir(&entry.target_subdir)?;
 
-    if let Err(err) = verify_sha256_file(tmp_file, &entry.sha256) {
-        let _ = fs::remove_file(tmp_file);
-        return Err(err);
-    }
+    let verified_sha256 = if entry.rolling {
+        if !entry.url.trim().starts_with("https://") {
+            let _ = fs::remove_file(tmp_file);
+            return Err(CoreError::InvalidPath(format!(
+                "Rollierende Ressource '{}' muss eine HTTPS-URL verwenden.",
+                entry.name
+            )));
+        }
+        match compute_sha256_file(tmp_file) {
+            Ok(h) => h,
+            Err(err) => {
+                let _ = fs::remove_file(tmp_file);
+                return Err(err);
+            }
+        }
+    } else {
+        match verify_sha256_file(tmp_file, &entry.sha256) {
+            Ok(h) => h,
+            Err(err) => {
+                let _ = fs::remove_file(tmp_file);
+                return Err(err);
+            }
+        }
+    };
 
     let target_dir = data_dir.join(&subdir);
     fs::create_dir_all(&target_dir).map_err(|source| CoreError::Io {
@@ -399,7 +436,7 @@ pub fn install_verified_resource_from_file(
     let receipt = InstallReceipt {
         id: entry.id.clone(),
         version: entry.version.clone(),
-        sha256: entry.sha256.to_ascii_lowercase(),
+        sha256: verified_sha256,
         files: installed_files,
     };
     let content = toml::to_string_pretty(&receipt)?;
@@ -587,6 +624,7 @@ mod tests {
             target_subdir: "csl".to_string(),
             archive: "none".to_string(),
             size_bytes: 5,
+            rolling: false,
             files: Vec::new(),
         };
         assert!(install_verified_resource_from_file(&entry, &tmp, &root.join("data")).is_err());
@@ -623,6 +661,7 @@ mod tests {
             target_subdir: "dicts".to_string(),
             archive: "zip".to_string(),
             size_bytes: zip_bytes.len() as u64,
+            rolling: false,
             files: Vec::new(),
         };
         let manifest_toml = toml::to_string_pretty(&ResourceManifest {
@@ -681,6 +720,7 @@ mod tests {
             target_subdir: "models/speech/demo-multi".to_string(),
             archive: "none".to_string(),
             size_bytes: 25,
+            rolling: false,
             files: vec![spec1.clone(), spec2.clone()],
         };
         validate_resource_entry_hashes(&entry).unwrap();
@@ -719,5 +759,77 @@ mod tests {
         assert!(validate_resource_id("trailing.").is_err());
         assert!(validate_resource_id("a..b").is_err());
         assert!(validate_resource_id("").is_err());
+    }
+
+    #[test]
+    fn rolling_https_resource_installs_and_records_computed_hash() {
+        let root = tmp_dir("rolling");
+        let assets = root.join("assets");
+        let data = root.join("data");
+        fs::create_dir_all(&assets).unwrap();
+
+        let insecure = ResourceEntry {
+            id: "demo-rolling-http".to_string(),
+            category: "thesaurus".to_string(),
+            name: "Insecure Rolling".to_string(),
+            version: "nightly".to_string(),
+            license: "LGPL-2.1".to_string(),
+            url: "http://example.com/nightly.zip".to_string(),
+            sha256: String::new(),
+            target_subdir: "dicts".to_string(),
+            archive: "zip".to_string(),
+            size_bytes: 0,
+            rolling: true,
+            files: Vec::new(),
+        };
+        assert!(validate_resource_entry_hashes(&insecure).is_err());
+
+        let tmp_zip = root.join("nightly.zip");
+        {
+            let f = File::create(&tmp_zip).unwrap();
+            let mut w = ZipWriter::new(f);
+            w.start_file("openthesaurus.txt", SimpleFileOptions::default()).unwrap();
+            w.write_all(b"Haus;Heim;Gebaeude").unwrap();
+            w.finish().unwrap();
+        }
+        let expected_hash = sha256_hex(&fs::read(&tmp_zip).unwrap());
+
+        let entry = ResourceEntry {
+            id: "demo-rolling-https".to_string(),
+            category: "thesaurus".to_string(),
+            name: "Demo Rolling".to_string(),
+            version: "nightly".to_string(),
+            license: "LGPL-2.1".to_string(),
+            url: "https://example.com/nightly.zip".to_string(),
+            sha256: String::new(),
+            target_subdir: "dicts".to_string(),
+            archive: "zip".to_string(),
+            size_bytes: 0,
+            rolling: true,
+            files: Vec::new(),
+        };
+        validate_resource_entry_hashes(&entry).unwrap();
+        install_verified_resource_from_file(&entry, &tmp_zip, &data).unwrap();
+        assert!(data.join("dicts").join("openthesaurus.txt").is_file());
+
+        let rp = receipt_path(&data, &entry).unwrap();
+        let receipt: InstallReceipt = toml::from_str(&fs::read_to_string(&rp).unwrap()).unwrap();
+        assert_eq!(receipt.sha256, expected_hash);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn bundled_resources_manifest_has_no_placeholder_hashes() {
+        let assets_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let entries = load_resource_manifest(&assets_dir).unwrap();
+        assert!(!entries.is_empty());
+        for entry in &entries {
+            assert!(
+                validate_resource_entry_hashes(entry).is_ok(),
+                "Ungültiger Eintrag in assets/resources.toml: {}",
+                entry.id
+            );
+        }
     }
 }

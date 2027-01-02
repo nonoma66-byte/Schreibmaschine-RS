@@ -206,7 +206,7 @@ export async function register(ctx) {
 
   document.addEventListener("keydown", onKeyDown);
 
-  async function openModal(initialTab = null) {
+  async function openModal(initialTab = null, prefill = null) {
     if (initialTab) activeTab = initialTab;
     closeModal();
 
@@ -292,8 +292,10 @@ export async function register(ctx) {
     function renderUnitsTab() {
       body.innerHTML = "";
       const regions = ["alle", ...new Set(data.units.map((u) => u.region))];
-      const amtInput = el("input", { className: "field-control", type: "number", value: "2", step: "any", style: { width: "90px" } });
-      const qInput = el("input", { className: "field-control", type: "text", placeholder: "Einheit (z. B. Quart, Elle, Taler)…", value: "Quart" });
+      const initAmt = prefill?.amount != null && String(prefill.amount).trim() !== "" ? String(prefill.amount) : "2";
+      const initUnit = prefill?.unitQuery ? String(prefill.unitQuery) : "Quart";
+      const amtInput = el("input", { className: "field-control", type: "number", value: initAmt, step: "any", style: { width: "90px" } });
+      const qInput = el("input", { className: "field-control", type: "text", placeholder: "Einheit (z. B. Quart, Elle, Taler)…", value: initUnit });
       const yearInput = el("input", { className: "field-control", type: "number", placeholder: "Jahr (z. B. 1795)", value: "1795", style: { width: "110px" } });
       const catSel = el("select", { className: "input-sm" }, ...CATEGORIES.map((c) => el("option", { value: c.id, textContent: c.label })));
       const regSel = el("select", { className: "input-sm" }, ...regions.map((r) => el("option", { value: r, textContent: r === "alle" ? "Alle Regionen" : r })));
@@ -552,6 +554,12 @@ export async function register(ctx) {
     renderActiveTab();
   }
 
+  const onOpenEvent = (ev) => {
+    const d = ev?.detail || {};
+    openModal(d.tab || "units", d);
+  };
+  window.addEventListener("sm:open-histcalc", onOpenEvent);
+
   ctx.commands.register({
     id: "histcalc.open",
     title: "Historischer Quellenrechner öffnen",
@@ -562,6 +570,7 @@ export async function register(ctx) {
   });
 
   return () => {
+    window.removeEventListener("sm:open-histcalc", onOpenEvent);
     document.removeEventListener("keydown", onKeyDown);
     closeModal();
   };

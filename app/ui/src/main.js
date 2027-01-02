@@ -3905,6 +3905,11 @@ async function init() {
         showToast("Plugin „Zeitstrahl- & Synchronopse-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
       }
     },
+    openOcrFraktur: () => {
+      if (!pluginHost?.runCommand("ocr_fraktur.open")) {
+        showToast("Plugin „OCR-, Langes-s- & Editions-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
     promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,

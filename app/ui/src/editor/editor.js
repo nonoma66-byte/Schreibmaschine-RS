@@ -527,6 +527,41 @@ export function createEditorFacade(view, blockWidgetRegistry, trackCleanup) {
       view.dispatch(view.state.replaceSelection(content));
       view.focus();
     },
+    selectRange(from, to = from) {
+      const maxLen = view.state.doc.length;
+      const a = Math.max(0, Math.min(maxLen, Math.trunc(Number(from) || 0)));
+      const b = Math.max(a, Math.min(maxLen, Math.trunc(Number(to) ?? a)));
+      view.dispatch({
+        selection: { anchor: a, head: b },
+        effects: EditorView.scrollIntoView(EditorSelection.range(a, b), { y: "center" }),
+      });
+      view.focus();
+    },
+    applyChanges(changes) {
+      if (!Array.isArray(changes) || !changes.length) return 0;
+      const maxLen = view.state.doc.length;
+      const normalized = changes
+        .map((c) => ({
+          from: Math.max(0, Math.min(maxLen, Math.trunc(Number(c.from) || 0))),
+          to: Math.max(0, Math.min(maxLen, Math.trunc(Number(c.to) || 0))),
+          insert: String(c.insert ?? ""),
+        }))
+        .filter((c) => c.to >= c.from)
+        .sort((a, b) => a.from - b.from || a.to - b.to);
+
+      const nonOverlapping = [];
+      let lastEnd = -1;
+      for (const c of normalized) {
+        if (c.from >= lastEnd) {
+          nonOverlapping.push(c);
+          lastEnd = c.to;
+        }
+      }
+      if (!nonOverlapping.length) return 0;
+      view.dispatch({ changes: nonOverlapping });
+      view.focus();
+      return nonOverlapping.length;
+    },
     registerBlockWidget(spec) {
       const dispose = blockWidgetRegistry.register(spec);
       if (trackCleanup) trackCleanup(dispose);

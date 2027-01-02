@@ -1,0 +1,7 @@
+id = "ocr_fraktur"
+name = "OCR-, Langes-s- & Editions-Werkstatt"
+version = "1.0.0"
+description = "Zweistufige OCR-Datenmüll-Bereinigung, bidirektionale Langes-s-Engine (ſ ↔ s), diplomatischer Editions-Prüfer (Folio, Klammern, Zeilenzähler) & histcalc-Maßbrücke (ocr_fraktur.wasm)."
+author = "Schreibmaschine RS"
+entry = "index.js"
+enabled_by_default = true

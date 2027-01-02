@@ -146,6 +146,7 @@ export function setupWorkshopsDrawer({
   insertBlindtext,
   openHistcalc,
   openZeitstrahl,
+  openOcrFraktur,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -640,6 +641,9 @@ export function setupWorkshopsDrawer({
   });
   document.getElementById("ws-btn-open-zeitstrahl")?.addEventListener("click", () => {
     openZeitstrahl?.();
+  });
+  document.getElementById("ws-btn-open-ocr-fraktur")?.addEventListener("click", () => {
+    openOcrFraktur?.();
   });
 
   renderSymbolPalette();

@@ -1,0 +1,112 @@
+# Typische Fraktur-OCR-Verleser (nur Stufe-2-review, niemals blind automatisch)
+# Eigene Ergänzungen: [[rule]] in plugin_configs/ocr_fraktur.toml
+
+[[rule]]
+wrong = "Fuppe"
+right = "Suppe"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Fauce"
+right = "Sauce"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Faltz"
+right = "Saltz"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Fchüssel"
+right = "Schüssel"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Fchale"
+right = "Schale"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Fpeise"
+right = "Speise"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Fchnitt"
+right = "Schnitt"
+note = "f ↔ ſ"
+
+[[rule]]
+wrong = "Waffer"
+right = "Wasser"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "Beffer"
+right = "Besser"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "Maffer"
+right = "Messer"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "laffen"
+right = "lassen"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "müffen"
+right = "müssen"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "wiffen"
+right = "wissen"
+note = "ff ↔ ſſ"
+
+[[rule]]
+wrong = "K0chbuch"
+right = "Kochbuch"
+note = "0 ↔ o"
+
+[[rule]]
+wrong = "dcr"
+right = "der"
+note = "c ↔ e"
+
+[[rule]]
+wrong = "dic"
+right = "die"
+note = "c ↔ e"
+
+[[rule]]
+wrong = "rnacht"
+right = "macht"
+note = "rn ↔ m"
+
+[[rule]]
+wrong = "iiber"
+right = "über"
+note = "ii ↔ ü"
+
+[[rule]]
+wrong = "fiir"
+right = "für"
+note = "ii ↔ ü"
+
+[[rule]]
+wrong = "Bcispiel"
+right = "Beispiel"
+note = "c ↔ e"
+
+[[rule]]
+wrong = "Vuch"
+right = "Buch"
+note = "V ↔ B"
+
+[[rule]]
+wrong = "Rame"
+right = "Name"
+note = "R ↔ N"
