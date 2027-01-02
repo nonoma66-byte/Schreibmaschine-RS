@@ -2070,6 +2070,23 @@ body.is-focus-mode .stats-bar {
 /* Spec 007: Werkstätten-Drawer (Diagramme, Tabellen, Formeln, Bilder) */
 .drawer-workshops {
   width: 368px;
+  overflow-y: hidden;
+}
+
+.drawer-workshops > .drawer-header,
+.drawer-workshops > .ws-tabs,
+.drawer-workshops > .drawer-footer {
+  flex-shrink: 0;
+}
+
+.drawer-workshops > .drawer-grow {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.drawer-workshops > .drawer-footer {
+  margin-top: 0;
 }
 
 .ws-tabs {

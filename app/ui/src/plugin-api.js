@@ -50,6 +50,15 @@ export function createPluginHost({
     );
   }
 
+  function runCommand(id) {
+    const cmd = pluginCommands.get(id) || coreCommands.get(id);
+    if (!cmd) return false;
+    Promise.resolve(cmd.run()).catch((err) => {
+      notify(`Befehl '${cmd.title}' fehlgeschlagen: ${err.message || err}`, true);
+    });
+    return true;
+  }
+
   function emit(eventName, payload) {
     const set = eventListeners.get(eventName);
     if (!set) return;
@@ -286,6 +295,7 @@ export function createPluginHost({
   return {
     registerCoreCommand,
     listAllCommands,
+    runCommand,
     emit,
     runBeforeCompile,
     reloadAll,

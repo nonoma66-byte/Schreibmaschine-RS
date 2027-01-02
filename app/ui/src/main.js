@@ -3895,6 +3895,16 @@ async function init() {
     newCookRecipe: handleNewCookRecipe,
     blindtextStore,
     insertBlindtext: (txt) => insertBlockSnippet(txt),
+    openHistcalc: () => {
+      if (!pluginHost?.runCommand("histcalc.open")) {
+        showToast("Plugin „Historischer Quellenrechner“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
+    openZeitstrahl: () => {
+      if (!pluginHost?.runCommand("zeitstrahl.openWorkshop")) {
+        showToast("Plugin „Zeitstrahl- & Synchronopse-Werkstatt“ ist nicht aktiviert (siehe Plugins-Drawer).", true);
+      }
+    },
     promptForName: (opts) => promptModal?.promptInput(opts),
     renderMathSvg: isTauriRuntime() ? renderMathSvg : null,
     getMathColor,

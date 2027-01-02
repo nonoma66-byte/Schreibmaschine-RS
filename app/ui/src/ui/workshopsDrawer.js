@@ -144,6 +144,8 @@ export function setupWorkshopsDrawer({
   newCookRecipe,
   blindtextStore,
   insertBlindtext,
+  openHistcalc,
+  openZeitstrahl,
   promptForName,
   renderMathSvg,
   getMathColor,
@@ -631,6 +633,13 @@ export function setupWorkshopsDrawer({
       return;
     }
     insertBlindtext?.(raw);
+  });
+
+  document.getElementById("ws-btn-open-histcalc")?.addEventListener("click", () => {
+    openHistcalc?.();
+  });
+  document.getElementById("ws-btn-open-zeitstrahl")?.addEventListener("click", () => {
+    openZeitstrahl?.();
   });
 
   renderSymbolPalette();
