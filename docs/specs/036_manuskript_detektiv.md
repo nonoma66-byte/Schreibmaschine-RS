@@ -4,6 +4,8 @@
 **Ziel:** Kapitelübergreifende, 100 % offline laufende Schlussredaktion für ganze Buchprojekte (`projekt.toml`) als eigenständiges Zero-Capability-WASM-Plugin.  
 **Abgrenzung:** Ergänzt den technischen Druck-Preflight (Spec 017/020: DPI, Beschnitt, PDF/X) und das lokale KI-Modul `text_core` (Spec 021) um schnelle, rein deterministische redaktionelle Prüfungen ohne ONNX/LLM.
 
+> **Architektur-Abgleich:** Nutzt das gemeinsame Fundament `blood-lab/crates/text_kern` (Prosa-Typst-Schutz-Lexer, UTF-16-Offsets, DIN-5007-Folding, Levenshtein, Aho-Corasick). Diese Spec ist der **zentrale Ort für kapitelübergreifende Schreibweisen-Drift** – Spec 039 dupliziert den Schreibweisen-Wächter nicht, sondern delegiert hierher.
+
 ---
 
 ## 1. Funktionsumfang (Prüf-Module)

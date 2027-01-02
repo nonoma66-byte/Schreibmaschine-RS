@@ -4,6 +4,8 @@
 **Ziel:** Deterministischer, 100 % offline laufender Glossar-, Personen-/Orts- und Abkürzungs-Kompositor für Romane (Fantasy/Sci-Fi/Historisch) sowie Sachbücher und historische Abhandlungen.  
 **Abgrenzung:** Ergänzt den Register-Spürhund (Spec 037: *„Wo steht der Begriff?“*) um die inhaltliche Ebene (*„Was bedeutet er – und wo taucht er zum ersten Mal auf?“*) und dockt nahtlos an den TaxoLang-Notizkasten, das Randglossar (Marginalien) und den Buch-Bauplan an.
 
+> **Architektur-Abgleich:** Wird gemeinsam mit [Spec 037](037_register_spuerhund.md) im **vereinten 2-Tab-Plugin `buch_apparat` (`buch_apparat.wasm`, „Buch-Apparat: Register & Glossar“)** auf Basis von `blood-lab/crates/text_kern` umgesetzt. Die Schreibweisen-Drift-Prüfung wird nicht doppelt implementiert, sondern zentral an [Spec 036](036_manuskript_detektiv.md) (`buch_detektiv.wasm`) delegiert. Buch-Ende-Glossar und Abkürzungsverzeichnis funktionieren sofort mit Spec 013; Randglossar-Marginalien docken als optionale Ausbaustufe an Spec 024 (`#rand[...]`) an.
+
 ---
 
 ## 1. Datenmodell (Plaintext-First & Spoiler-Schutz)

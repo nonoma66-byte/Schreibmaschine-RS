@@ -4,6 +4,8 @@
 **Ziel:** Deterministischer, blitzschneller Index- und Namens-Scanner für Personen-, Orts- und Sachregister im gesamten Buchprojekt – komplett ohne KI/ONNX.  
 **Abgrenzung:** Nutzt vorhandene TaxoLang-Zettel (Spec 014), `eigennamen.toml` und den Buch-Bauplan (Spec 013), um das manuelle Auszeichnen von `#reg(...)`- / `#index[...]`-Stellen drastisch zu beschleunigen.
 
+> **Architektur-Abgleich:** Wird gemeinsam mit [Spec 039](039_glossar_kompositor.md) im **vereinten 2-Tab-Plugin `buch_apparat` (`buch_apparat.wasm`, „Buch-Apparat: Register & Glossar“)** auf Basis von `blood-lab/crates/text_kern` umgesetzt. Beide teilen denselben Katalog-Scanner (TaxoLang + `eigennamen.toml` + `glossar.toml`), denselben Entdecker-Modus und dieselben No-Touch-Zonen.
+
 ---
 
 ## 1. Funktionsumfang (Zwei Arbeitsmodi)
